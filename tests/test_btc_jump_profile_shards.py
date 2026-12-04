@@ -88,3 +88,31 @@ def test_v1_cpu_portability_ignores_only_unselected_crypto_instructions(monkeypa
     monkeypatch.setattr(worker, "__cpu_dispatch__", ["AVX2", "VAES"])
     with pytest.raises(ValueError, match="numerical runtime"):
         worker._portable_runtime(actual, frozen)
+
+
+def test_parallel_observed_prepare_has_same_point_keys(toy, monkeypatch, tmp_path):
+    from src.btc_jump_profile_prepare import main
+
+    frame, _ = toy
+    grid = (0., .15, .25)
+    config = yaml.safe_load((Path(__file__).parents[1] / "config.yaml").read_text())
+    config_file = tmp_path / "toy.yaml"
+    config_file.write_text(yaml.safe_dump(config))
+    monkeypatch.setattr(inference, "SHARE_GRID", grid)
+    monkeypatch.setattr(inference, "analyze_panel", partial(inference.analyze_panel, share_grid=grid))
+    monkeypatch.setattr(run_analysis, "verify_archive", lambda *args: set())
+    monkeypatch.setattr(run_analysis, "verify_preregistration", lambda *args: {config_file})
+    monkeypatch.setattr(run_analysis, "verify_forward_audit", lambda *args: set())
+    monkeypatch.setattr(run_analysis, "verify_simulations", lambda *args: (set(), None))
+    monkeypatch.setattr(pricing_checks, "table1_checks", lambda: [{"within_tolerance": True}] * 25)
+    monkeypatch.setattr(analysis_panel, "load_analysis_panel", lambda *args: SimpleNamespace(panel=frame))
+    run = partial(inference.run_market, config_file, tmp_path)
+    serial, early, parallel = (tmp_path / name for name in ("serial", "early", "parallel"))
+    expected = shards._freeze(serial, None, run, early_null=early)
+    main(["--observed-jobs", "2", "--reuse-null", str(early), "--bundle", str(parallel), "--cpu",
+          "--config", str(config_file), "--analysis-dir", str(tmp_path)])
+    actual = shards.read_checked(parallel / "plan.json")
+    assert actual["observed"] == expected["observed"]
+    assert actual["points"] == expected["points"]
+    assert [shards._point_key(actual, point) for point in actual["points"]] == [
+        shards._point_key(expected, point) for point in expected["points"]]
