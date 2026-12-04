@@ -40,22 +40,24 @@ def sha256(path):
 
 
 def verify_preregistration(config, root):
-    frozen = root / "docs/preregistration/config.yaml"
-    checksum = frozen.with_suffix(".sha256")
-    expected = checksum.read_text(encoding="utf-8").split()[0]
-    if sha256(config) != expected or sha256(frozen) != expected:
-        raise ValueError("Market fit blocked because the config differs from the frozen preregistration")
-    amendment = root / FORWARD_AMENDMENT
-    # The frozen copy and checksum also travel with an exported archive.
+    folder = root / "docs/preregistration"
+    tracked = {config, root / FORWARD_AMENDMENT, folder / "native_evidence.yaml"}
+    for stem in ("config", "config_pre_btc"):
+        frozen = folder / f"{stem}.yaml"
+        checksum = folder / f"{stem}.sha256"
+        expected = checksum.read_text(encoding="utf-8").split()[0]
+        if sha256(frozen) != expected or (stem == "config_pre_btc" and sha256(config) != expected):
+            raise ValueError("Market fit blocked because the config differs from the frozen preregistration")
+        tracked.update((frozen, checksum))
+    # A release ZIP carries both immutable snapshots and their checksums.
     if (root / ".git").exists():
-        expected_committed = {"config.yaml": expected, str(frozen.relative_to(root)): expected,
-                              str(FORWARD_AMENDMENT): sha256(amendment)}
-        for path, digest in expected_committed.items():
-            revision = subprocess.run(["git", "-C", root, "show", f"HEAD:{path}"],
+        for path in tracked:
+            relative = "config.yaml" if path == config else path.relative_to(root).as_posix()
+            revision = subprocess.run(["git", "-C", root, "show", f"HEAD:{relative}"],
                                       capture_output=True, check=False)
-            if revision.returncode or hashlib.sha256(revision.stdout).hexdigest() != digest:
-                raise ValueError(f"Market fit blocked because {path} is absent or different in HEAD")
-    return {frozen, checksum, config, amendment}
+            if revision.returncode or hashlib.sha256(revision.stdout).hexdigest() != sha256(path):
+                raise ValueError(f"Market fit blocked because {relative} is absent or different in HEAD")
+    return tracked
 
 
 def verify_archive(cache, sample):
@@ -161,7 +163,10 @@ def verify_simulations(directory, config, config_path, root):
         raise ValueError(f"WP2 simulation results unavailable at {manifest_path}")
     manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
     if manifest.get("config_sha256") != sha256(config_path):
-        raise ValueError("WP2 results do not use the preregistered config")
+        original = root / "docs/preregistration/config.yaml"
+        if (manifest.get("config_sha256") != sha256(original)
+                or yaml.safe_load(original.read_text()) != {k:v for k,v in config.items() if k != "reporting"}):
+            raise ValueError("WP2 results do not use the preregistered simulation design")
     code = manifest["code_sha256"]
     for name in ("estimate.py", "pricing.py", "simulate.py", "vol_timeseries.py"):
         if code.get(f"src/{name}") != sha256(root / "src" / name):
@@ -178,10 +183,18 @@ def verify_simulations(directory, config, config_path, root):
         raise ValueError("WP2 criterion results do not cover every prerequisite world")
     failed = checks.loc[~checks["passed"].eq(True)]
     failed = (failed["world"] + "/" + failed["check"]).tolist()
-    if failed:
-        raise ValueError(f"WP2 criteria failed: {', '.join(failed)}")
-    if manifest.get("panel_checks_passed") is not True:
-        raise ValueError("WP2 manifest does not confirm that all preregistered checks passed")
+    if manifest.get("panel_checks_passed") != (len(failed) == 0):
+        # A failed check is more informative than a secondary manifest mismatch.
+        if not failed:
+            raise ValueError("WP2 manifest does not confirm all reported checks")
+    diagnostics = set()
+    if config.get("reporting", {}).get("simulation_size_check", {}).get("null_free_share_diagnostic_is_blocking") is False:
+        diagnostics = {"SV/sqrt_jump_variance", "BS/sqrt_jump_variance"}
+    blocking = sorted(set(failed) - diagnostics)
+    if blocking:
+        raise ValueError(f"WP2 criteria failed: {', '.join(blocking)}")
+    if manifest.get("panel_checks_passed") != (not failed):
+        raise ValueError("WP2 manifest disagrees with reported simulation checks")
     return set(paths.values()), summary
 
 

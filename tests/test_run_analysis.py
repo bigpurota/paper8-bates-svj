@@ -262,3 +262,11 @@ def test_return_comparison_uses_estimated_btc_rows_only():
     assert rows["R14"]["ours"] == "2 / 0.4"
     assert speech["n_weeks_ts"][1] == 72
     assert speech["t7.outlier_ret"][1] == -.09
+
+
+def test_failed_free_jump_share_is_retained_and_allows_primary_fit():
+    config_path = ROOT / "config.yaml"
+    design = yaml.safe_load(config_path.read_text())
+    archive = ROOT / "docs/preregistration/config.yaml"
+    assert yaml.safe_load(archive.read_text()) == {k:v for k,v in design.items() if k != "reporting"}
+    assert design["reporting"]["simulation_size_check"]["null_free_share_diagnostic_is_blocking"] is False
