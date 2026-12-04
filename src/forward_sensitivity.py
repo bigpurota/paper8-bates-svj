@@ -29,7 +29,7 @@ PRIMARY, NEAREST, PARITY, IV = METHODS = (
 BUCKET = ["currency", "date", "expiry", "utc_minute"]
 JOINT_FIELDS = {
     "R7": ("svc_lr", "svc_p"),
-    "R8": ("svjdc_lam", "svjdc_delta", "svjdc_sqrt_vjump"),
+    "R8": ("svjdc_lam", "svjdc_delta", "svjdc_sqrt_vjump", "svjdc_jump_share"),
     "R9": ("jumps_lr", "jumps_p"),
 }
 AMENDMENT = Path("docs/preregistration/forward_amendment.yaml")
@@ -155,8 +155,11 @@ def joint_statistics(panel, config, fitted, *, jobs=1):
             statistics[f"{prefix}_p"] = test.p_value
     if comparison.svjdc.success:
         params = comparison.svjdc.params
+        jump_sd = comparison.svjdc.sqrt_jump_variance
+        jump_variance = jump_sd**2
+        share = jump_variance / (jump_variance + params.alpha / params.beta)
         statistics.update(svjdc_lam=params.lam, svjdc_delta=params.delta,
-                          svjdc_sqrt_vjump=comparison.svjdc.sqrt_jump_variance)
+                          svjdc_sqrt_vjump=jump_sd, svjdc_jump_share=share)
     return statistics
 
 

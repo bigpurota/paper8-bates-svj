@@ -140,7 +140,7 @@ def test_reporting_uses_exact_common_trade_ids_and_joint_lr_for_ab():
     def joint(panel, cfg, fitted):
         joint_calls.append((len(panel.day), panel.strike_over_forward[0]))
         return dict(svc_lr=12, svc_p=.005 if panel.strike_over_forward[0] < 1.01 else .01,
-                    svjdc_lam=.45, svjdc_delta=.08, svjdc_sqrt_vjump=.055, jumps_lr=9, jumps_p=.02)
+                    svjdc_lam=.45, svjdc_delta=.08, svjdc_sqrt_vjump=.055, svjdc_jump_share=.04, jumps_lr=9, jumps_p=.02)
 
     report = analyze_sensitivity(_report_panels(), config, estimate=_estimate, estimate_cir=_cir, fit_joint=joint)
     assert set(report["common_support.csv"]["trade_id"]) == {str(i) for i in range(18)} - {"1", "2", "3"}
@@ -173,7 +173,7 @@ def test_jump_size_reporting_requires_recovery_and_rejection_when_preregistered(
                                jump_test_alpha=.05)
 
     def joint(panel, config, fitted):
-        return dict(svc_p=.005, jumps_p=.02, svjdc_lam=.45, svjdc_delta=.08, svjdc_sqrt_vjump=.055)
+        return dict(svc_p=.005, jumps_p=.02, svjdc_lam=.45, svjdc_delta=.08, svjdc_sqrt_vjump=.055, svjdc_jump_share=.04)
 
     def grouped_jump_test(frame, config):
         return .049 if frame["strike_over_forward"].iloc[0] == 1 else .05
@@ -194,7 +194,7 @@ def test_jump_size_reporting_requires_recovery_and_rejection_when_preregistered(
 
 def test_joint_adapter_uses_bootstrap_p_and_never_chi_squared_diagnostic(monkeypatch):
     config = yaml.safe_load(CONFIG.read_text())
-    params = SimpleNamespace(lam=.5, delta=.2)
+    params = SimpleNamespace(lam=.5, delta=.2, alpha=.06, beta=2)
     fitted = SimpleNamespace(success=True, params=params, sqrt_jump_variance=.1)
     calibrated = SimpleNamespace(statistic=11, bootstrap_completed=196, p_value=.025, p_chi2=.001)
     uncalibrated = SimpleNamespace(statistic=9, bootstrap_completed=20, p_value=np.nan, p_chi2=.002)
@@ -207,6 +207,7 @@ def test_joint_adapter_uses_bootstrap_p_and_never_chi_squared_diagnostic(monkeyp
     assert statistics["jumps_lr"] == 9
     assert "jumps_p" not in statistics
     assert statistics["svjdc_sqrt_vjump"] == .1
+    assert statistics["svjdc_jump_share"] == pytest.approx(.25)
 
 
 def test_grouped_jump_test_reuses_cached_p_only_for_exact_panel(monkeypatch):
