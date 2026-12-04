@@ -3,9 +3,21 @@ import json
 import pytest
 
 from src import build_history_deck
-from src.build_history_deck import Evidence, conditional_jump_bound, inference
+from src.build_history_deck import Evidence, conditional_jump_bound, inference, publish_canonical_speech
 from src.fit_progress import write_checked
 from src.run_manifest import sha256
+
+
+def test_published_speech_is_identical(tmp_path):
+    speech = tmp_path / "SPEECH_EN.md"
+    speech.write_bytes("English script\nσ_v = 1.37\n".encode())
+    canonical = tmp_path / "SPEECH.md"
+    canonical.write_text("Old script")
+
+    receipt = publish_canonical_speech(speech, canonical)
+
+    assert canonical.read_bytes() == speech.read_bytes()
+    assert receipt == {"path": "slides/SPEECH.md", "sha256": sha256(speech)}
 
 
 def test_pending_tests_keep_the_historical_speech_unclassified(tmp_path):

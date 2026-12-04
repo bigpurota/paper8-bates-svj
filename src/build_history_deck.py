@@ -10,7 +10,7 @@ import subprocess
 from tempfile import TemporaryDirectory
 
 from src.build_docs import (
-    PLACEHOLDER, archive_iv_values, decision_p_text, format_latex, forward_audit_values,
+    FORWARD_LABELS, PLACEHOLDER, archive_iv_values, decision_p_text, format_latex, forward_audit_values,
     forward_variant_sentence, forward_variants, latex_macros, load_yaml, missing_values,
     null_simulation_values, numeric, paper_values, pricing_table, primary_constrained_values,
     primary_sensitivity_metrics, read_comparisons, read_csv, read_metadata, speech_variant,
@@ -97,6 +97,63 @@ def table(title, data):
              " & ".join(map(format_latex, title)) + r" \\", r"\midrule"]
     lines.extend(" & ".join(map(format_latex, row)) + r" \\" for row in data)
     return "\n".join([*lines, r"\bottomrule", r"\end{tabularx}", ""])
+
+
+def forward_point_values(evidence, directory, values):
+    stage = directory / "forward_points"
+    manifest_path = stage / "manifest.json"
+    values["history.forward.speech"] = "The point-estimate comparison across four forwards is pending."
+    values["history.forward.headline"] = values["history.forward.speech"]
+    values["history.forward.short"] = ""
+    if not manifest_path.is_file():
+        return ""
+    manifest = evidence.json(manifest_path)
+    if not all(bound_to(manifest, path) for path in (
+            DESIGN, directory / "analysis_manifest.json", directory / "forward_audit/manifest.json")):
+        raise ValueError(f"{manifest_path} belongs to another panel")
+    evidence.outputs(stage, manifest, "r3_r6.csv", key="output_sha256")
+    raw = read_csv(stage / "r3_r6.csv", {
+        "id", "method", "support", "trades", "wednesdays", "metric", "value", "status",
+    })
+    metrics = {(row["method"], row["support"], row["id"], row["metric"]): row for row in raw}
+    if len(metrics) != len(raw) or any(row["status"] != "ok" for row in raw):
+        raise ValueError("Forward point estimates contain repeated or unresolved results")
+    ordering = "ascending_pseudo_loglikelihood_order"
+    ranking = {(method, support): metrics[method, support, "R3", ordering] for method in FORWARD_LABELS
+               for support in ("method_specific", "common")}
+    sizes = {(int(row["trades"]), int(row["wednesdays"])) for (_, support), row in ranking.items()
+             if support == "common"}
+    (trades, weeks), = sizes
+    if trades != manifest["common_trades"]:
+        raise ValueError("Forward point estimates disagree on the common sample")
+    common = [ranking[method, "common"]["value"] for method in FORWARD_LABELS]
+    deltas = {key: numeric(metrics[*key, "R4", "sv_minus_dvjd_pseudo_loglikelihood"], "value") for key in ranking}
+    ratios = {key: numeric(metrics[*key, "R5", "sigma_v_ratio"], "value") for key in ranking}
+    common_ratios = [ratios[method, "common"] for method in FORWARD_LABELS]
+    primary = next(iter(FORWARD_LABELS))
+    own = ranking[primary, "method_specific"]
+    percentage = trades / int(own["trades"])
+    agreement = all(order == common[0] for order in common[1:])
+    paper_order = "BS < DV < DVJD < SV < SVJD"
+    summary = (
+        "Every forward gives Bates's model order on the shared trades."
+        if agreement and common[0] == paper_order
+        else "All four forwards give the same order." if agreement else "Model order varies across forwards."
+    )
+    values["history.forward.short"] = f"Point estimates use {trades:,} common trades across {weeks} Wednesdays."
+    values["history.forward.headline"] = f"{values['history.forward.short']} {summary}"
+    ratio_sentence = f"The option-to-series ratio ranges from {min(common_ratios):.3f} to {max(common_ratios):.3f}."
+    fixed_proxy = deltas[primary, "method_specific"] < 0 < deltas[primary, "common"]
+    sample_sentence = ("The primary forward puts DVJD ahead of SV on its own wider sample. "
+                       "Restricting trades reverses that order with the forward held fixed." if fixed_proxy else "")
+    values["history.forward.speech"] = (
+        f"{values['history.forward.headline']} That intersection is {percentage:.2%} of the primary panel. "
+        f"{ratio_sentence} {sample_sentence}"
+    ).rstrip()
+    return table(("Forward", "Own support and SV – DVJD", "Shared SV – DVJD / ratio"), [
+        (label, f"{int(ranking[method, 'method_specific']['trades']):,} trades / {deltas[method, 'method_specific']:+,.1f}",
+         f"{deltas[method, 'common']:+.1f} / {ratios[method, 'common']:.3f}") for method, label in FORWARD_LABELS.items()
+    ])
 
 
 def conditional_jump_bound(evidence, root, repetitions, fitted_sv, n_weeks):
@@ -288,7 +345,17 @@ def upgrade_values(evidence, directory, history, values):
             "hedge": u2 / "oos_hedge.pdf"}
 
 
-def build(main_id, control_id, output, bound_dir=None):
+def publish_canonical_speech(speech, destination):
+    with TemporaryDirectory(prefix=".history-speech-", dir=destination.parent) as temp:
+        copy = Path(temp) / destination.name
+        shutil.copyfile(speech, copy)
+        copy.replace(destination)
+    if sha256(destination) != sha256(speech):
+        raise ValueError(f"{destination} differs from the generated speech")
+    return {"path": "slides/SPEECH.md", "sha256": sha256(destination)}
+
+
+def build(main_id, control_id, output, bound_dir=None, *, canonical_speech=False):
     history_dir, control_dir = run_dir(main_id), run_dir(control_id)
     evidence = Evidence()
     for path in verify_preregistration(DESIGN, ROOT):
@@ -340,6 +407,7 @@ def build(main_id, control_id, output, bound_dir=None):
         values["history.stability"] = f"Historical half-year stability test status is {statuses['SV']['status']}"
     paper = {row["id"]: row for row in read_comparisons(history_dir)}
     values["history.residual_sd"] = paper["R10"]["ours"].split(";")[0].replace("тиков", "ticks")
+    forward_table = forward_point_values(evidence, history_dir, values)
 
     recovery_dir = RESULTS / "constrained_recovery"
     record = evidence.json(recovery_dir / "run_manifest.json")
@@ -418,7 +486,7 @@ def build(main_id, control_id, output, bound_dir=None):
             shutil.copyfile(path, figures / filename)
         (gen / "values.tex").write_text("\\def\\historicalcontext{1}\n" + latex_macros(values), encoding="utf-8")
         for filename, content in (("table1", benchmark), ("replication_table", comparison_table),
-                                  ("history_comparison", control_table)):
+                                  ("history_comparison", control_table), ("history_forward", forward_table)):
             (gen / f"{filename}.tex").write_text(content, encoding="utf-8")
         shutil.copyfile(template, slides / "deck.tex")
         pdf = slides / "Paper8_Defense.pdf"
@@ -441,6 +509,8 @@ def build(main_id, control_id, output, bound_dir=None):
             "input_sha256": evidence.recorded_inputs(),
             "output_sha256": {name: sha256(slides / name) for name in (pdf.name, "SPEECH_EN.md")},
         }
+        if canonical_speech:
+            manifest["canonical_speech"] = publish_canonical_speech(slides / "SPEECH_EN.md", ROOT / "slides/SPEECH.md")
         (slides / "manifest.json").write_text(json.dumps(manifest, indent=2, sort_keys=True) + "\n", encoding="utf-8")
         for name in (pdf.name, "SPEECH_EN.md", "manifest.json"):
             (slides / name).replace(output / name)
@@ -455,7 +525,8 @@ def main():
     parser.add_argument("--null-bound-dir", type=Path, help="Verified conditional CPU bound and null snapshot")
     args = parser.parse_args()
     output = args.output or run_dir(args.historical_run) / "defense"
-    state = build(args.historical_run, args.original_control, output, args.null_bound_dir)
+    state = build(args.historical_run, args.original_control, output, args.null_bound_dir,
+                  canonical_speech=args.output is None)
     print(f"Built {output} (SVC {state['svc']}, BTC jump test {state['btc_jump']})")
 
 

@@ -144,6 +144,7 @@ Option-to-series volatility-of-variance ratio \textbf{\V{us.sv.ratio}}. Joint SV
 \begin{frame}{Evidence side by side}
 \noindent{\small\input{gen/replication_table.tex}}
 \ifdefined\historicalcontext
+\par\medskip{\small \V{history.forward.headline}}
 \source{Bates, Tables 2 and 5. BTC panel pseudo-likelihood ranks in-sample fit. See B5 for the two-year control.}
 \else
 \source{Run \V{run.id}, paper\_vs\_us\_complete.csv.}
@@ -291,7 +292,11 @@ Paired minutes within \V{iv.corrected.gap_bp} bp & \V{iv.callput.agreement} & \V
 Exact native forward & \V{iv.native.agreement} & \V{iv.native.coverage} & \V{iv.native.status} \\
 \bottomrule
 \end{tabular}
-\par\smallskip{\scriptsize The call--put row counts minutes with both sides of one expiry. Other rows count trades.}\par\smallskip\V{iv.native.rule}\par\smallskip\V{iv.variants}
+\par\smallskip{\scriptsize The call--put row counts minutes with both sides of one expiry. Other rows count trades.}\par\smallskip\V{iv.native.rule}\par
+\ifdefined\historicalcontext
+\V{history.forward.short}\par
+\fi
+\V{iv.variants}
 }
 \source{Run \V{run.id}. The primary panel uses index and median basis. IV discrepancies do not exclude trades.}
 \end{frame}
@@ -332,10 +337,11 @@ The replication table tracks fit ordering, option-to-series volatility of varian
 \begin{frame}{Parameter instability}
 \ifdefined\historicalcontext
 \frametitle{B6. Model diagnostics and archive sensitivity}
-\V{history.stability}.\par\medskip
-BTC residual volatility \V{history.residual_sd}. Bates reports about 2--8 ticks using different weights.\par\medskip
-\V{iv.variants}
-\source{The disjoint-half-year Wald test requires all half-years to be estimable.}
+{\small\input{gen/history_forward.tex}}\par\smallskip
+{\small \V{history.forward.short} The signed values are pseudo-log-likelihood differences.\par\smallskip
+\V{history.stability}. BTC residual SD \V{history.residual_sd}. Bates reports about 2--8 ticks using different weights.\par\smallskip
+\V{iv.variants}}
+\source{Historical BTC R3--R6 point estimates. Joint R7/R9 require their bootstrap calibrations.}
 \else
 Stability test across half-years $p$ = \V{us.stability.p}.\par\medskip
 Estimated structural parameters can shift while the full-sample smile remains well fitted.

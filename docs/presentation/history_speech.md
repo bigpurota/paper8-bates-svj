@@ -36,6 +36,8 @@ Our historical fit uses {{history.panel}}. Searches start on {{history.schedule.
 
 SVJD has the highest in-sample pseudo-likelihood. It reduces squared error by {{history.sv.sse_gain}} against SV. The order of SV and DVJD reverses relative to Bates, with a Bitcoin pseudo-log-likelihood difference of {{history.sv.fitgap}} for SV minus DVJD. The option and series half-lives are {{history.sv.halflives}} months for Bitcoin, longer than in Bates.
 
+{{history.forward.speech}}
+
 The independently fitted original control covers {{history.control.period}} and has {{history.control.panel}}. It retains the model order and gives an option-to-series ratio of {{history.control.ratio}}. The historical ATM input is {{history.atm}} from {{history.atm.n}} early calibration trades, compared with {{history.control.atm}} from {{history.control.atm.n}} in the control. This scale determines the moneyness bands, so the two panels differ in both calendar and which trades qualify. The early scale is estimated from thin support.
 
 ## 9. Can weekly futures returns see the jumps? (0:50) · {{team.speaker.9}}
@@ -74,4 +76,4 @@ We generated stochastic volatility with zero jumps under the original 104-Wednes
 
 **B5 · Calendar control.** The archived historical schedule has gaps before the original period, and only {{history.atm.n}} near-ATM trades set the early moneyness scale. Both calibrations follow their respective fixed designs.
 
-**B6 · Extra diagnostics.** {{history.stability}}. {{iv.variants}} The narrower common forward support should be read alongside counts from each method’s own support.
+**B6 · Extra diagnostics.** {{history.stability}}. {{iv.variants}} The narrower common forward support should be read alongside counts from each method’s own support. The point estimates are in `results/{{run.id}}/forward_points/r3_r6.csv`.
