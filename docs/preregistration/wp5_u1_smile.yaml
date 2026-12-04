@@ -1,0 +1,9 @@
+design: illustrative_observed_smile
+date_utc: '2026-12-02'
+selection:
+  use_u1_eligible_strips: true
+  forward_source: same_expiry_future
+  primary_rank: most_distinct_otm_strike_side_points
+  first_tie_break: largest_two_sided_wing_reach_in_atm_standard_deviations
+  second_tie_break: earliest_expiry
+points: aggregate_trade_medians_per_strike_and_side

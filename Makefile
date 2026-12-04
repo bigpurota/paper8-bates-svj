@@ -88,3 +88,7 @@ verify: venv
 
 zip: venv
 	$(PYTHON) -m src.build_zip --run-id "$(RUN_ID)" --output "$(ZIP)"
+
+.PHONY: historical-zip
+historical-zip:
+	$(PYTHON) -m src.history_package --out "$(ZIP)"

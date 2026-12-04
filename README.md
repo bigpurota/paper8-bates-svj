@@ -4,7 +4,11 @@ Bates uses Deutsche mark option prices to ask whether stochastic variance, jumps
 
 ## Reproduce
 
-Install `uv`, GNU Make, and TeX Live with XeLaTeX, Beamer, and `latexmk`. Run this command with the archived processed data in `data/cache/`.
+The historical defense can be rebuilt offline from the supplied aggregate tables. With the pinned Python dependencies, GNU Make and TeX Live (XeLaTeX, Beamer and `latexmk`), run `python -m src.build_history_deck`. Use `make historical-zip` to package the source, results and redownload registry. The exact code snapshots used on the servers are in `results/runtime/`. [Historical PDF](results/cuda-btc-historical-20261204/defense/Paper8_Defense.pdf) · [English speech](results/cuda-btc-historical-20261204/defense/SPEECH_EN.md)
+
+To refit the market models, reconstruct the cache on a compute server using the registered requests and archive coverage. Some exchange endpoints have limited historical retention. [Data sources and replay commands](results/historical_sources/README.md) · [Historical run instructions](docs/RUNTIME.md)
+
+For the original two-year design, install `uv` and use the reconstructed inputs in `data/cache/`.
 
 ```sh
 make all
@@ -18,7 +22,16 @@ The default run ID is `replication`. Set `RUN_ID` to a new name after changing t
 
 <!-- BEGIN GENERATED COMPARISON -->
 
-The empirical comparison is pending. `make docs` fills this section from `results/<run_id>/paper_vs_us.csv`.
+| Measure | Bates, Deutsche mark | BTC, available history | BTC, original two-year control |
+|---|---:|---:|---:|
+| Wednesdays with fitted prices | 372 | 117 | 104 |
+| Option trades | 19,689 | 50,593 | 45,684 |
+| Volatility of variance from options | 0.285 | 1.374 | 1.420 |
+| Volatility of variance from the series | 0.140 | 0.431 | 0.435 |
+| Option-to-series ratio | 2.04 | 3.19 | 3.27 |
+| Relative fit of SV and DVJD | SV ranks higher | DVJD ranks higher | DVJD ranks higher |
+
+Both BTC panels completed 200 weekly block-bootstrap replications. The historical calendar begins in 2016, with a priceable primary panel from May 2019 through December 2026. Missing forward observations limit early coverage. On the 2,420 trades with all four forward definitions, SV ranks above DVJD for each definition. The separate jump test calibrates its reference distribution under BTC-fitted SV. [Full historical tables](results/cuda-btc-historical-20261204/paper_vs_us.md) · [Calendar comparison](results/historical_sources/calendar_comparison.csv) · [Four forward estimates](results/cuda-btc-historical-20261204/forward_points/r3_r6.csv)
 
 <!-- END GENERATED COMPARISON -->
 

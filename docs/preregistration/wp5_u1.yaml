@@ -1,0 +1,28 @@
+design: exploratory_follow_up_to_historical_wp4
+frozen_before_u1_outputs: true
+sample:
+  use_wp4_currency_schedule_and_primary_window: true
+  settlement: inverse
+  include_all_expiries: true
+  maturity_days_open_left_closed_right: [0, 365]
+  maturity_bin_edges_days: [0, 2, 7, 30, 90, 183, 365]
+  drop_combo_legs_and_apply_wp4_premium_tick_filter: true
+forwards:
+  first: median_same_window_same_expiry_future_to_index
+  fallback: day_expiry_median_same_minute_same_strike_cash_put_call_parity_basis
+  minimum_paired_observations: 2
+  minimum_paired_strikes: 2
+smile:
+  volatility: recompute_black76_from_cash_premium
+  collapse: median_implied_volatility_and_log_moneyness_per_strike_and_otm_side
+  interpolation: pchip_annualized_iv_in_log_strike_over_forward
+  minimum_knots_per_wing: 3
+  minimum_wing_size_atm_standard_deviations: 1.0
+  wide_support_sensitivity_atm_standard_deviations: 2.0
+  quadrature_order_strips: 16
+model_comparison:
+  parameters_and_daily_variance: verified_historical_wp4_sv_and_svjd
+  observed_strike_support: apply_identical_finite_strike_integrals_to_both_models
+  full_cumulants: report_separately
+  market_wing_extension_sensitivity: flat_boundary_iv
+  main_summary: medians_on_common_market_sv_svjd_expiry_day_cells

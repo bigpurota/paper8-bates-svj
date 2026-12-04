@@ -9,7 +9,7 @@ from zipfile import ZIP_DEFLATED, ZipFile
 
 ROOT = Path(__file__).resolve().parents[1]
 SCOPE = ("src/*.py", "src/*.yaml", "tests/*.py", "docs/preregistration/*", "docs/presentation/*.md",
-         "docs/RUNTIME.md", "docs/diagnostics/*.md", "slides/*.tex", "slides/*.yaml", "slides/ROLES.md", "README.md",
+         "docs/RUNTIME.md", "docs/diagnostics/*.md", "slides/*.tex", "slides/*.yaml", "slides/ROLES.md", "slides/SPEECH.md", "README.md",
          "requirements.txt", "Makefile", "config.yaml", "DEVIATIONS.md", "data/paper_digitized/*.csv",
          "results/historical_sources/README.md", "results/historical_sources/download_requests.jsonl.gz",
          "results/historical_sources/uwa_published_csv_wednesday_prices.csv",
@@ -18,6 +18,14 @@ SCOPE = ("src/*.py", "src/*.yaml", "tests/*.py", "docs/preregistration/*", "docs
          "results/historical_sources/early_native/by_date.csv", "results/historical_sources/early_native/by_year.csv",
          "results/historical_sources/early_native/inputs_sha256.csv", "results/historical_sources/early_native/resources.csv",
          "results/historical_sources/weekly_futures/table7.csv",
+         "results/historical_sources/calendar_comparison.csv",
+         "results/historical_sources/cpu_q0/**/*.csv", "results/historical_sources/cpu_q0/**/*.json",
+         "results/wp5-u1-*/*.csv", "results/wp5-u1-*/*.json", "results/wp5-u1-*/*.md",
+         "results/wp5-u1-*/*.png", "results/wp5-u1-*/*.pdf",
+         "results/runtime/manifest.json", "results/runtime/source-*.tar.gz",
+         "results/timeseries/power*.csv", "results/timeseries/power.png", "results/timeseries/METHOD.md",
+         "results/simulations/*.csv", "results/simulations/*.json",
+         "results/simulations_first_run/*.csv", "results/simulations_first_run/*.json",
          "results/gpu/*.json", "results/pricing/*.csv",
          "results/constrained_recovery/*.json", "results/constrained_recovery/*.csv",
          "results/btc_20261204/simulations/*.csv", "results/btc_20261204/simulations/*.json",
@@ -35,8 +43,10 @@ def build(out):
     for folder in sorted(results.glob("cuda-btc-*")):
         for path in folder.rglob("*"):
             parts = path.relative_to(folder).parts
-            if (path.is_file() and path.suffix in OUTPUT_SUFFIXES and not any(p.startswith(".") for p in parts)
-                    and not {"logs", "temp", "snapshot"}.intersection(parts)):
+            if (path.is_file() and (path.suffix in OUTPUT_SUFFIXES or path.name.endswith("HANDOFF.sha256"))
+                    and not any(p.startswith(".") for p in parts) and not path.name.startswith("weekly_")
+                    and path.name != "common_support.csv"
+                    and not {"logs", "temp", "snapshot", "data", "cache", "raw"}.intersection(parts)):
                 files.add(path)
         report = folder / "history_pipeline.json"
         if report.exists():

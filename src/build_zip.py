@@ -21,6 +21,7 @@ INPUT_LOCATIONS = {
     **{f"results/{name}": {".csv", ".json"} for name in ARCHIVED_SIMULATIONS},
 }
 RESULT_SUFFIXES = {".csv", ".json", ".md", ".parquet", ".pdf", ".png", ".svg", ".yaml"}
+SOURCE_REGISTRY = "results/historical_sources/download_requests.jsonl.gz"
 
 
 def allowed_input(name):
@@ -42,8 +43,12 @@ def archive_files(run_id, record):
             unlisted.append(name)
     if unlisted:
         raise ValueError(f"Files outside the ZIP allowlist: {', '.join(sorted(unlisted))}")
-    names = inputs | outputs | set(RELEASE_FILES) | {(result_path / MANIFEST).as_posix()}
+    names = inputs | outputs | set(RELEASE_FILES) | {(result_path / MANIFEST).as_posix(), SOURCE_REGISTRY}
     for name in sorted(names):
+        member = Path(name)
+        if (member.is_relative_to("data/cache") or member.suffix == ".parquet"
+                or member.name.startswith("weekly_") or member.name == "common_support.csv"):
+            continue
         path = ROOT / name
         if not path.is_file() or path.resolve() != path:
             raise ValueError(f"Required archive file missing or symlinked: {name}")

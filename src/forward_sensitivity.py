@@ -26,6 +26,8 @@ from .vol_timeseries import fit_cir
 PRIMARY, NEAREST, PARITY, IV = METHODS = (
     "primary_index_times_basis", "nearest_futures_trade_5min", "call_put_parity", "crossfit_iv_implied",
 )
+SUPPORTS = ("method_specific", "common")
+CASES = tuple((method, support) for method in METHODS for support in SUPPORTS)
 BUCKET = ["currency", "date", "expiry", "utc_minute"]
 JOINT_FIELDS = {
     "R7": ("svc_lr", "svc_p"),
@@ -290,17 +292,16 @@ def _evaluate(frame, config, *, estimate, estimate_cir, fit_joint, size_recovery
 
 
 def analyze_sensitivity(panels, config, *, estimate=fit, estimate_cir=fit_cir, fit_joint=joint_statistics,
-                        size_recovery_passed=False, fit_jump_presence=None, checkpoint=None):
-    """Return six reporting tables from already materialized primary-window panels."""
+                        size_recovery_passed=False, fit_jump_presence=None, checkpoint=None, cases=None):
+    """Evaluate every case, or write selected cases through the checkpoint callback."""
     if set(panels) != set(METHODS):
         raise ValueError("All four preregistered forwards are required")
+    if cases is not None and (not cases or not set(cases) <= set(CASES) or checkpoint is None):
+        raise ValueError("Selected cases require registered method/support pairs and checkpoints")
     frames, counts, common = _support(panels)
     currency = config["sample"]["primary_currency"]
     if any(not frame["currency"].eq(currency).all() for frame in frames.values()):
         raise ValueError("Use a separate sensitivity report for each currency")
-
-    def run_case(method, support, compute):
-        return compute() if checkpoint is None else checkpoint(method, support, compute)
 
     evaluate = partial(_evaluate, config=config, estimate=estimate, estimate_cir=estimate_cir, fit_joint=fit_joint,
                        size_recovery_passed=size_recovery_passed, fit_jump_presence=fit_jump_presence)
@@ -314,14 +315,22 @@ def analyze_sensitivity(panels, config, *, estimate=fit, estimate_cir=fit_cir, f
                              forward_coverage=quoted / eligible if eligible else None,
                              retained_coverage=len(frame) / eligible if eligible else None,
                              common_coverage=len(common) / eligible if eligible else None))
-        own = run_case(method, "method_specific", partial(evaluate, frame))
-        shared_fit = (lambda: own) if len(common) == len(frame) else partial(evaluate, frame.loc[common])
-        shared = run_case(method, "common", shared_fit)
-        for support, (fits, rows, decision) in (("method_specific", own), ("common", shared)):
+        shared = frame if len(common) == len(frame) else frame.loc[common]
+        own = None
+        for support, subset in zip(SUPPORTS, (frame, shared)):
+            if cases is not None and (method, support) not in cases:
+                continue
+            compute = (lambda: own) if subset is frame and own is not None else partial(evaluate, subset)
+            result = compute() if checkpoint is None else checkpoint(method, support, subset, compute)
+            if support == "method_specific":
+                own = result
+            fits, rows, decision = result
             keys = dict(currency=currency, method=method, support=support)
             model_rows.extend(keys | row for row in fits)
             metrics.extend(keys | row for row in rows)
             decisions.append(keys | decision)
+    if cases is not None:
+        return None
     changes = _changes(metrics, decisions)
     keys = ["currency", "trade_id", "date", "timestamp_utc", "expiry"]
     common_rows = frames[PRIMARY].loc[common, keys].reset_index(drop=True)
@@ -388,33 +397,66 @@ def _verified_recovery(directory, config_path):
     return passed, {manifest_path, *outputs.values(), *sources.values()}
 
 
-def _checkpoint_result(directory, provenance, method, support, compute):
-    """Persist one complete panel result while the caller holds the run lock."""
-    path = directory / f"{method}-{support}.json"
-    key = provenance | {"method": method, "support": support}
+def _case_digest(frame):
+    digest = hash_bytes(json.dumps(frame["trade_id"].tolist(), separators=(",", ":")).encode())
+    for fields, dtype in (
+        (("date", "timestamp_utc", "expiry"), "<M8[ns]"),
+        (("maturity", "strike_over_forward", "rate", "premium_over_forward", "normalized_tick"), "<f8"),
+        (("moneyness_bin", "group_id"), "<i8"),
+        (("is_call",), "?"),
+    ):
+        for field in fields:
+            digest.update(frame[field].to_numpy(dtype=dtype).tobytes())
+    return digest.hexdigest()
+
+
+def _read_checkpoint(path, key):
     try:
         record = json.loads(path.read_bytes())
         payload = record["payload"]
         if (record["key"] == key and isinstance(payload, str)
                 and record["sha256"] == hash_bytes(payload.encode()).hexdigest()):
-            return json.loads(payload)
+            return record, json.loads(payload)
     except (OSError, KeyError, TypeError, ValueError):
         pass
+    return None
 
-    result = compute()
-    payload = json.dumps(result, default=np.generic.item, allow_nan=False)
-    record = {"key": key, "sha256": hash_bytes(payload.encode()).hexdigest(), "payload": payload}
+
+def _write_checkpoint(path, record):
     temporary = path.with_suffix(".tmp")
     temporary.write_text(json.dumps(record) + "\n", encoding="utf-8")
     temporary.replace(path)
+
+
+def _checkpoint_result(directory, provenance, method, support, frame, compute, *, sources=(), assemble_only=False):
+    """Persist or import one checked panel result while the caller holds the run lock."""
+    path = directory / f"{method}-{support}.json"
+    key = provenance | {"method": method, "support": support, "panel_sha256": _case_digest(frame)}
+    candidates = [_read_checkpoint(path, key), *(_read_checkpoint(source / path.name, key) for source in sources)]
+    valid = [candidate for candidate in candidates if candidate is not None]
+    if valid:
+        record, result = valid[0]
+        if any(other["sha256"] != record["sha256"] for other, _ in valid[1:]):
+            raise ValueError(f"Conflicting valid forward checkpoints: {method}:{support}")
+        if candidates[0] is None:
+            _write_checkpoint(path, record)
+        return result
+    if assemble_only:
+        raise ValueError(f"Missing or invalid forward checkpoint: {method}:{support}")
+    result = compute()
+    payload = json.dumps(result, default=np.generic.item, allow_nan=False)
+    _write_checkpoint(path, {"key": key, "sha256": hash_bytes(payload.encode()).hexdigest(), "payload": payload})
     return result
 
 
-def run_market(config_path, analysis_dir, out, *, jobs=1, cache=None, simulations=None, recovery=None):
+def run_market(config_path, analysis_dir, out, *, jobs=1, cache=None, simulations=None, recovery=None,
+               cases=None, checkpoint_sources=(), assemble_only=False):
     from .historical_design import COMPARISON_CONFIG, KNOWN_SIMULATION_DESIGN, historical, market_cache, require_separate_result
     from .pricing_checks import table1_checks
     from .run_analysis import verify_forward_audit, verify_simulations
 
+    if cases is not None and assemble_only:
+        raise ValueError("Selected cases and assemble-only are mutually exclusive")
     config_path = config_path.resolve()
     inputs = verify_preregistration(config_path, ROOT)
     config = yaml.safe_load(config_path.read_text(encoding="utf-8"))
@@ -463,10 +505,14 @@ def run_market(config_path, analysis_dir, out, *, jobs=1, cache=None, simulation
         directory.mkdir(exist_ok=True)
         checkpoint = partial(_checkpoint_result, directory, {
             "input_sha256": recorded_inputs, "constrained_size_recovery_passes": recovery_passed,
-        })
-        tables = analyze_sensitivity(panels, config, checkpoint=checkpoint, size_recovery_passed=recovery_passed,
+        }, sources=checkpoint_sources, assemble_only=assemble_only)
+        tables = analyze_sensitivity(panels, config, checkpoint=checkpoint, cases=cases, size_recovery_passed=recovery_passed,
                                      fit_joint=partial(joint_statistics, jobs=jobs),
                                      fit_jump_presence=partial(grouped_jump_p, cached_summary=grouped_summary, jobs=jobs))
+        if cases is not None:
+            if any(sha256(path) != digest for path, digest in input_hashes.items()):
+                raise ValueError("Forward sensitivity inputs changed during estimation")
+            return
         record = {
             "input_sha256": recorded_inputs,
             "option_donor_design": "two deterministic event folds per UTC minute/currency/expiry",
@@ -500,12 +546,20 @@ def main(argv=None):
     parser.add_argument("--simulations-dir", type=Path, help="known-design WP2 simulation results")
     parser.add_argument("--recovery-dir", type=Path, help="known-design constrained size-recovery results")
     parser.add_argument("--jobs", type=int, default=1, help="parallel bootstrap workers per panel")
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--case", action="append", choices=[":".join(case) for case in CASES],
+                      help="evaluate only this method:support, with one flag per case")
+    mode.add_argument("--assemble-only", action="store_true", help="publish tables only if all eight checkpoints verify")
+    parser.add_argument("--checkpoint-source", type=Path, action="append", default=[],
+                        help="additional read-only .checkpoints directory from a worker server")
     args = parser.parse_args(argv)
     if args.jobs < 1:
         parser.error("--jobs must be positive")
     try:
+        cases = None if args.case is None else {tuple(case.split(":")) for case in args.case}
         run_market(args.config, args.analysis_dir.resolve(), args.out_dir.resolve(), jobs=args.jobs,
-                   cache=args.cache, simulations=args.simulations_dir, recovery=args.recovery_dir)
+                   cache=args.cache, simulations=args.simulations_dir, recovery=args.recovery_dir,
+                   cases=cases, checkpoint_sources=args.checkpoint_source, assemble_only=args.assemble_only)
     except (OSError, KeyError, ValueError) as error:
         parser.exit(1, f"Forward sensitivity: {error}\n")
     return 0

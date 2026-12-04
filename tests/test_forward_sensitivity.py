@@ -114,7 +114,7 @@ def _report_panels():
         frame = pd.DataFrame(dict(currency="BTC", trade_id=[str(n) for n in range(len(days))], date=days,
                                   timestamp_utc=days + pd.Timedelta(hours=15), expiry=EXPIRY,
                                   strike_over_forward=1 + .01 * i, maturity=.15, rate=.05, is_call=True,
-                                  premium_over_forward=.05, normalized_tick=.0001, moneyness_bin=5))
+                                  premium_over_forward=.05, normalized_tick=.0001, moneyness_bin=5, group_id=5))
         removed = [i] if i else []
         audit = pd.DataFrame([dict(stage="missing_forward", n_before=len(frame), n_after=len(frame) - len(removed))])
         frames[method] = AnalysisPanel(frame.drop(index=removed), audit, pd.DataFrame(), .6, None)
@@ -301,6 +301,34 @@ def test_market_resumes_published_cases_and_checks_fingerprints(tmp_path, monkey
     manifest = json.loads((out / "manifest.json").read_text())
     for name in manifest["outputs"]:
         assert (out / name).read_bytes() == (fresh / name).read_bytes()
+
+    package_a = tmp_path / "package-a"
+    package_b = tmp_path / "package-b"
+    calls.clear()
+    module.run_market(CONFIG, tmp_path, package_a, cases={(method, "method_specific") for method in METHODS})
+    module.run_market(CONFIG, tmp_path, package_b, cases={(method, "common") for method in METHODS})
+    assert len(calls) == 8
+    sources = tuple(package / ".checkpoints" for package in (package_a, package_b))
+    assert all(len(list(source.glob("*.json"))) == 4 for source in sources)
+    assert all(not (package / "manifest.json").exists() for package in (package_a, package_b))
+
+    calls.clear()
+    merged = tmp_path / "merged"
+    with pytest.raises(ValueError, match="Missing or invalid forward checkpoint"):
+        module.run_market(CONFIG, tmp_path, merged, checkpoint_sources=sources[:1], assemble_only=True)
+    assert not calls and not (merged / "manifest.json").exists()
+    module.run_market(CONFIG, tmp_path, merged, checkpoint_sources=sources, assemble_only=True)
+    assert not calls
+    for name in (*manifest["outputs"], "manifest.json"):
+        assert (merged / name).read_bytes() == (fresh / name).read_bytes()
+
+    altered_panels = _report_panels()
+    altered_panels[PRIMARY].panel.iloc[0, altered_panels[PRIMARY].panel.columns.get_loc("premium_over_forward")] += .002
+    with monkeypatch.context() as changed:
+        changed.setattr(module, "build_panels", lambda *args: altered_panels)
+        with pytest.raises(ValueError, match=f"Missing or invalid forward checkpoint: {PRIMARY}:method_specific"):
+            module.run_market(CONFIG, tmp_path, tmp_path / "stale", checkpoint_sources=sources, assemble_only=True)
+    assert not calls
 
     calls.clear()
     record["payload"] += " "
