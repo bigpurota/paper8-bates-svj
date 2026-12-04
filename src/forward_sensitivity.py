@@ -159,7 +159,7 @@ def joint_statistics(panel, config, fitted):
     return statistics
 
 
-def grouped_jump_p(frame, config):
+def grouped_jump_p(frame, config, *, cached_summary=None):
     """Calibrate the separate jump-presence test on the current panel's strikes and errors."""
     try:
         inference = import_module(".btc_jump_inference", __package__)
@@ -169,12 +169,21 @@ def grouped_jump_p(frame, config):
         return None
     if not hasattr(inference, "analyze_panel"):
         return None
-    summary, _ = inference.analyze_panel(frame, config, profile=False, jobs=1)
+    summary = cached_summary
+    if summary is not None:
+        digest = inference._panel_digest(option_panel(frame, OptionPanel), frame["group_id"])
+        if digest != summary.get("panel_sha256"):
+            summary = None
+    if summary is None:
+        try:
+            summary, _ = inference.analyze_panel(frame, config, profile=False, jobs=1)
+        except inference.InferenceUnavailable:
+            return None
     p = summary.get("p_value")
     rejects = summary.get("jump_test_rejects")
     if p is None or not np.isfinite(p) or not isinstance(rejects, (bool, np.bool_)):
         return None
-    if rejects != (p < config["reporting"]["jump_test_alpha"]):
+    if rejects != (p <= config["reporting"]["jump_test_alpha"]):
         raise ValueError("Grouped jump test decision disagrees with its p-value")
     return p
 
@@ -247,7 +256,7 @@ def _evaluate(frame, config, *, estimate, estimate_cir, fit_joint, size_recovery
                 jump_size_status = "grouped_jump_test_unavailable"
             elif not 0 <= presence_p <= 1:
                 raise ValueError("Invalid grouped jump test p-value")
-            elif presence_p >= reporting["jump_test_alpha"]:
+            elif presence_p > reporting["jump_test_alpha"]:
                 jump_size_status = "jump_test_has_not_rejected"
     validated = {}
     for id_, fields in JOINT_FIELDS.items():
@@ -331,6 +340,25 @@ def _changes(metrics, decisions):
         )
 
 
+def _read_grouped_test(analysis_dir, config_path):
+    """Use a same-run grouped test only when its output and model code hashes match."""
+    directory = analysis_dir / "btc_jump_inference"
+    summary_path, manifest_path = (directory / name for name in ("jump_inference.json", "manifest.json"))
+    if not summary_path.is_file() or not manifest_path.is_file():
+        return None, set()
+    try:
+        summary = json.loads(summary_path.read_text(encoding="utf-8"))
+        manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+        code = ("src/estimate.py", "src/pricing.py", "src/btc_jump_inference.py")
+        if (summary["config_sha256"] == sha256(config_path)
+                and manifest["outputs"][summary_path.name] == sha256(summary_path)
+                and all(manifest["input_sha256"].get(name) == sha256(ROOT / name) for name in code)):
+            return summary, {summary_path, manifest_path}
+    except (OSError, KeyError, TypeError, ValueError):
+        return None, set()
+    return None, set()
+
+
 def run_market(config_path, analysis_dir, out):
     from .pricing_checks import table1_checks
     from .run_analysis import verify_forward_audit, verify_simulations
@@ -353,6 +381,8 @@ def run_market(config_path, analysis_dir, out):
                            and recovery.get("size_identification_status") == "passes"
                            and recovery.get("constrained_size_recovery_passes") is True)
         inputs.add(recovery_path)
+    grouped_summary, grouped_inputs = _read_grouped_test(analysis_dir, config_path) if recovery_passed else (None, set())
+    inputs |= grouped_inputs
     amendment_path = ROOT / AMENDMENT
     inputs |= {amendment_path, *ROOT.glob("src/*.py")}
     input_hashes = {path: sha256(path) for path in inputs}
@@ -365,7 +395,8 @@ def run_market(config_path, analysis_dir, out):
     if len(audit) != 25 or not all(row["within_tolerance"] for row in audit):
         raise ValueError("WP1 Table 1 price check did not pass")
     tables = analyze_sensitivity(build_panels(config, config_path, cache, amendment), config,
-                                 size_recovery_passed=recovery_passed, fit_jump_presence=grouped_jump_p)
+                                 size_recovery_passed=recovery_passed,
+                                 fit_jump_presence=partial(grouped_jump_p, cached_summary=grouped_summary))
     out.mkdir(parents=True, exist_ok=True)
     with (out / ".lock").open("a") as lock, TemporaryDirectory(prefix=".forward-sensitivity-", dir=out) as stage_dir:
         fcntl.flock(lock, fcntl.LOCK_EX)

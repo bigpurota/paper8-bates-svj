@@ -174,7 +174,7 @@ def test_jump_size_reporting_requires_recovery_and_rejection_when_preregistered(
         return dict(svc_p=.005, jumps_p=.02, svjdc_lam=.45, svjdc_delta=.08, svjdc_sqrt_vjump=.055)
 
     def grouped_jump_test(frame, config):
-        return .02 if frame["strike_over_forward"].iloc[0] == 1 else .05
+        return .05 if frame["strike_over_forward"].iloc[0] == 1 else .051
 
     for recovered, primary_status in [(False, "constrained_size_recovery_unconfirmed"), (True, "ok")]:
         report = analyze_sensitivity(_report_panels(), config, estimate=_estimate, estimate_cir=_cir,
@@ -205,6 +205,26 @@ def test_joint_adapter_uses_bootstrap_p_and_never_chi_squared_diagnostic(monkeyp
     assert statistics["jumps_lr"] == 9
     assert "jumps_p" not in statistics
     assert statistics["svjdc_sqrt_vjump"] == .1
+
+
+def test_grouped_jump_test_reuses_cached_p_only_for_exact_panel(monkeypatch):
+    config = yaml.safe_load(CONFIG.read_text())
+    config["reporting"] = {"jump_test_alpha": .05}
+    frame = _report_panels()[PRIMARY].panel.assign(group_id=0)
+    calls = []
+
+    def analyze(target, config, *, profile, jobs):
+        calls.append(len(target))
+        assert not profile
+        return {"p_value": .12, "jump_test_rejects": False}, {}
+
+    module = SimpleNamespace(analyze_panel=analyze, _panel_digest=lambda panel, groups: str(len(groups)))
+    monkeypatch.setattr(forward_sensitivity, "import_module", lambda *args: module)
+    cached = {"p_value": .05, "jump_test_rejects": True, "panel_sha256": str(len(frame))}
+    assert forward_sensitivity.grouped_jump_p(frame, config, cached_summary=cached) == .05
+    assert not calls
+    assert forward_sensitivity.grouped_jump_p(frame.iloc[1:], config, cached_summary=cached) == .12
+    assert calls == [len(frame) - 1]
 
 
 def test_market_run_blocks_before_building_panels_if_convention_fails(tmp_path, monkeypatch):
