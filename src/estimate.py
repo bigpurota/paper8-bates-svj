@@ -193,6 +193,11 @@ class _FourierGroup:
     def _rule(self, level):
         if level not in self.cached_rule:
             breaks = np.r_[0., 4., self.upper * np.exp2(np.arange(level + 1))]
+            if self.upper > 128:
+                # Resolve the low-frequency jump component even when a short
+                # diffusion horizon needs a very high cutoff.
+                extra = 16. * np.exp2(np.arange(int(np.ceil(np.log2(self.upper / 16.)))))
+                breaks = np.r_[breaks[:2], extra, breaks[2:]]
             frequency, weights = [], []
             for left, right in zip(breaks[:-1], breaks[1:]):
                 span = (right - left) * np.max(np.abs(self.log_strike))
@@ -277,7 +282,11 @@ class _PreparedPanel:
         self.within_sse = float(np.sum((y - self.discount * self.target[self.row_cell])**2))
         self.bs_variance, _, _ = self.profile(BatesParams(), np.full(self.ndays, .36))
         self.scale = float(np.median(self.bs_variance))
-        starts = np.r_[0, np.flatnonzero(np.diff(np.floor(self.time * 365))) + 1, len(self.time)]
+        time_days = 365 * self.time
+        # Near expiry a day is too wide for a common interpolation grid.
+        bucket = np.where(time_days < 7, np.floor(np.log(time_days / 7) / np.log1p(.05)),
+                          np.floor(time_days))
+        starts = np.r_[0, np.flatnonzero(np.diff(bucket)) + 1, len(self.time)]
         phase_budget = min(400_000, 3_000_000 // (len(starts) - 1))
         self.groups = []
         for lo, hi in zip(starts[:-1], starts[1:]):

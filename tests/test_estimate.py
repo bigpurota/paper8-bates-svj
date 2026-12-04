@@ -67,6 +67,16 @@ def test_daily_profile_recovers_from_vanishing_vega_at_initial_guess():
     np.testing.assert_allclose(fitted, [premium], atol=1e-8)
 
 
+def test_intraday_grouping_does_not_interpolate_across_near_expiry_scale():
+    t = np.geomspace(.01, .99, 60) / 365
+    k = np.exp(.8 * np.sqrt(t))
+    day = np.full(len(t), np.datetime64("2024-12-04"))
+    premium = price(1, k, t, 0, .3, TRUE, order=512)
+    prepared = _PreparedPanel(OptionPanel(day, t, k, np.zeros(len(t)), np.ones(len(t), bool), premium))
+    fitted = prepared.raw_fitted(prepared.surface(TRUE, np.array([.3]), derivative=False))
+    np.testing.assert_allclose(fitted, premium, atol=2e-9, rtol=0)
+
+
 def test_cluster_covariance_and_bootstrap_preserve_whole_week_groups():
     params = restrict_model(TRUE, "SV")
     panel, _ = make_panel(params, noise=.0006, duplicates=2, weekly_gaps=True)
