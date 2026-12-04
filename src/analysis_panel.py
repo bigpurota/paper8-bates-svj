@@ -26,6 +26,8 @@ _DTB3_TENOR_DAYS = 91
 
 @dataclass(frozen=True)
 class AnalysisPanel:
+    """Eligible trades, first-failure counts and counts by scheduled UTC date."""
+
     panel: pd.DataFrame
     audit: pd.DataFrame
     coverage: pd.DataFrame
@@ -304,7 +306,9 @@ def build_analysis_panel(
     calibration_close = pd.Timedelta(f"{sample['primary_window'][1]}:00")
     sigma_ready = pd.Timestamp(calibration["final_wednesday_inclusive"], tz="UTC") + calibration_close
     options["available_at"] = options["available_at"].clip(lower=sigma_ready)
-    coverage["n_retained"] = options.groupby("date").size().reindex(coverage.index, fill_value=0)
+    by_day = options.groupby("date")["iv_decimal"]
+    coverage["n_retained"] = by_day.size().reindex(coverage.index, fill_value=0)
+    coverage["n_retained_with_iv"] = by_day.count().reindex(coverage.index, fill_value=0)
     options = options.sort_values("timestamp_utc", kind="stable").reset_index(drop=True)
     return AnalysisPanel(options, pd.DataFrame(audit), coverage.reset_index(), sigma, calibration_n)
 

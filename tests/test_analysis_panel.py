@@ -273,6 +273,7 @@ def test_missing_inputs_and_filter_losses_have_auditable_denominators(config):
     assert days.loc["2024-12-04", "n_retained"] == 0
     assert days.loc["2024-12-11", "n_options_in_window"] == 0
     assert days.loc[WEDNESDAY, "n_retained"] == 1
+    assert days.loc[WEDNESDAY, "n_retained_with_iv"] == 0
 
 
 def test_empty_and_uncalibratable_panels_keep_schema(config):
@@ -307,3 +308,4 @@ def test_load_from_wp0_parquet_schema(tmp_path, config):
     result = load_analysis_panel(tmp_path, config_path)
     assert result.panel["trade_id"].tolist() == ["option"]
     assert result.panel.iloc[0]["rate"] == 0.0
+    assert result.coverage.set_index("date").loc[WEDNESDAY, "n_retained_with_iv"] == 1
