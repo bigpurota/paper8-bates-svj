@@ -1,0 +1,73 @@
+import json
+from functools import partial
+from pathlib import Path
+from types import SimpleNamespace
+
+import pandas as pd
+import pytest
+import yaml
+
+from src import analysis_panel, pricing_checks, run_analysis
+from src import btc_jump_inference as inference
+from src import btc_jump_profile_shards as shards
+from test_btc_jump_inference import toy  # noqa: F401
+
+
+def test_early_shard_and_reducer_match_stock(toy, monkeypatch, tmp_path):
+    frame, _ = toy
+    config = yaml.safe_load((Path(__file__).parents[1] / "config.yaml").read_text())
+    config["reporting"]["calibration"]["repetitions"] = 3
+    config_file = tmp_path / "toy.yaml"
+    config_file.write_text(yaml.safe_dump(config))
+    real_analyze = inference.analyze_panel
+    monkeypatch.setattr(inference, "analyze_panel", partial(real_analyze, share_grid=(0., .25)))
+    monkeypatch.setattr(run_analysis, "verify_archive", lambda *args: set())
+    monkeypatch.setattr(run_analysis, "verify_preregistration", lambda *args: {config_file})
+    monkeypatch.setattr(run_analysis, "verify_forward_audit", lambda *args: set())
+    monkeypatch.setattr(run_analysis, "verify_simulations", lambda *args: (set(), None))
+    monkeypatch.setattr(pricing_checks, "table1_checks", lambda: [{"within_tolerance": True}] * 25)
+    monkeypatch.setattr(analysis_panel, "load_analysis_panel", lambda *args: SimpleNamespace(panel=frame))
+    run = partial(inference.run_market, config_file, tmp_path)
+
+    stock, frozen, early = (tmp_path / name for name in ("stock", "frozen", "early"))
+    run(stock)
+    plan = shards._freeze(frozen, None, run, full=False, early_null=early)
+    bundle = shards._check_bundle(frozen, None)
+    early_bundle = shards._check_bundle(early, None)
+    assert shards._point_key(plan, plan["points"][0]) == shards._point_key(early_bundle[1], early_bundle[1]["points"][0])
+    assert len(list(early.iterdir())) == 4
+    null, positive, export, reduced = (tmp_path / name for name in ("null", "positive", "export", "reduced"))
+    legacy = stock / ".checkpoints" / plan["stock_key"]
+    shards._compute(early_bundle, null, [0.], legacy=legacy)
+    assert shards.read_checked(null / "0.json")["origin"] == "legacy_stock"
+    shards._export(bundle, export, [.25])
+    shards._compute(shards._check_bundle(export, None), positive, [.25], jobs=2)
+    with pytest.raises(ValueError, match=r"q=0.25: missing"):
+        shards._reduce(bundle, [null], run, out=reduced)
+    assert not reduced.exists()
+    point = positive / "0.25.csv"
+    original = point.read_bytes()
+    point.write_bytes(original + b"\n")
+    with pytest.raises(ValueError, match="checksum mismatch"):
+        shards._reduce(bundle, [null, positive], run, out=reduced)
+    assert not reduced.exists()
+    point.write_bytes(original)
+
+    def no_refit(*args):
+        pytest.fail("reducer attempted to refit or simulate")
+
+    monkeypatch.setattr(inference, "_fit_at_zero", no_refit)
+    monkeypatch.setattr(inference, "_fit_jump", no_refit)
+    monkeypatch.setattr(inference, "_bootstrap", no_refit)
+    shards._reduce(bundle, [null, positive], run, out=reduced)
+    manifest = json.loads((stock / "manifest.json").read_bytes())
+    for name in manifest["outputs"]:
+        if name == "jump_inference.json":
+            keys = {"elapsed_seconds", "bootstrap_seconds_total", "null_bootstrap_seconds", "null_checkpoint_reused"}
+            left, right = (json.loads((directory / name).read_bytes()) for directory in (stock, reduced))
+            assert {k: v for k, v in left.items() if k not in keys} == {k: v for k, v in right.items() if k not in keys}
+        else:
+            keys = ["bootstrap_seconds", "checkpoint_reused"] if name == "share_profile.csv" else []
+            left, right = (pd.read_csv(directory / name).drop(columns=keys)
+                           for directory in (stock, reduced))
+            pd.testing.assert_frame_equal(left, right, check_exact=True)
