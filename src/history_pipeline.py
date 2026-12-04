@@ -11,11 +11,13 @@ import subprocess
 import sys
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
+from time import sleep
 
 from .historical_design import AVAILABILITY_FILE, HISTORICAL_CONFIG, HISTORICAL_LABEL, HISTORICAL_READY, ROOT
 
 
 EMPIRICAL_STAGES = ("analysis", "jump", "sensitivity")
+CUDA_TARGETS = {"analysis": "analysis", "jump": "btc-jump-inference", "sensitivity": "forward-sensitivity"}
 
 
 def now():
@@ -53,6 +55,14 @@ def current_analysis(out):
     return True
 
 
+def process_alive(pid):
+    try:
+        os.kill(pid, 0)
+    except ProcessLookupError:
+        return False
+    return True
+
+
 def stop_process(process, grace):
     try:
         os.killpg(process.pid, signal.SIGTERM)
@@ -82,6 +92,23 @@ class Pipeline:
         temporary = path.with_suffix(".tmp")
         temporary.write_text(json.dumps(self.record, indent=2) + "\n", encoding="utf-8")
         temporary.replace(path)
+
+    def wait_for_inputs(self, files, pids):
+        while True:
+            missing = [str(path) for path in files if not path.is_file()]
+            running = [pid for pid in pids if process_alive(pid)]
+            if not missing and not running:
+                self.record.pop("waiting_for", None)
+                self.save()
+                return
+            if now() >= self.cutoff:
+                raise TimeoutError("The work cutoff passed while waiting for archive inputs")
+            details = {"missing_files": missing, "upstream_running_pids": running}
+            if self.record.get("waiting_for") != details:
+                self.record["waiting_for"] = details
+                self.save()
+                print(f"Waiting for archive inputs: {details}", flush=True)
+            sleep(min(20, max(0, (self.cutoff - now()).total_seconds())))
 
     def stage(self, name, module, *arguments):
         if now() >= self.cutoff:
@@ -118,7 +145,15 @@ def run_queue(pipeline, args):
     config = ROOT / HISTORICAL_CONFIG
     cache = args.cache or args.data_dir / "cache/historical"
     if not args.reuse_cache:
-        evidence = ["--unavailable-evidence", args.unavailable_evidence] if args.unavailable_evidence else []
+        if args.normalize_official:
+            pipeline.stage("official-cache", "data_deribit", "--data-dir", args.data_dir,
+                           "--start", "2024-11-20", "--end", "2026-12-02", "--dvol-end", "2026-12-03",
+                           "--count", 10000, "--allow-partial", "cache")
+        evidence = []
+        for option, path in (("--unavailable-evidence", args.unavailable_evidence),
+                             ("--early-exact-probe", args.early_exact_probe), ("--uwa", args.uwa)):
+            if path is not None:
+                evidence.extend((option, path))
         pipeline.stage("cache", "history_cache", "--data-dir", args.data_dir, "--config", config,
                        "--probe-report", args.probe_report, "--output", cache, *evidence)
     coverage = read_json(cache / AVAILABILITY_FILE)
@@ -141,14 +176,28 @@ def run_queue(pipeline, args):
         pipeline.record["status"] = "convention_unconfirmed"
         raise ValueError(f"Historical pricing convention is {decision}. See {audit_dir / 'checks.csv'}")
 
-    market_arguments = (*audit_arguments, "--simulations-dir", args.simulations, "--jobs", args.jobs)
+    jobs = args.cuda_jobs if args.cuda_validation else args.jobs
+    market_arguments = (*audit_arguments, "--simulations-dir", args.simulations, "--jobs", jobs)
+    if args.cuda_validation:
+        benchmark = read_json(args.cuda_validation)
+        speedup = benchmark.get("speedup", {})
+        if not (speedup.get("SV", 0) > 1 and speedup.get("SVJD", 0) > 1):
+            raise ValueError("The benchmark must show a speedup for both SV and SVJD")
+        pipeline.record["cuda"] = {"validation": str(args.cuda_validation), "validation_sha256": digest(args.cuda_validation),
+                                   "benchmark_speedup": {name: speedup[name] for name in ("SV", "SVJD")},
+                                   "jobs": jobs, "memory_per_process_mib": args.cuda_memory_mib}
     for stage in args.stages:
-        if stage == "analysis":
-            if current_analysis(out):
-                pipeline.record["stages"].append({"stage": stage, "status": "reused"})
-                pipeline.save()
-            else:
-                pipeline.stage(stage, "run_analysis", *market_arguments, "--out-dir", out)
+        if stage == "audit":
+            continue
+        if stage == "analysis" and current_analysis(out):
+            pipeline.record["stages"].append({"stage": stage, "status": "reused"})
+            pipeline.save()
+        elif args.cuda_validation:
+            pipeline.stage(stage, "cuda_cli", "--run-id", out.name, "--validation", args.cuda_validation,
+                           "--device", args.cuda_device, "--memory-per-process-mib", args.cuda_memory_mib,
+                           CUDA_TARGETS[stage], *market_arguments)
+        elif stage == "analysis":
+            pipeline.stage(stage, "run_analysis", *market_arguments, "--out-dir", out)
         elif stage == "jump":
             pipeline.stage(stage, "btc_jump_inference", *market_arguments, "--analysis-dir", out,
                            "--out-dir", out / "btc_jump_inference")
@@ -165,19 +214,32 @@ def main(argv=None):
     parser.add_argument("--data-dir", type=Path, default=Path("data"))
     parser.add_argument("--cache", type=Path, help="Historical cache location")
     parser.add_argument("--reuse-cache", action="store_true", help="Continue with the already built cache snapshot")
+    parser.add_argument("--normalize-official", action="store_true", help="Normalize local Deribit acquisitions before historical cache assembly")
     parser.add_argument("--probe-report", type=Path, default=Path("results/data_audit/history_probe.json"))
     parser.add_argument("--unavailable-evidence", type=Path)
+    parser.add_argument("--early-exact-probe", type=Path)
+    parser.add_argument("--uwa", type=Path)
+    parser.add_argument("--wait-file", type=Path, action="append", default=[])
+    parser.add_argument("--wait-pid", type=int, action="append", default=[])
     parser.add_argument("--simulations", type=Path, default=Path("results/btc_20261204/simulations"))
     parser.add_argument("--jobs", type=int, default=4)
+    parser.add_argument("--cuda-validation", type=Path, help="Use CUDA with a passing benchmark that shows a speedup")
+    parser.add_argument("--cuda-jobs", type=int, default=4)
+    parser.add_argument("--cuda-device", type=int, default=0)
+    parser.add_argument("--cuda-memory-mib", type=int, default=4096, help="CuPy memory pool cap per fit process")
     parser.add_argument("--stages", nargs="+", choices=("audit", *EMPIRICAL_STAGES), default=EMPIRICAL_STAGES,
                         help="Selected stages in execution order. Choose only audit to stop before empirical stages")
     args = parser.parse_args(argv)
-    if not re.fullmatch(r"[a-zA-Z0-9][a-zA-Z0-9_-]*", args.run_id):
-        parser.error("Use a run ID made from letters, digits, hyphens, or underscores")
-    if args.jobs < 1 or not 1 <= args.reserve_minutes <= 1440:
+    if not re.fullmatch(r"[a-zA-Z0-9][a-zA-Z0-9_.-]*", args.run_id):
+        parser.error("Use a run ID made from letters, digits, periods, hyphens, or underscores")
+    if (args.cuda_validation is not None) != args.run_id.startswith("cuda-"):
+        parser.error("Use a run ID beginning with cuda- for CUDA and provide its benchmark validation")
+    if min(args.jobs, args.cuda_jobs) < 1 or not 1 <= args.reserve_minutes <= 1440:
         parser.error("Provide a positive worker count and a reserve between 1 and 1440 minutes")
-    if args.reuse_cache and args.unavailable_evidence:
+    if args.reuse_cache and any((args.normalize_official, args.unavailable_evidence, args.early_exact_probe, args.uwa)):
         parser.error("Rebuild the cache to incorporate new source evidence")
+    if any(pid <= 1 for pid in args.wait_pid):
+        parser.error("Upstream process IDs must be greater than 1")
     if len(set(args.stages)) != len(args.stages) or ("audit" in args.stages and len(args.stages) > 1):
         parser.error("List distinct empirical stages, or choose audit alone")
     out = ROOT / "results" / args.run_id
@@ -193,6 +255,7 @@ def main(argv=None):
         pipeline.save()
         previous_term = signal.signal(signal.SIGTERM, signal.default_int_handler)
         try:
+            pipeline.wait_for_inputs(args.wait_file, args.wait_pid)
             run_queue(pipeline, args)
         except (OSError, ValueError, KeyError) as error:
             if pipeline.record["status"] == "running":
