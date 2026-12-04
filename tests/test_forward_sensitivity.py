@@ -1,3 +1,4 @@
+import fcntl
 import json
 from hashlib import sha256
 from pathlib import Path
@@ -246,6 +247,78 @@ def test_market_run_blocks_before_building_panels_if_convention_fails(tmp_path, 
     with pytest.raises(ValueError, match="convention unavailable"):
         forward_sensitivity.run_market(CONFIG, tmp_path, out)
     assert not out.exists()
+
+
+def test_market_resumes_published_cases_and_checks_fingerprints(tmp_path, monkeypatch):
+    from src import pricing_checks, run_analysis
+
+    module = forward_sensitivity
+    amendment = (module.ROOT / module.AMENDMENT).read_bytes()
+    root = tmp_path / "project"
+    code = root / "src/estimate.py"
+    trades = root / "data/cache/deribit_trades.parquet"
+    for path, content in ((root / module.AMENDMENT, amendment), (code, b"estimator"), (trades, b"market data")):
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_bytes(content)
+    monkeypatch.setattr(module, "ROOT", root)
+    monkeypatch.setattr(module, "verify_preregistration", lambda *args: {CONFIG})
+    monkeypatch.setattr(module, "verify_archive", lambda *args: {trades})
+    monkeypatch.setattr(run_analysis, "verify_simulations", lambda *args: (set(), None))
+    monkeypatch.setattr(run_analysis, "verify_forward_audit", lambda *args: set())
+    monkeypatch.setattr(pricing_checks, "table1_checks", lambda: [{"within_tolerance": True}] * 25)
+    monkeypatch.setattr(module, "build_panels", lambda *args: _report_panels())
+
+    calls = []
+    interrupt = True
+    original_evaluate = module._evaluate
+
+    def evaluate(frame, config, **options):
+        calls.append(len(frame))
+        if interrupt and len(calls) == 2:
+            raise KeyboardInterrupt
+        replacements = dict(estimate=_estimate, estimate_cir=_cir, fit_joint=None)
+        return original_evaluate(frame, config, **(options | replacements))
+
+    monkeypatch.setattr(module, "_evaluate", evaluate)
+    out = tmp_path / "resumed"
+    with pytest.raises(KeyboardInterrupt):
+        module.run_market(CONFIG, tmp_path, out)
+    checkpoint = out / ".checkpoints" / f"{PRIMARY}-method_specific.json"
+    assert list(checkpoint.parent.glob("*.json")) == [checkpoint]
+    assert not (out / "manifest.json").exists()
+    record = json.loads(checkpoint.read_text())
+    assert record["key"]["input_sha256"][str(trades.relative_to(root))] == module.sha256(trades)
+    assert record["key"]["input_sha256"]["src/estimate.py"] == module.sha256(code)
+
+    interrupt = False
+    calls.clear()
+    module.run_market(CONFIG, tmp_path, out)
+    assert len(calls) == 7
+    assert len(list(checkpoint.parent.glob("*.json"))) == 8
+    fresh = tmp_path / "fresh"
+    module.run_market(CONFIG, tmp_path, fresh)
+    manifest = json.loads((out / "manifest.json").read_text())
+    for name in manifest["outputs"]:
+        assert (out / name).read_bytes() == (fresh / name).read_bytes()
+
+    calls.clear()
+    record["payload"] += " "
+    checkpoint.write_text(json.dumps(record))
+    module.run_market(CONFIG, tmp_path, out)
+    assert calls == [18]
+    for path in (trades, code):
+        path.write_bytes(path.read_bytes() + b" changed")
+        calls.clear()
+        module.run_market(CONFIG, tmp_path, out)
+        assert len(calls) == 8
+
+    calls.clear()
+    with (out / ".lock").open("a") as lock:
+        fcntl.flock(lock, fcntl.LOCK_EX)
+        with pytest.raises(ValueError, match="already running"):
+            module.run_market(CONFIG, tmp_path, out)
+    assert not calls
+
 
 def test_recovery_verifies_fit_source_and_results(tmp_path):
     config_hash = forward_sensitivity.sha256(CONFIG)

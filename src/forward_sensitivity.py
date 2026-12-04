@@ -287,7 +287,7 @@ def _evaluate(frame, config, *, estimate, estimate_cir, fit_joint, size_recovery
 
 
 def analyze_sensitivity(panels, config, *, estimate=fit, estimate_cir=fit_cir, fit_joint=joint_statistics,
-                        size_recovery_passed=False, fit_jump_presence=None):
+                        size_recovery_passed=False, fit_jump_presence=None, checkpoint=None):
     """Return six reporting tables from already materialized primary-window panels."""
     if set(panels) != set(METHODS):
         raise ValueError("All four preregistered forwards are required")
@@ -295,6 +295,12 @@ def analyze_sensitivity(panels, config, *, estimate=fit, estimate_cir=fit_cir, f
     currency = config["sample"]["primary_currency"]
     if any(not frame["currency"].eq(currency).all() for frame in frames.values()):
         raise ValueError("Use a separate sensitivity report for each currency")
+
+    def run_case(method, support, compute):
+        return compute() if checkpoint is None else checkpoint(method, support, compute)
+
+    evaluate = partial(_evaluate, config=config, estimate=estimate, estimate_cir=estimate_cir, fit_joint=fit_joint,
+                       size_recovery_passed=size_recovery_passed, fit_jump_presence=fit_jump_presence)
     coverage, model_rows, metrics, decisions = [], [], [], []
     for method in METHODS:
         frame = frames[method]
@@ -305,12 +311,9 @@ def analyze_sensitivity(panels, config, *, estimate=fit, estimate_cir=fit_cir, f
                              forward_coverage=quoted / eligible if eligible else None,
                              retained_coverage=len(frame) / eligible if eligible else None,
                              common_coverage=len(common) / eligible if eligible else None))
-        options = dict(estimate=estimate, estimate_cir=estimate_cir, fit_joint=fit_joint,
-                       size_recovery_passed=size_recovery_passed, fit_jump_presence=fit_jump_presence)
-        own = _evaluate(frame, config, **options)
-        shared = own if len(common) == len(frame) else _evaluate(
-            frame.loc[common], config, **options,
-        )
+        own = run_case(method, "method_specific", partial(evaluate, frame))
+        shared_fit = (lambda: own) if len(common) == len(frame) else partial(evaluate, frame.loc[common])
+        shared = run_case(method, "common", shared_fit)
         for support, (fits, rows, decision) in (("method_specific", own), ("common", shared)):
             keys = dict(currency=currency, method=method, support=support)
             model_rows.extend(keys | row for row in fits)
@@ -382,6 +385,28 @@ def _verified_recovery(directory, config_path):
     return passed, {manifest_path, *outputs.values(), *sources.values()}
 
 
+def _checkpoint_result(directory, provenance, method, support, compute):
+    """Persist one complete panel result while the caller holds the run lock."""
+    path = directory / f"{method}-{support}.json"
+    key = provenance | {"method": method, "support": support}
+    try:
+        record = json.loads(path.read_bytes())
+        payload = record["payload"]
+        if (record["key"] == key and isinstance(payload, str)
+                and record["sha256"] == hash_bytes(payload.encode()).hexdigest()):
+            return json.loads(payload)
+    except (OSError, KeyError, TypeError, ValueError):
+        pass
+
+    result = compute()
+    payload = json.dumps(result, default=np.generic.item, allow_nan=False)
+    record = {"key": key, "sha256": hash_bytes(payload.encode()).hexdigest(), "payload": payload}
+    temporary = path.with_suffix(".tmp")
+    temporary.write_text(json.dumps(record) + "\n", encoding="utf-8")
+    temporary.replace(path)
+    return result
+
+
 def run_market(config_path, analysis_dir, out, *, jobs=1):
     from .pricing_checks import table1_checks
     from .run_analysis import verify_forward_audit, verify_simulations
@@ -403,7 +428,7 @@ def run_market(config_path, analysis_dir, out, *, jobs=1):
     grouped_summary, grouped_inputs = _read_grouped_test(analysis_dir, config_path) if recovery_passed else (None, set())
     inputs |= grouped_inputs
     amendment_path = ROOT / AMENDMENT
-    inputs |= {amendment_path, *ROOT.glob("src/*.py")}
+    inputs |= {config_path, amendment_path, *ROOT.glob("src/*.py"), *ROOT.glob("src/*.yaml")}
     input_hashes = {path: sha256(path) for path in inputs}
     amendment = yaml.safe_load(amendment_path.read_text(encoding="utf-8"))
     design = amendment["forward_sensitivity"]
@@ -413,21 +438,27 @@ def run_market(config_path, analysis_dir, out, *, jobs=1):
     audit = table1_checks()
     if len(audit) != 25 or not all(row["within_tolerance"] for row in audit):
         raise ValueError("WP1 Table 1 price check did not pass")
-    tables = analyze_sensitivity(build_panels(config, config_path, cache, amendment), config,
-                                 size_recovery_passed=recovery_passed, fit_joint=partial(joint_statistics, jobs=jobs),
-                                 fit_jump_presence=partial(grouped_jump_p, cached_summary=grouped_summary, jobs=jobs))
     out.mkdir(parents=True, exist_ok=True)
-    with (out / ".lock").open("a") as lock, TemporaryDirectory(prefix=".forward-sensitivity-", dir=out) as stage_dir:
-        fcntl.flock(lock, fcntl.LOCK_EX)
-        stage = Path(stage_dir)
-        for name, table in tables.items():
-            table.to_csv(stage / name, index=False)
+    with (out / ".lock").open("a") as lock:
+        try:
+            fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except BlockingIOError as error:
+            raise ValueError(f"Forward sensitivity is already running in {out}") from error
+        panels = build_panels(config, config_path, cache, amendment)
         if any(sha256(path) != digest for path, digest in input_hashes.items()):
-            raise ValueError("Forward sensitivity inputs changed during estimation")
+            raise ValueError("Forward sensitivity inputs changed during panel construction")
+        recorded_inputs = {str(path.relative_to(ROOT) if path.is_relative_to(ROOT) else path): digest
+                           for path, digest in input_hashes.items()}
+        directory = out / ".checkpoints"
+        directory.mkdir(exist_ok=True)
+        checkpoint = partial(_checkpoint_result, directory, {
+            "input_sha256": recorded_inputs, "constrained_size_recovery_passes": recovery_passed,
+        })
+        tables = analyze_sensitivity(panels, config, checkpoint=checkpoint, size_recovery_passed=recovery_passed,
+                                     fit_joint=partial(joint_statistics, jobs=jobs),
+                                     fit_jump_presence=partial(grouped_jump_p, cached_summary=grouped_summary, jobs=jobs))
         record = {
-            "input_sha256": {str(path.relative_to(ROOT) if path.is_relative_to(ROOT) else path): digest
-                             for path, digest in input_hashes.items()},
-            "outputs": {name: sha256(stage / name) for name in tables},
+            "input_sha256": recorded_inputs,
             "option_donor_design": "two deterministic event folds per UTC minute/currency/expiry",
             "parity": "median across matched strikes of K/(1-C+P) from opposite-fold coin premiums",
             "crossfit_iv": "median of opposite-fold event-median implied forwards; at least two events",
@@ -435,9 +466,16 @@ def run_market(config_path, analysis_dir, out, *, jobs=1):
             "recovery_verification_error": recovery_error,
             "dependent_variable": design["dependent_variable"],
         }
-        (stage / "manifest.json").write_text(json.dumps(record, indent=2, sort_keys=True) + "\n", encoding="utf-8")
-        for name in (*tables, "manifest.json"):
-            (stage / name).replace(out / name)
+        with TemporaryDirectory(prefix=".forward-sensitivity-", dir=out) as stage_dir:
+            stage = Path(stage_dir)
+            for name, table in tables.items():
+                table.to_csv(stage / name, index=False)
+            if any(sha256(path) != digest for path, digest in input_hashes.items()):
+                raise ValueError("Forward sensitivity inputs changed during estimation")
+            record["outputs"] = {name: sha256(stage / name) for name in tables}
+            (stage / "manifest.json").write_text(json.dumps(record, indent=2, sort_keys=True) + "\n", encoding="utf-8")
+            for name in (*tables, "manifest.json"):
+                (stage / name).replace(out / name)
 
 
 def main(argv=None):
