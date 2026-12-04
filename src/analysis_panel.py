@@ -1,6 +1,6 @@
 """Build the preregistered WP4 option-trade panel from the WP0 cache."""
 
-from collections.abc import Mapping
+from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -19,9 +19,11 @@ _TRADE_COLUMNS = {
     "strike", "option_type", "is_quarterly", "settlement", "price", "index_price", "iv",
 }
 _COMBO_COLUMNS = ("combo_id", "combo_trade_id")
-_TRADE_METADATA = {*_COMBO_COLUMNS, "trade_id", "trade_seq", "instrument_name"}
+_TRADE_METADATA = {*_COMBO_COLUMNS, "trade_id", "trade_seq", "instrument_name",
+                   "block_trade_id", "block_rfq_id"}
 _DELIVERY_TIME = pd.Timedelta(hours=8)
 _DTB3_TENOR_DAYS = 91
+ForwardProvider = Callable[[pd.DataFrame], pd.Series]
 
 
 @dataclass(frozen=True)
@@ -96,12 +98,18 @@ def _contract_mask(rows, sample):
 
 
 def _attach_forward(options, futures, method, max_match_minutes):
-    if method == _MEDIAN:
-        basis = (futures["price"] / futures["index_price"]).groupby(
-            [futures[key] for key in _FORWARD_KEYS]
-        ).median().rename("basis")
-        options = options.join(basis, on=_FORWARD_KEYS)
-        options["forward"] = options["index_price"] * options.pop("basis")
+    if callable(method) or method == _MEDIAN:
+        if callable(method):
+            forward = method(options)
+            if not isinstance(forward, pd.Series) or not forward.index.equals(options.index):
+                raise ValueError("An option forward provider must return a Series aligned to eligible trades")
+            options["forward"] = _number(forward)
+        else:
+            basis = (futures["price"] / futures["index_price"]).groupby(
+                [futures[key] for key in _FORWARD_KEYS]
+            ).median().rename("basis")
+            options = options.join(basis, on=_FORWARD_KEYS)
+            options["forward"] = options["index_price"] * options.pop("basis")
         options["future_match_at"] = pd.Series(
             pd.NaT, index=options.index, dtype=options["timestamp_utc"].dtype,
         )
@@ -246,23 +254,25 @@ def build_analysis_panel(
     *,
     currency: str | None = None,
     window: str = "primary",
-    forward_method: str | None = None,
+    forward_method: str | ForwardProvider | None = None,
 ) -> AnalysisPanel:
     """Return trade rows, staged losses, scheduled-day coverage and ATM scale.
 
     ``config`` is the parsed preregistration. The default is BTC, the primary
     window and its window median. ``window='robustness'`` changes only the
     time window. Pass the configured nearest-trade method to vary the forward
-    separately. Each currency uses the same primary-window ATM scale across
-    variants. The full-window median and a two-sided nearest match are for
-    retrospective inference. For out-of-sample use, honor ``available_at``.
+    separately, or a provider taking eligible option rows and returning a
+    forward Series aligned to their index. Each currency uses the same
+    primary-window ATM scale across variants. The full-window median and a
+    two-sided nearest match are for retrospective inference. For out-of-sample
+    use, honor ``available_at``.
     """
     sample = config["sample"]
     currency = sample["primary_currency"] if currency is None else currency
     if currency not in (sample["primary_currency"], sample["robustness_currency"]):
         raise ValueError(f"Unknown preregistered currency: {currency}")
     method = sample["forward"]["primary"] if forward_method is None else forward_method
-    if method not in (_MEDIAN, _NEAREST) or sample["forward"]["primary"] != _MEDIAN:
+    if (method not in (_MEDIAN, _NEAREST) and not callable(method)) or sample["forward"]["primary"] != _MEDIAN:
         raise ValueError(f"Unsupported forward method: {method}")
     if sample["timezone"] != "UTC" or not sample["window_end_exclusive"]:
         raise ValueError("The analytical panel requires UTC and exclusive window ends")
@@ -319,7 +329,7 @@ def load_analysis_panel(
     *,
     currency: str | None = None,
     window: str = "primary",
-    forward_method: str | None = None,
+    forward_method: str | ForwardProvider | None = None,
 ) -> AnalysisPanel:
     """Read the local WP0 trades and FRED parquet files; do not write to the cache."""
     cache_dir = Path(cache_dir)
