@@ -1,0 +1,279 @@
+\documentclass[aspectratio=169,10pt]{beamer}
+\usepackage{fontspec}
+\setsansfont{lmsans10-regular.otf}[
+  BoldFont=lmsans10-bold.otf,
+  ItalicFont=lmsans10-oblique.otf,
+  BoldItalicFont=lmsans10-boldoblique.otf]
+\usepackage{booktabs,graphicx,tabularx}
+\input{gen/values.tex}
+\newcommand{\V}[1]{\ifcsname v@#1\endcsname\csname v@#1\endcsname\else\errmessage{Missing generated value #1}\fi}
+
+\definecolor{ink}{HTML}{1C2838}
+\definecolor{muted}{HTML}{4B5E70}
+\definecolor{accent}{HTML}{164968}
+\definecolor{light}{HTML}{E8F2F4}
+\setbeamercolor{normal text}{fg=ink,bg=white}
+\setbeamercolor{frametitle}{fg=accent}
+\setbeamercolor{structure}{fg=accent}
+\setbeamercolor{block title}{fg=white,bg=accent}
+\setbeamercolor{block body}{fg=ink,bg=light}
+\setbeamerfont{frametitle}{size=\Large,series=\bfseries}
+\setbeamertemplate{navigation symbols}{}
+\setbeamersize{text margin left=1em,text margin right=1em}
+\setlength{\tabcolsep}{6pt}
+\renewcommand{\arraystretch}{1.2}
+\newcommand{\currentspeaker}{}
+\newcommand{\speaker}[1]{\renewcommand{\currentspeaker}{\V{team.speaker.#1}}}
+\newcommand{\source}[1]{\par\vfill{\color{muted}\scriptsize #1}}
+\newcommand{\runfile}[1]{../results/\V{run.id}/#1}
+\newcommand{\plot}[2][0.58]{\centering\includegraphics[width=\linewidth,height=#1\textheight,keepaspectratio]{\runfile{#2}}\par}
+\setbeamertemplate{footline}{\hspace{1.5em}{\color{muted}\scriptsize\currentspeaker}\hfill
+  {\color{muted}\scriptsize Team 12 \enspace Paper 8 \enspace \insertframenumber}\hspace{1.5em}\vspace{0.6em}}
+
+\begin{document}
+
+\speaker{1}
+\begin{frame}
+\vspace{1em}
+{\color{muted}RESEARCH SEMINAR \hfill TEAM 12, PAPER 8}\par\bigskip
+{\color{accent}\LARGE\bfseries Jumps and Stochastic Volatility}\par\medskip
+{\large What Deutsche mark and bitcoin options say about the tails}\par\bigskip
+David S. Bates, \emph{Review of Financial Studies}, 1996\par\vfill
+\V{team.names}\par
+\edef\repourl{\V{team.repository}}
+\ifx\repourl\empty\else\href{\repourl}{Replication repository}\fi
+\end{frame}
+
+\speaker{2}
+\begin{frame}{One volatility cannot fit every strike}
+\plot{smile_example.pdf}
+Example BTC smile implied excess kurtosis \textbf{\V{us.smile.kurt_example}}.
+\source{Run \V{run.id}, smile example. The horizontal benchmark uses the same volatility at every strike.}
+\end{frame}
+
+\speaker{3}
+\begin{frame}{Volatile volatility, jumps, or both?}
+\begin{columns}[T,onlytextwidth]
+\column{0.48\textwidth}
+\begin{block}{Stochastic volatility}
+Variance has more time to move. The smile can become stronger with maturity.
+\end{block}
+\column{0.48\textwidth}
+\begin{block}{Rare jumps}
+A single jump has a larger effect on the return distribution over a short horizon.
+\end{block}
+\end{columns}
+\vfill
+\textbf{Bates's test} \quad Compare the variance dynamics implied by the smile with the dynamics observed across weeks.
+\end{frame}
+
+\speaker{4}
+\begin{frame}{The model nests both mechanisms}
+\[
+  \frac{\mathrm d S}{S}=(b-\lambda^* \bar{k}^*)\,\mathrm dt + \sqrt{V}\,\mathrm d Z^* + k^*\,\mathrm d q^*
+\]
+\begin{tabular}{@{}ll@{}}
+\toprule
+Model & Components \\
+\midrule
+BS & One volatility per Wednesday \\
+DV & Deterministic variance dynamics \\
+DVJD & Deterministic variance and jumps \\
+SV & Stochastic variance \\
+SVJD & Stochastic variance and jumps \\
+\bottomrule
+\end{tabular}
+\source{Bates, equation (2). The jump intensity under the pricing measure is $\lambda^*$.}
+\end{frame}
+
+\speaker{5}
+\begin{frame}{From option prices to a testable variance series}
+\begin{block}{Bates's panel}
+\V{paper.trades} trades on \V{paper.wednesdays} Wednesdays. One variance per Wednesday and common structural parameters across the sample.
+\end{block}
+\begin{block}{Consistency test}
+Can the estimated variance series move as much as the volatility-of-variance parameter required by the smile predicts?
+\end{block}
+\begin{block}{Independent checks}
+Maximum Table 1 error \V{us.table1.maxdiff} cents. Simulation rejection rates \V{us.sims.J.reject_svc} with jumps and \V{us.sims.SV.size} with stochastic volatility alone.
+\end{block}
+\end{frame}
+
+\speaker{6}
+\begin{frame}{Bates's answer on the mark}
+\begin{tabular}{@{}lrr@{}}
+\toprule
+ & Option panel & Variance series \\
+\midrule
+Volatility of variance & \V{paper.sv.options} & \V{paper.sv.series} \\
+Half-life, months & \V{paper.sv.options_half_life} & \V{paper.sv.series_half_life} \\
+\bottomrule
+\end{tabular}
+\vfill
+Equality of variance parameters rejected, $p$ \V{paper.svc.p}.\par\smallskip
+With the constraint and jumps, frequency \V{paper.jumps.frequency} per year and fractional jump dispersion \V{paper.jumps.size}.
+\source{Bates, Table 5 and joint tests on p. 94.}
+\end{frame}
+
+\speaker{7}
+\begin{frame}{The variance distribution in the paper and in bitcoin}
+\plot[0.53]{figure3_comparison.pdf}
+BTC option to variance-series volatility-of-variance ratio \textbf{\V{us.sv.ratio}}. Constraint test $p$ = \V{us.lr.svc.p}.
+\source{Bates, Figure 3 digitized from the scan, and run \V{run.id}. Variance divided by its sample mean.}
+\end{frame}
+
+\speaker{8}
+\begin{frame}{Evidence side by side}
+\noindent{\small\input{gen/replication_table.tex}}
+\source{Run \V{run.id}, paper\_vs\_us.csv. R3 model fit order, R5 volatility of variance, R7 consistency, R9 jumps, R13 variance information.}
+\end{frame}
+
+\speaker{9}
+\begin{frame}{Can a weekly time series see the jumps?}
+\begin{columns}[c,onlytextwidth]
+\column{0.35\textwidth}
+\textbf{Excess kurtosis}\par\medskip
+DM \V{paper.t7.kurt_all} to \V{paper.t7.kurt_ex}\par
+BTC \V{us.t7.kurt_all} to \V{us.t7.kurt_ex}\par\medskip
+Each pair shows the full sample and the sample without the largest week.
+\column{0.65\textwidth}
+\plot{power_curve.pdf}
+\end{columns}
+\source{Bates, Table 7, and run \V{run.id}, power curve from simulated weekly returns.}
+\end{frame}
+
+\speaker{10}
+\begin{frame}{Which maturity profile does bitcoin show?}
+\plot{maturity_profile.pdf}
+Closest fitted model \textbf{\V{us.u1.closer_model}}. Profile errors \V{us.u1.err_best} and \V{us.u1.err_other}.
+\source{Run \V{run.id}, maturity profile. Risk-neutral excess kurtosis from option prices.}
+\end{frame}
+
+\speaker{11}
+\begin{frame}{Which model prices best and which hedges best?}
+\plot{oos_hedge.pdf}
+Best pricing model \textbf{\V{us.u2.best_price_model}}. Smallest hedge error \textbf{\V{us.u2.best_hedge_model}}.
+\source{Run \V{run.id}, weekly out-of-sample pricing and delta hedge with futures.}
+\end{frame}
+
+\speaker{12}
+\begin{frame}{What can move the conclusion?}
+\begin{itemize}
+\item Broad maturity bins obscure the shape of the excess-kurtosis term structure.
+\item Risk-neutral jump intensity reflects prices and risk premia.
+\item The Plaza Agreement was a scheduled meeting. Constant-intensity jumps treat event timing differently.
+\item A test for zero jump intensity sits on the boundary of the parameter space.
+\item Parameter instability limits extrapolation across samples and asset classes.
+\end{itemize}
+\end{frame}
+
+\speaker{13}
+\begin{frame}{Could this be overfitted?}
+\begin{columns}[T,onlytextwidth]
+\column{0.48\textwidth}
+\begin{block}{Bates}
+Nested restrictions, consistency with the variance series, subperiods, and an independent futures series.
+\end{block}
+\column{0.48\textwidth}
+\begin{block}{Our checks}
+Preregistration, simulations, boundary-aware inference, and next-week pricing and hedging.
+\end{block}
+\end{columns}
+\vfill
+False jump detections in the stochastic-volatility simulation \textbf{\V{us.sims.SV.false_jump}}.
+\end{frame}
+
+\speaker{14}
+\begin{frame}{What did we learn and what would we test next?}
+\begin{block}{Answer for bitcoin}
+\V{us.answer_sentence}
+\end{block}
+\vfill
+\begin{itemize}
+\item Let short-run and persistent variance move separately.
+\item Fit an asymmetric jump distribution.
+\item Compare jump risk premia in currency and index options.
+\end{itemize}
+\end{frame}
+
+\appendix
+\renewcommand{\currentspeaker}{}
+\begin{frame}{Pricing by Fourier inversion}
+\begin{itemize}
+\item Characteristic function of log price combines stochastic variance and compound Poisson jumps.
+\item Gil--Pelaez inversion yields the two probabilities in the European option payoff.
+\item One Fourier grid per variance estimate and maturity serves the full strike vector.
+\end{itemize}
+\source{Bates, equations (8)--(15) and Appendix.}
+\end{frame}
+
+\begin{frame}{Table 1 benchmark}
+Each cell gives the published European put price and our Fourier price, in cents per DM. Columns are strikes in cents.\par\medskip
+{\small\input{gen/table1.tex}}\par\medskip
+Maximum absolute error \textbf{\V{us.table1.maxdiff}} cents.
+\end{frame}
+
+\begin{frame}{Data and conventions}
+\begin{itemize}
+\item Deribit transaction prices and implied volatility, fixed Wednesday window in UTC.
+\item Match quarterly option and futures expiries and estimate the basis within the window.
+\item Scale the coin premium by index price and divide by the forward.
+\item Compare errors in minimum price increments. Audit every filter by expiry and date.
+\end{itemize}
+\end{frame}
+
+\begin{frame}{Simulations with known truth}
+\begin{tabular}{@{}ll@{}}
+\toprule
+Data-generating world & Diagnostic \\
+\midrule
+Jumps & Variance restriction rejection \V{us.sims.J.reject_svc} \\
+Stochastic volatility & Variance restriction rejection \V{us.sims.SV.size} \\
+Stochastic volatility & False jump detection \V{us.sims.SV.false_jump} \\
+Black--Scholes & Check recovered smile and jump component \\
+\bottomrule
+\end{tabular}
+\end{frame}
+
+\begin{frame}{Reading the comparison table}
+The replication table tracks fit ordering, option-to-series volatility of variance, parameter stability, and the behavior of weekly returns. It pairs each comparison with the relevant methodological or market difference.
+\source{Run \V{run.id}, paper\_vs\_us.csv and the generated comparison in README.}
+\end{frame}
+
+\begin{frame}{Parameter instability}
+Stability test across half-years $p$ = \V{us.stability.p}.\par\medskip
+Estimated structural parameters can shift while the full-sample smile remains well fitted.
+\source{Bates, Table 4, and run \V{run.id}.}
+\end{frame}
+
+\begin{frame}{Does the estimator matter?}
+\begin{itemize}
+\item Panel NL-OLS concentrates out weekly variance states.
+\item NL-GLS models within-group dependence and the weekly persistence of group shocks.
+\item An implied-volatility loss changes the relative weight on different options.
+\end{itemize}
+\end{frame}
+
+\begin{frame}{The mark today}
+Weekly USD per EUR divided by the fixed euro-to-mark conversion evaluates the post-euro currency series in comparable units.\par\medskip
+EVZ provides a separate series of currency implied variance.
+\end{frame}
+
+\begin{frame}{Volatility risk premium}
+Pricing-measure variance dynamics describe how options value risk. Historical variance dynamics describe how variance evolves.\par\medskip
+Comparing futures returns and option-implied variance also requires matching the horizons.
+\end{frame}
+
+\begin{frame}{Reading the source tables}
+\begin{itemize}
+\item The printed SV row in Table 4 disagrees with some of its derived quantities.
+\item Table 5's jump dispersion should be read alongside the SVJD estimate in Table 2.
+\item The sample end date in the text differs from the end date printed in the table notes.
+\end{itemize}
+\end{frame}
+
+\begin{frame}{ETH robustness}
+Apply the fixed window, expiry rule and moneyness groups to ETH. Recalibrate only the initial ATM moneyness scale for that asset.
+\end{frame}
+
+\end{document}

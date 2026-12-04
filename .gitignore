@@ -1,4 +1,5 @@
-# downloaded data is untrusted and large; the processed cache in data/cache goes into the ZIP, not into git
+# Raw history is excluded. The processed cache is part of the reproducibility package.
+
 data/raw/
 .venv/
 __pycache__/
@@ -14,3 +15,6 @@ slides/build/
 *.toc
 *.fls
 *.fdb_latexmk
+slides/gen/
+slides/SPEECH.md
+dist/

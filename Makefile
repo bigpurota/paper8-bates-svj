@@ -1,0 +1,71 @@
+.DEFAULT_GOAL := all
+.NOTPARALLEL:
+.DELETE_ON_ERROR:
+
+UV ?= uv
+PYTHON ?= .venv/bin/python
+RUN_ID ?= replication
+RESULTS := results/$(RUN_ID)
+ZIP ?= dist/Team12-Paper8.zip
+VENV_STAMP := .venv/.requirements-stamp
+RECORD := $(PYTHON) -m src.run_manifest stage "$(RUN_ID)"
+VERIFY := $(PYTHON) -m src.run_manifest verify "$(RUN_ID)"
+STAGES := --require data --require tests --require pricing --require sims --require run --require upgrades --require docs --require slides
+DERIBIT_ARGS := --start 2024-11-20 --end 2026-12-02 --dvol-end 2026-12-03 --count 10000
+
+.PHONY: all venv data fetch tests pricing sims run upgrades docs slides verify zip
+
+all: venv data tests pricing sims run upgrades docs slides verify
+
+venv: $(VENV_STAMP)
+
+$(VENV_STAMP): requirements.txt
+	@test -x .venv/bin/python || $(UV) venv --python 3.12 .venv
+	.venv/bin/python -c 'import sys; assert sys.version_info[:2] == (3, 12), "Python 3.12 required"'
+	$(UV) pip sync --strict --python .venv/bin/python requirements.txt
+	@touch "$@"
+
+# Offline reproduction uses the archived cache. Fetching is an explicit step.
+fetch: venv
+	$(PYTHON) -I src/data_deribit.py $(DERIBIT_ARGS) all
+	$(PYTHON) -I src/data_fred.py
+
+data: venv
+	$(RECORD) data -- $(PYTHON) -I src/check_cache.py
+
+tests: venv
+	$(RECORD) tests -- $(PYTHON) -m pytest -q
+
+pricing: venv
+	@test -f src/pricing_checks.py || { printf '%s\n' 'Pricing benchmark runner is pending.' >&2; exit 1; }
+	$(RECORD) pricing -- $(PYTHON) -m src.pricing_checks --out-dir "$(RESULTS)"
+
+sims: venv
+	@test -f src/simulate.py || { printf '%s\n' 'Simulation runner is pending.' >&2; exit 1; }
+	$(RECORD) sims -- $(PYTHON) -m src.simulate --config config.yaml --out-dir "$(RESULTS)"
+
+run: venv
+	@test -f src/run_analysis.py || { printf '%s\n' 'BTC empirical analysis runner is pending.' >&2; exit 1; }
+	$(VERIFY) --require data --require tests --require pricing --require sims
+	$(RECORD) run -- $(PYTHON) -m src.run_analysis --config config.yaml --out-dir "$(RESULTS)"
+
+upgrades: venv
+	@test -f src/upgrades.py || { printf '%s\n' 'Combined upgrades runner is pending.' >&2; exit 1; }
+	$(VERIFY) --require run
+	$(RECORD) upgrades -- $(PYTHON) -m src.upgrades --config config.yaml --out-dir "$(RESULTS)"
+
+docs: venv
+	$(RECORD) docs -- $(PYTHON) -m src.build_docs --run-id "$(RUN_ID)"
+
+slides: docs
+	@command -v latexmk >/dev/null && command -v xelatex >/dev/null || \
+	    { printf '%s\n' 'The slides require TeX Live with latexmk, XeLaTeX and Beamer.' >&2; exit 1; }
+	$(PYTHON) -m src.build_docs --run-id "$(RUN_ID)" --check-figures
+	$(RECORD) slides -- latexmk -cd -xelatex -interaction=nonstopmode -halt-on-error -outdir=build slides/deck.tex
+
+verify: venv
+	$(VERIFY)
+
+zip: venv
+	$(VERIFY) $(STAGES)
+	$(PYTHON) -m src.build_zip --run-id "$(RUN_ID)" --output "$(ZIP)"

@@ -1,0 +1,10 @@
+team:
+  - Andrey Tsember
+  - Sofya Shapovalova
+  - Ksenia Stepanova
+  - Marat Bineman
+  - Alexia Fox
+# Add the URL after the repository is available.
+repository_url: null
+# Assign confirmed speakers by slide number.
+speakers: {}
