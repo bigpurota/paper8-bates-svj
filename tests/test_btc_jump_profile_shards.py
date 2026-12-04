@@ -1,4 +1,6 @@
 import json
+import subprocess
+import sys
 from functools import partial
 from pathlib import Path
 from types import SimpleNamespace
@@ -41,7 +43,13 @@ def test_early_shard_and_reducer_match_stock(toy, monkeypatch, tmp_path):
     shards._compute(early_bundle, null, [0.], legacy=legacy)
     assert shards.read_checked(null / "0.json")["origin"] == "legacy_stock"
     shards._export(bundle, export, [.25])
-    shards._compute(shards._check_bundle(export, None), positive, [.25], jobs=2)
+    timings = tmp_path / "timings"
+    subprocess.run([sys.executable, "-m", "src.btc_jump_profile_worker", "worker", "--bundle", str(export),
+                    "--q", ".25", "--out-dir", str(positive), "--jobs", "2", "--timings", str(timings)],
+                   check=True, cwd=Path(__file__).parents[1])
+    timed = [shards.read_checked(path) for path in sorted(timings.glob("*.json"))]
+    assert [row["repetition"] for row in timed] == [1, 2, 3]
+    assert all(row["q"] == .25 and row["seconds"] > 0 for row in timed)
     with pytest.raises(ValueError, match=r"q=0.25: missing"):
         shards._reduce(bundle, [null], run, out=reduced)
     assert not reduced.exists()

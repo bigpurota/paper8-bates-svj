@@ -2,6 +2,7 @@
 
 import argparse
 import multiprocessing
+import os
 from pathlib import Path
 import sys
 from time import perf_counter
@@ -57,15 +58,16 @@ def main(argv=None):
             start = perf_counter()
             result = draw(*draw_args)
             if args.timings is not None:
-                share, seed = draw_args[1], draw_args[-1]
-                repetition = seed.spawn_key[-1] + 1
-                location = args.timings / f"{share:g}-{repetition:03d}.json"
                 try:
+                    share, seed = draw_args[1], draw_args[-1]
+                    repetition = seed.spawn_key[-1] + 1
+                    location = args.timings / f"{share:g}-{repetition:03d}.json"
                     write_checked(location, dict(repetition=repetition, q=share, seconds=perf_counter() - start,
                                   pid=os.getpid(), restricted_success=bool(result["restricted_success"]),
                                   free_success=bool(result["free_success"])))
-                except OSError as error:
-                    print(f"Could not record timing for q={share:g} replication={repetition}: {error}", file=sys.stderr)
+                except Exception as error:
+                    # Optional monitoring must never discard a completed draw.
+                    print(f"Could not record draw timing: {error}", file=sys.stderr)
             return result
 
         with patch.object(shards, "_runtime", lambda _cuda: runtime), patch.object(inference, "_one_draw", measured):
