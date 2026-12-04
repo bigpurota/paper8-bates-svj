@@ -18,13 +18,16 @@ MANIFEST = "run_manifest.json"
 STAGE_DEPENDENCIES = {
     "data": (),
     "audit": ("data",),
+    "forward_audit": ("audit",),
     "tests": (),
     "pricing": (),
     "sims": (),
     "timeseries": (),
-    "run": ("audit", "tests", "pricing", "sims"),
+    "run": ("forward_audit", "tests", "pricing", "sims"),
+    "btc_returns": ("run",),
+    "sensitivity": ("run",),
     "upgrades": ("run", "timeseries"),
-    "docs": ("run", "upgrades"),
+    "docs": ("upgrades", "sensitivity", "btc_returns"),
     "slides": ("docs",),
 }
 RELEASE_STAGES = tuple(STAGE_DEPENDENCIES)

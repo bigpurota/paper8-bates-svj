@@ -125,7 +125,7 @@ BTC option to variance-series volatility-of-variance ratio \textbf{\V{us.sv.rati
 \speaker{8}
 \begin{frame}{Evidence side by side}
 \noindent{\small\input{gen/replication_table.tex}}
-\source{Run \V{run.id}, paper\_vs\_us.csv. R3 model fit order, R5 volatility of variance, R7 consistency, R9 jumps, R13 variance information.}
+\source{Run \V{run.id}, paper\_vs\_us\_complete.csv.}
 \end{frame}
 
 \speaker{9}
@@ -139,7 +139,7 @@ Each pair shows the full sample and the sample without the largest week.
 \column{0.65\textwidth}
 \plot{power}
 \end{columns}
-\source{Bates, Table 7, and run \V{run.id}, power curve from simulated weekly returns.}
+\source{Bates, Table 7, and run \V{run.id}. The power simulation uses the paper's jump sizes and known variance dynamics.}
 \end{frame}
 
 \speaker{10}
@@ -214,12 +214,21 @@ Maximum absolute error \textbf{\V{us.table1.maxdiff}} cents.
 \end{frame}
 
 \begin{frame}{Data and conventions}
-\begin{itemize}
-\item Deribit transaction prices and implied volatility, fixed Wednesday window in UTC.
-\item Match quarterly option and futures expiries and estimate the basis within the window.
-\item Scale the coin premium by index price and divide by the forward.
-\item Compare errors in minimum price increments. Audit every filter by expiry and date.
-\end{itemize}
+{\small
+\textbf{Archive-wide audit} \enspace \V{iv.original.rate} (\V{iv.original.matches}/\V{iv.original.eligible}) against \V{iv.original.required}, with \V{iv.original.method}. The denominator keeps unavailable proxies. The error limit is \V{iv.original.error_pp} IV percentage points.\par\medskip
+\textbf{Amended checks} \enspace \V{iv.corrected.sample}. Decision \V{iv.corrected.decision}.\par\medskip
+\begin{tabular}{@{}llrl@{}}
+\toprule
+Test & Agreement on covered sample & Coverage & Status \\
+\midrule
+Futures mark within \V{iv.corrected.seconds} s & \V{iv.synchronous.agreement} & \V{iv.synchronous.coverage} & \V{iv.synchronous.status} \\
+Cross-fitted forward & \V{iv.crossfit.agreement} & \V{iv.crossfit.coverage} & \V{iv.crossfit.status} \\
+Call--put agreement within \V{iv.corrected.gap_bp} bp & \V{iv.callput.agreement} & \V{iv.callput.coverage} & \V{iv.callput.status} \\
+Exact native forward & \V{iv.native.agreement} & \V{iv.native.coverage} & \V{iv.native.status} \\
+\bottomrule
+\end{tabular}
+}
+\source{Run \V{run.id}, forward audit. The primary panel uses the index and window-median basis. IV discrepancies do not exclude trades.}
 \end{frame}
 
 \begin{frame}{Simulations with known truth}
@@ -237,7 +246,7 @@ Black--Scholes & Check recovered smile and jump component \\
 
 \begin{frame}{Reading the comparison table}
 The replication table tracks fit ordering, option-to-series volatility of variance, parameter stability, and the behavior of weekly returns. It pairs each comparison with the relevant methodological or market difference.
-\source{Run \V{run.id}, paper\_vs\_us.csv and the generated comparison in README.}
+\source{Run \V{run.id}, paper\_vs\_us\_complete.csv and the generated comparison in README.}
 \end{frame}
 
 \begin{frame}{Parameter instability}

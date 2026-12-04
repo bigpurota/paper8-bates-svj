@@ -1,6 +1,8 @@
 """Check failure and invalidation cases in the reproduction and report build."""
 
 import hashlib
+from pathlib import Path
+import subprocess
 import sys
 
 import pytest
@@ -49,7 +51,7 @@ def test_upstream_rerun_refuses_to_bless_tampered_output(project):
 
 @pytest.mark.parametrize("status", [0, 3])
 def test_upstream_rerun_invalidates_transitive_dependents(project, status):
-    for stage in ("data", "audit", "tests", "pricing", "sims", "timeseries", "run", "upgrades", "docs", "slides"):
+    for stage in run_manifest.RELEASE_STAGES:
         assert run_command(stage, write_result(f"{stage}.csv", stage)) == 0
     assert run_command("tests", f"raise SystemExit({status})") == status
     manifest = run_manifest.verify("fixture")
@@ -96,3 +98,43 @@ def test_unselected_branch_can_have_unavailable_values():
     assert "{{" not in result
     with pytest.raises(ValueError, match="Missing generated values: us.b"):
         build_docs.render_speech(template, {"us.common": "a result"}, "B", "fixture")
+
+
+def test_original_iv_audit_does_not_replace_archive_denominator(tmp_path):
+    audit = tmp_path / "data_audit"
+    audit.mkdir()
+    (audit / "iv_conventions.csv").write_text(
+        "population,forward,convention,matches,venue_iv_available,match_fraction_given_inversion\n"
+        "all_inverse,nearest_future,black,80,100,1.0\n"
+        "all_inverse,daily_basis,black,70,100,0.7\n"
+        "BTC_primary,synchronized,black,10,10,1.0\n"
+    )
+    config = {"sample": {"iv_audit": {"min_matching_fraction_inclusive": 0.95,
+              "max_abs_error_percentage_points_exclusive": 0.05}}}
+    values = build_docs.archive_iv_values(tmp_path, config)
+    assert values["iv.original.rate"] == "80.00%"
+    assert values["iv.original.eligible"] == "100"
+    assert values["iv.original.method"] == "nearest future"
+
+
+def test_make_fetch_normalizes_after_downloading(tmp_path):
+    makefile = Path(__file__).resolve().parents[1] / "Makefile"
+    (tmp_path / "Makefile").write_bytes(makefile.read_bytes())
+    (tmp_path / "requirements.txt").touch()
+    (tmp_path / ".venv").mkdir()
+    (tmp_path / ".venv/.requirements-stamp").touch()
+    (tmp_path / "src").mkdir()
+    (tmp_path / "src/data_deribit.py").write_text(
+        "import sys\nfrom pathlib import Path\n"
+        "archive = Path('raw_format_fixture')\n"
+        "if sys.argv[-1] == 'all':\n    archive.write_text(' '.join(sys.argv[1:-1]))\n"
+        "elif sys.argv[-1] == 'cache':\n"
+        "    assert archive.read_text() == ' '.join(sys.argv[1:-1])\n"
+        "    Path('deribit_cache_ready').touch()\n"
+        "else:\n    raise SystemExit(1)\n"
+    )
+    for source in ("fred", "dm"):
+        (tmp_path / f"src/data_{source}.py").write_text(f"from pathlib import Path\nPath('{source}_cache_ready').touch()\n")
+    subprocess.run(["make", "fetch", f"PYTHON={sys.executable}"], cwd=tmp_path, check=True)
+    for source in ("deribit", "fred", "dm"):
+        assert (tmp_path / f"{source}_cache_ready").is_file()

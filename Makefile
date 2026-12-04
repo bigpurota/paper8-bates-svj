@@ -11,12 +11,11 @@ SIM_JOBS ?= 1
 VENV_STAMP := .venv/.requirements-stamp
 RECORD := $(PYTHON) -m src.run_manifest stage "$(RUN_ID)"
 VERIFY := $(PYTHON) -m src.run_manifest verify "$(RUN_ID)"
-STAGES := --require data --require audit --require tests --require pricing --require sims --require timeseries --require run --require upgrades --require docs --require slides
 DERIBIT_ARGS := --start 2024-11-20 --end 2026-12-02 --dvol-end 2026-12-03 --count 10000
 
-.PHONY: all venv data fetch tests pricing sims timeseries run upgrades docs slides verify zip
+.PHONY: all venv data fetch forward-audit tests pricing sims timeseries run btc-returns sensitivity upgrades docs slides verify zip
 
-all: venv data tests pricing timeseries sims run upgrades docs slides verify
+all: venv data forward-audit tests pricing timeseries sims run btc-returns sensitivity upgrades docs slides verify
 
 venv: $(VENV_STAMP)
 
@@ -29,12 +28,16 @@ $(VENV_STAMP): requirements.txt
 # Offline reproduction uses the archived cache. Fetching is an explicit step.
 fetch: venv
 	$(PYTHON) -I src/data_deribit.py $(DERIBIT_ARGS) all
+	$(PYTHON) -I src/data_deribit.py $(DERIBIT_ARGS) cache
 	$(PYTHON) -I src/data_fred.py
 	$(PYTHON) -I src/data_dm.py
 
 data: venv
 	$(RECORD) data -- $(PYTHON) -I src/check_cache.py
 	$(RECORD) audit -- $(PYTHON) -I src/panel.py --config config.yaml --results "$(RESULTS)/data_audit"
+
+forward-audit: venv
+	$(RECORD) forward_audit -- $(PYTHON) -m src.forward_audit --config config.yaml --out-dir "$(RESULTS)/forward_audit"
 
 tests: venv
 	$(RECORD) tests -- $(PYTHON) -m pytest -q
@@ -54,6 +57,13 @@ run: venv
 	@test -f src/run_analysis.py || { printf '%s\n' 'BTC empirical analysis runner is pending.' >&2; exit 1; }
 	$(RECORD) run -- $(PYTHON) -m src.run_analysis --config config.yaml --out-dir "$(RESULTS)"
 
+btc-returns: venv
+	$(RECORD) btc_returns -- $(PYTHON) -m src.returns_test --config config.yaml --out-dir "$(RESULTS)/btc_returns" --fit-btc --skip-power --btc-variance "$(RESULTS)/variance_svjd.csv" --option-params "$(RESULTS)/option_params_svjd.yaml"
+
+sensitivity: venv
+	@test -f src/forward_sensitivity.py || { printf '%s\n' 'Forward sensitivity runner is pending.' >&2; exit 1; }
+	$(RECORD) sensitivity -- $(PYTHON) -m src.forward_sensitivity --config config.yaml --analysis-dir "$(RESULTS)" --out-dir "$(RESULTS)/forward_sensitivity"
+
 upgrades: venv
 	@test -f src/upgrades.py || { printf '%s\n' 'Combined upgrades runner is pending.' >&2; exit 1; }
 	$(RECORD) upgrades -- $(PYTHON) -m src.upgrades --config config.yaml --out-dir "$(RESULTS)/upgrades"
@@ -71,5 +81,4 @@ verify: venv
 	$(VERIFY)
 
 zip: venv
-	$(VERIFY) $(STAGES)
 	$(PYTHON) -m src.build_zip --run-id "$(RUN_ID)" --output "$(ZIP)"
