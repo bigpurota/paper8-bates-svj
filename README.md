@@ -42,7 +42,15 @@ The archive-wide IV reconstruction keeps the original denominator and threshold,
 
 ## Historical sample
 
-The post-request historical design extends the empirical sample backward as far as the source review supports. It uses a separate freeze and results directory. Once the source review has established the first Wednesday, use `python -m src.historical_design --start YYYY-MM-DD --end 2026-12-02 --availability-evidence '<source-review reference>'` and commit the generated `config_historical.yaml` and `.sha256` under `docs/preregistration/` before estimation. The last Wednesday of the first calendar half sets the ATM calibration cutoff.
+The post-request historical design uses the calendar from 2016-11-30 to 2026-12-02 and a separate results directory. The [historical freeze](docs/preregistration/config_historical.yaml) records the source for the calendar start. Coverage is assessed separately for each window. The last Wednesday of the first calendar half, 2021-11-24, sets the ATM calibration cutoff.
+
+On a time-limited server, set `PAPER8_STOP_AT` to the ISO deadline including its UTC offset. The launcher leaves the last 15 minutes for copying results and shutting down the server. It first builds the cache from archived inputs and audits the convention before starting fits.
+
+```sh
+python -m src.history_pipeline --run-id btc_historical_v1 --stop-at "$PAPER8_STOP_AT" --reserve-minutes 15 --jobs 4
+```
+
+Pass `--unavailable-evidence PATH` when source limitations are documented. Use `--stages audit` to build the cache and audit only, or list the empirical stages in the order needed. To resume an unchanged cache, add `--reuse-cache`. The launcher records stage outcomes in `history_pipeline.json` and writes each stage log under `logs/` in the run directory.
 
 Run the following commands from this directory with the project's Python environment active. Set `RUN_ID` to a new name. `SIMULATIONS` points to the verified original two-year simulation results. Those simulations validate the estimator under the original known design.
 
