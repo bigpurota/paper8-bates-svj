@@ -1,0 +1,158 @@
+# Числа статьи Bates (1996), RFS 9(1), 69–107, сверенные со сканом.
+# Источник истины для таблицы «статья против нас». Скопируйте этот файл в impl/src/paper_numbers.yaml
+# и читайте его кодом. Руками числа на слайды не переписывайте.
+# Проверка: 2026-12-04. Каждую таблицу сверяли с картинкой в docs/papers/08_Bates_1996_scans/, а не с OCR:
+# OCR повёрнутых страниц (12, 18, 21, 22, 24, 25, 32) испорчен.
+# Обозначения: всё в годовых единицах, кроме half_life_months = 12*ln2/beta*. SE — стандартные ошибки из скобок.
+
+meta:
+  citation: "Bates, D. S. (1996). Jumps and stochastic volatility: exchange rate processes implicit in Deutsche mark options. Review of Financial Studies 9(1), 69-107. doi:10.1093/rfs/9.1.69"
+  pdf_pages_vs_journal: "страница PDF N = страница журнала N + 68 (стр. 1 PDF = стр. 69)"
+  data: "PHLX American options on DM, Wednesdays 9:00-12:00 EST, quarterly maturities <= 6 months (max 2 per day)"
+  n_trades: 19689
+  n_calls: 11952
+  n_puts: 7737
+  n_wednesdays: 372
+  avg_trades_per_morning: 53
+  period_text: "January 4, 1984 - June 19, 1991 (p. 81)"
+  period_table_notes: "January 4, 1984 - July 19, 1991 (Tables 2 and 6). Расхождение в самой статье"
+  underlying: "IMM DM futures: последняя предшествующая сделка той же или более короткой срочности, не старше 5 минут"
+  discount_rate: "3-month T-bill, daily"
+  interest_differential: "b = r - r*: covered interest parity по спот- и 1-, 3-месячным форвардам"
+  delivery_lag_last_trade: "5/365 (между последним торговым днём и поставкой)"
+  delivery_lag_early_exercise: "4/365 по понедельникам, иначе 6/365"
+  tick: "0.01 cents/DM; 0.02% от спота ~ 1-1.5 тика"
+  nl_gls_groups: 40   # call/put x {0-3m, 3-6m} x 10 бинов X/F
+  moneyness_bins_X_over_F: ["<0.94", "[0.94,0.96)", "[0.96,0.98)", "[0.98,0.99)", "[0.99,1)", "[1,1.01)", "[1.01,1.02)", "[1.02,1.04)", "[1.04,1.06)", ">=1.06"]
+  estimation_time: "3-5 дней на модель на HP Apollo 735"
+
+# Table 1 (p. 80): цены european и american put в центах за DM.
+# Общие параметры: S=40, T=0.25, r=0.08, b=0.02, beta*=4. alpha = (alpha/beta*) * beta*.
+# P_approx: Fourier European + квадратичная аппроксимация премии за досрочное исполнение (Bates 1991), лаги поставки = 0.
+# P_FD: явная двумерная конечно-разностная схема (точность 0.003 цента).
+# ПРОВЕРЕНО 2026-12-04: независимый прайсер (Gil-Pelaez + характеристическая функция Bates) повторил все 25 значений
+# p_fourier с |diff| <= 0.0005 цента (то есть до округления). Конвенция: F = S*exp(b*T), компенсатор скачков -lambda*kbar.
+table1:
+  strikes: [38, 39, 40, 41, 42]
+  rows:
+    - params: {alpha_over_beta: 0.0225, sigma_v: 0.15, rho: 0.0, lam: 0, kbar: 0, delta: 0, V0: 0.0225}
+      p_fourier: [0.374, 0.662, 1.074, 1.617, 2.283]
+      p_approx:  [0.381, 0.673, 1.093, 1.648, 2.333]
+      p_fd:      [0.379, 0.672, 1.095, 1.653, 2.343]
+    - params: {alpha_over_beta: 0.0225, sigma_v: 0.15, rho: 0.0, lam: 0, kbar: 0, delta: 0, V0: 0.04}
+      p_fourier: [0.575, 0.902, 1.334, 1.874, 2.515]
+      p_approx:  [0.583, 0.915, 1.353, 1.903, 2.557]
+      p_fd:      [0.582, 0.916, 1.358, 1.911, 2.571]
+    - params: {alpha_over_beta: 0.0225, sigma_v: 0.30, rho: 0.0, lam: 0, kbar: 0, delta: 0, V0: 0.0225}
+      p_fourier: [0.369, 0.648, 1.056, 1.601, 2.274]
+      p_approx:  [0.376, 0.659, 1.074, 1.631, 2.322]
+      p_fd:      [0.374, 0.658, 1.077, 1.638, 2.335]
+    - params: {alpha_over_beta: 0.0225, sigma_v: 0.15, rho: 0.1, lam: 0, kbar: 0, delta: 0, V0: 0.0225}
+      p_fourier: [0.369, 0.658, 1.074, 1.621, 2.289]
+      p_approx:  [0.375, 0.669, 1.092, 1.650, 2.337]
+      p_fd:      [0.373, 0.668, 1.094, 1.655, 2.347]
+    - params: {alpha_over_beta: 0.0125, sigma_v: 0.20, rho: 0.0, lam: 2, kbar: 0, delta: 0.07, V0: 0.0125}
+      p_fourier: [0.356, 0.619, 1.018, 1.567, 2.252]
+      p_approx:  [0.365, 0.633, 1.039, 1.600, 2.305]
+      p_fd:      [0.360, 0.626, 1.030, 1.588, 2.292]
+
+# Table 2 (p. 86): implicit parameters (NL-GLS), весь период. null = параметр не оценивается в подмодели (нулевой).
+table2:
+  BS:   {lnL: 120345.89}
+  DV:   {alpha: 0.020, alpha_se: 0.001, beta_star: 1.20, beta_star_se: 0.001, sqrt_alpha_over_beta: 0.130, sqrt_ab_se: 0.002, half_life_months: 6.9, hl_se: 0.1, lnL: 120396.54}
+  DVJD: {lam: 0.76, lam_se: 0.01, kbar: 0.006, kbar_se: 0.000, delta: 0.077, delta_se: 0.001, sqrt_vjump: 0.067,
+         alpha: 0.007, alpha_se: 0.001, beta_star: 0.98, beta_star_se: 0.00, sqrt_alpha_over_beta: 0.085, sqrt_ab_se: 0.003,
+         half_life_months: 8.4, hl_se: 0.0, lnL: 120583.16}
+  SV:   {alpha: 0.031, alpha_se: 0.001, beta_star: 1.30, beta_star_se: 0.01, sigma_v: 0.284, sigma_v_se: 0.005,
+         rho: 0.045, rho_se: 0.002, sqrt_alpha_over_beta: 0.155, sqrt_ab_se: 0.002, half_life_months: 6.4, hl_se: 0.1, lnL: 120644.45}
+  SVJD: {lam: 15.01, lam_se: 1.21, kbar: -0.001, kbar_se: 0.000, delta: 0.019, delta_se: 0.001, sqrt_vjump: 0.072,
+         alpha: 0.019, alpha_se: 0.001, beta_star: 0.78, beta_star_se: 0.02, sigma_v: 0.343, sigma_v_se: 0.008,
+         rho: 0.078, rho_se: 0.003, sqrt_alpha_over_beta: 0.144, sqrt_ab_se: 0.003, half_life_months: 10.6, hl_se: 0.1, lnL: 120699.27}
+  vjump_formula: "Vjump = lambda* * ([ln(1+kbar*) - delta^2/2]^2 + delta^2)"
+  ranking_lnL: ["BS", "DV", "DVJD", "SV", "SVJD"]   # по возрастанию; SV > DVJD: профиль по срочности ближе к SV
+  text_p85:
+    dv_improves_near_money_short: "до 0.015% спота (~1 тик)"
+    half_life_range_months: [6.4, 10.6]
+
+# Table 3 (p. 89): остатки SVJD по группам, % от спота. Ключевые порядки: средние ошибки от -0.125% до +0.034%,
+# условные SD 0.047%-0.160%. Полная таблица — на скане table3_p89.png. Если будете повторять таблицу целиком, перепишите её сюда.
+table3:
+  conditional_sd_range_pct: [0.047, 0.160]
+  avg_error_range_pct: [-0.125, 0.034]
+  note: "Values of .02% correspond roughly to 1 to 1.5 price ticks"
+
+# Table 4 (p. 90): двухлетние подвыборки. Стабильность параметров отвергнута, p < 1e-16, для SV и SVJD.
+table4:
+  SV:
+    "1984-1985": {alpha: 0.026, beta_star: 0.68, sigma_v: 0.280, rho: 0.071, sqrt_ab: 0.196, half_life_months: 12.3, lnL: 36021.05}
+    "1986-1987": {alpha: 0.050, beta_star: 2.53, sigma_v: 0.319, rho: 0.054, sqrt_ab: 0.140, half_life_months: 3.3, lnL: 39813.06}
+    "1988-1989": {alpha: 0.074, beta_star: 4.87, sigma_v: 0.385, rho: -0.001, sqrt_ab: 0.123, half_life_months: 1.7, lnL: 25524.28}
+    "1990-1991": {alpha: 0.097, beta_star: 6.37, sigma_v: 0.424, rho: -0.012, sqrt_ab: 0.124, half_life_months: 1.3, lnL: 19420.31}
+    sum_lnL: 120778.70
+  SVJD:
+    "1984-1985": {lam: 19.26, kbar: 0.001, delta: 0.015, sqrt_vjump: 0.068, alpha: 0.016, beta_star: 0.34, sigma_v: 0.330, rho: 0.075, sqrt_ab: 0.219, half_life_months: 24.3, lnL: 36027.25}
+    "1986-1987": {lam: 8.17, kbar: 0.001, delta: 0.023, sqrt_vjump: 0.067, alpha: 0.031, beta_star: 2.11, sigma_v: 0.352, rho: 0.061, sqrt_ab: 0.120, half_life_months: 3.9, lnL: 39827.03}
+    "1988-1989": {lam: 11.28, kbar: -0.001, delta: 0.016, sqrt_vjump: 0.053, alpha: 0.049, beta_star: 3.85, sigma_v: 0.416, rho: 0.013, sqrt_ab: 0.112, half_life_months: 2.2, lnL: 25537.86}
+    "1990-1991": {lam: 5.10, kbar: -0.003, delta: 0.025, sqrt_vjump: 0.056, alpha: 0.064, beta_star: 5.37, sigma_v: 0.416, rho: 0.013, sqrt_ab: 0.109, half_life_months: 1.5, lnL: 19426.11}
+    sum_lnL: 120818.25
+  stability_test_p: "< 1e-16 (SV и SVJD)"
+  text_p88: "скошенность положительна в 1984-1987 и около нуля в 1988-1991; эксцесс есть во всех подвыборках"
+
+# Table 5 (p. 92-93): несогласованность опционов и временного ряда {V_t}. Ключевая таблица для апгрейдов и критики.
+table5:
+  SV_options:   {alpha: 0.031, beta_star: 1.30, sigma_v: 0.285, rho: 0.045, sqrt_ab: 0.155, half_life_months: 6.4, lnL_options: 120644.45}
+  SV_Vt_series: {alpha: 0.058, alpha_se: 0.015, beta: 3.55, beta_se: 1.01, sigma_v: 0.140, sigma_v_se: 0.005, sqrt_ab: 0.128, half_life_months: 2.3, hl_se: 0.7, lnL_V: 162.91, joint_lnL: 120807.36}
+  SVC_options:  {beta_star: 0.50, beta_star_se: 0.09, sigma_v: 0.182, sigma_v_se: 0.007, rho: 0.052, sqrt_ab: 0.160, half_life_months: 16.7, hl_se: 3.0, lnL_options: 120557.97,
+                 note: "alpha на скане напечатан без значения, видны только SE (.013)/(.002)"}
+  SVC_Vc_series_constrained: {beta: 0.72, beta_se: 0.53, sqrt_ab: 0.133, half_life_months: 11.5, lnL_V: 174.84, joint_lnL: 120732.81}
+  SVC_Vc_series_free:        {alpha: 0.053, beta: 3.17, sigma_v: 0.114, sqrt_ab: 0.129, half_life_months: 2.6, lnL_V: 243.16}
+  SVJD_options: {lam: 15.01, kbar: -0.001, delta: 0.019, sqrt_vjump: 0.072, alpha: 0.019, beta_star: 0.78, sigma_v: 0.343, rho: 0.078, sqrt_ab: 0.144, half_life_months: 10.6, lnL_options: 120699.27,
+                 typo: "в Table 5 delta напечатано как 0.19, в Table 2 — .019 (SE .001): верно .019"}
+  SVJD_Vt_series: {alpha: 0.001, beta: 0.04, beta_se: 0.81, sigma_v: 0.168, sqrt_ab: 0.197, half_life_months: 225.8, hl_se: 4945.1, lnL_V: -14.71, joint_lnL: 120684.56}
+  SVJDC_options: {lam: 0.55, lam_se: 0.03, kbar: -0.004, delta: 0.076, delta_se: 0.002, sqrt_vjump: 0.057, alpha: 0.002, alpha_se: 0.003,
+                  beta_star: 0.30, beta_star_se: 0.18, sigma_v: 0.122, sigma_v_se: 0.007, rho: 0.126, rho_se: 0.022, sqrt_ab: 0.078,
+                  half_life_months: 27.5, hl_se: 16.4, lnL_options: 120589.89}
+  SVJDC_Vc_series_constrained: {beta: 0.17, beta_se: 0.32, sqrt_ab: 0.103, half_life_months: 48.4, lnL_V: 214.94, joint_lnL: 120804.83}
+  SVJDC_Vc_series_free:        {alpha: 0.044, beta: 2.98, sigma_v: 0.112, sqrt_ab: 0.121, half_life_months: 2.8, lnL_V: 224.69}
+  lr_tests_p94:
+    SV_joint: "joint lnL 120,733 vs 120,807; p < 1e-16"
+    SV_Vc_consistency: "lnL 243 vs 175; p < 1e-16"
+    SVJDC_Vc_consistency: "lnL 225 vs 215; p = 6e-5"
+    jumps_SVC_vs_SVJDC: "p < 1e-16"
+  headline_ratio_sigma_v_options_over_series: 2.04   # 0.285 / 0.140
+
+# Table 6 (p. 100): MLE процесса фьючерса $/DM при условии V_t из опционов. Недельные данные, полдень по средам.
+# dF/F = [c0 + c1 (r - r*) + cv V - lambda kbar] dt + sqrt(V) dZ + k dq;  V_t = cv0 + cv1 * V_t^options
+table6:
+  A_unconstrained:
+    SV:        {beta: 1.18, c0: -0.154, c1: -2.10, cv: 16.1, cv0: 0.0052, cv1: 0.607, cv1_se: 0.165, lnL_F: 987.26, p_unbiased: 0.068, p_no_info: 0.000}
+    SVJD:      {lam: 0.25, lam_se: 0.36, kbar: 0.055, delta: 0.002, sqrt_vjump: 0.027, beta: 7.92, c0: -0.150, c1: -1.96, cv: 16.4, cv0: 0.0086, cv1: 0.606, lnL_F: 987.78, p_unbiased: 0.670, p_no_info: 0.001}
+    SVJD_delta_fixed: {lam: 0.35, kbar: 0.043, delta: 0.019, sqrt_vjump: 0.027, beta: 7.37, cv1: 0.596, lnL_F: 987.67, p_unbiased: 0.000, p_no_info: 0.001}
+  B_constrained:
+    SV:        {beta: 0.72, cv1: 0.683, lnL_F: 987.06, p_unbiased: 0.323, p_no_info: 0.000}
+    SVJDC:     {lam: 0.38, lam_se: 0.40, kbar: 0.052, delta: 0.001, sqrt_vjump: 0.031, beta: 0.17, cv1: 0.628, lnL_F: 988.18, p_unbiased: 0.135, p_no_info: 0.001}
+    SVJDC_delta_fixed: {lam: 0.12, kbar: 0.040, delta: 0.076, sqrt_vjump: 0.029, beta: 0.17, cv1: 0.663, lnL_F: 986.98, p_unbiased: 0.072, p_no_info: 0.001}
+  no_jumps_p: {SVJD: 0.343, SVJDC: 0.117}
+  delta_equals_options_p: {SVJD: 0.639, SVJDC: 0.121}
+  text_p99: "гипотеза «нет скачков» так же правдоподобна (p=.117), как «скачки размера из опционов» (p=.121)"
+
+# Table 7 (p. 101): недельные лог-приращения.
+table7:
+  jorion_1974_1985_spot: {n: 626, mean_pct_pa: 0.7, sd_pct_annualized: 10.2, skewness: 0.251, excess_kurtosis: 3.29, no_jumps: "rejected at 1%"}
+  bates_1984_1991_futures: {n: 385, mean_pct_pa: 5.8, sd_pct_annualized: 12.3, skewness: 0.321, excess_kurtosis: 1.00, no_jumps: "not rejected"}
+  excluding_plaza_week: {skewness: 0.098, excess_kurtosis: 0.08}
+  plaza_week: "September 18-25, 1985; DM appreciation ~8%"
+
+# Рисунки (сканы в 08_Bates_1996_scans/): оцифровывать скриптом, сохранять в impl/data/paper_digitized/ с пометкой «оцифровано».
+figures:
+  figure1_p88: "спот-волатильность sqrt(Vjump+V_t), 1984-1991, SVJD; минимум = sqrt(Vjump) = 0.072; разница SVJD-SV; стационарные уровни"
+  figure2_p95: "спот-волатильность SVJD: без ограничения и с ограничением (SVJDC); минимум SVJDC"
+  figure3_p96: "гистограмма спот-дисперсий SV: стационарное гамма-распределение по <alpha, beta*, sigma_v> из опционов против распределения по <alpha, beta, sigma_v> из ряда {V_t}; бины .003...>.036. Ключевой рисунок для слайда «наш рядом со статьёй»"
+
+# Найденные несогласованности внутри статьи (для backup-слайда «мы читали внимательно»).
+paper_inconsistencies:
+  - "Table 4, строка SV 1984-1991: alpha=.051, beta*=1.50, но sqrt(alpha/beta*)=.155 и half-life 6.4 совпадают с Table 2 (.031, 1.30). При .051/1.50 было бы .184 и 5.5 мес. Вывод: опечатка в alpha и beta*"
+  - "Table 4, строка SVJD полного периода подписана 1985-1991, хотя это 1984-1991 (числа совпадают с Table 2)"
+  - "Table 5, SVJD: delta = 0.19 против .019 в Table 2"
+  - "Конец выборки: June 19, 1991 в тексте (p. 81) против July 19, 1991 в примечаниях к Tables 2 и 6"
+  - "Table 2: SV sigma_v = .284, Table 5: .285 (округление)"
