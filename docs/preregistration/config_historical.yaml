@@ -1,0 +1,136 @@
+design_version: 1
+seed: 20261204
+sample:
+  primary_currency: BTC
+  robustness_currency: ETH
+  start_date: '2016-11-30'
+  end_date: '2026-12-02'
+  weekday: Wednesday
+  timezone: UTC
+  primary_window:
+  - '14:00'
+  - '17:00'
+  robustness_window:
+  - 08:00
+  - '11:00'
+  window_end_exclusive: true
+  maturities:
+    quarterly_months:
+    - 3
+    - 6
+    - 9
+    - 12
+    expiry_rule: last_friday
+    min_days_exclusive: 7
+    max_days_inclusive: 183
+    group_split_days_inclusive: 91
+  year_basis_days: 365
+  forward:
+    primary: window_median_future_to_index_same_expiry
+    robustness: nearest_future_trade_same_expiry
+    max_match_minutes: 5
+  rate_series: DTB3
+  rate_compounding: continuous
+  response: premium_in_underlying_times_index_divided_by_forward
+  moneyness:
+    formula: log_strike_over_forward_divided_by_sigma_atm_sqrt_t
+    sigma_atm: null
+    sigma_atm_calibration:
+      sample: first_half_of_scheduled_wednesdays
+      final_wednesday_inclusive: '2021-11-24'
+      near_atm_max_abs_log_strike_over_forward: 0.02
+      aggregation: unweighted_mean_of_trade_iv_in_decimal_after_other_filters
+      by_currency: true
+    bin_edges:
+    - -1.1
+    - -0.73
+    - -0.36
+    - -0.18
+    - 0.0
+    - 0.18
+    - 0.36
+    - 0.73
+    - 1.1
+    max_abs: 3.0
+  filters:
+    tick_underlying: 0.0001
+    min_premium_ticks_exclusive: 1
+    max_arbitrage_violation_ticks_inclusive: 1
+    exclude_combo_legs: true
+  iv_audit:
+    max_abs_error_percentage_points_exclusive: 0.05
+    min_matching_fraction_inclusive: 0.95
+estimation:
+  primary: concentrated_nl_ols
+  models:
+  - BS
+  - DV
+  - DVJD
+  - SV
+  - SVJD
+  cluster: wednesday
+  bootstrap:
+    method: moving_block_wednesdays
+    repetitions: 200
+    block_length_weeks: 4
+  alternatives:
+  - nl_gls
+  - iv_weighted_nl_ols
+simulation:
+  panel_repetitions: 20
+  time_series_repetitions: 500
+  power_sample_sizes_weeks:
+  - 104
+  - 300
+  - 385
+  - 1400
+speech:
+  variant_a:
+    ratio_key: us.t5.sv.ratio
+    ratio_min_exclusive: 1.5
+    p_key: us.lr.svc.p
+    p_max_exclusive: 0.01
+reporting:
+  forward_diagnostics: docs/preregistration/forward_amendment.yaml
+  original_config: docs/preregistration/config.yaml
+  jump_presence: bootstrap_likelihood_ratio
+  jump_test_alpha: 0.05
+  free_svjd_jump_share: only_alongside_fitted_btc_sv_null_distribution
+  jump_size_source: SVJDC
+  publish_jump_size_requires:
+  - btc_jump_test_rejects
+  - constrained_size_recovery_passes
+  share_definition: Vjump_over_Vjump_plus_alpha_over_beta_Q
+  profile: reoptimize_nuisance_at_fixed_jump_share_include_zero
+  calibration:
+    null: BTC_fitted_SV
+    preserve:
+    - wednesdays
+    - maturities
+    - strikes
+    - calls_puts
+    - rates
+    - group_error_structure
+    repetitions: 200
+  simulation_size_check:
+    sv_repetitions: 100
+    j_repetitions: 20
+    interval: exact_clopper_pearson_95
+    report_intervals_at_any_n: true
+    null_sqrt_vjump_diagnostic: 0.03
+    max_null_economic_exceedance_fraction: 0.2
+    min_converged_fraction: 0.95
+    min_j_recovery_within_2se_fraction: 0.8
+    size_quantity:
+    - lambda
+    - delta
+    - jump_share
+    null_free_share_diagnostic_is_blocking: false
+    seed: 20261205
+historical:
+  design: historical_post_request
+  comparison_config: docs/preregistration/config_pre_btc.yaml
+  availability_evidence: Lai Trung Hoang (2022), Four Essays on Bitcoin and Stablecoins,
+    chapter 2, PDF p. 27. The first BTC option trade occurred on 2016-11-29. The requested
+    calendar starts on the following Wednesday. Archived trade availability is assessed
+    separately by window. https://api.research-repository.uwa.edu.au/ws/portalfiles/portal/193653666/THESIS_DOCTOR_OF_PHILOSOPHY_HOANG_Lai_Trung_2022.pdf#page=27
