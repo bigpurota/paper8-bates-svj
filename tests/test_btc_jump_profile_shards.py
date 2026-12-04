@@ -71,3 +71,20 @@ def test_early_shard_and_reducer_match_stock(toy, monkeypatch, tmp_path):
             left, right = (pd.read_csv(directory / name).drop(columns=keys)
                            for directory in (stock, reduced))
             pd.testing.assert_frame_equal(left, right, check_exact=True)
+
+
+def test_v1_cpu_portability_ignores_only_unselected_crypto_instructions(monkeypatch):
+    from src import btc_jump_profile_worker as worker
+
+    monkeypatch.setattr(worker, "__cpu_dispatch__", ["AVX2"])
+    monkeypatch.setattr(worker, "__cpu_baseline__", ["SSE"])
+    frozen = dict(cuda=None, simd=["AVX2", "SSE"], threading={"OPENBLAS_CORETYPE": "Haswell"})
+    actual = frozen | {"simd": ["AVX2", "SSE", "VAES", "VPCLMULQDQ"]}
+    assert worker._portable_runtime(actual, frozen) == (frozen, ["VAES", "VPCLMULQDQ"])
+    with pytest.raises(ValueError, match="numerical runtime"):
+        worker._portable_runtime(actual | {"simd": ["SSE", "VAES"]}, frozen)
+    with pytest.raises(ValueError, match="numerical runtime"):
+        worker._portable_runtime(actual | {"simd": ["AVX2", "SSE", "FMA3"]}, frozen)
+    monkeypatch.setattr(worker, "__cpu_dispatch__", ["AVX2", "VAES"])
+    with pytest.raises(ValueError, match="numerical runtime"):
+        worker._portable_runtime(actual, frozen)
