@@ -29,7 +29,7 @@ A: It keeps the risk-neutral variance process in the same square-root family, so
 ## Данные и дизайн
 
 **Q6. Why bitcoin, not a currency?**
-A: Free transaction-level option data with prices and the synchronous underlying exist for crypto; for currencies they do not, and the mark no longer trades. Bitcoin is also a clean test: famous for jumps, traded around the clock. We do return to the mark through the euro: the DM equivalent from 1999 to 2026 is a backup slide.
+A: Deribit gives us timestamped option and futures trades on the same exchange. We use transaction prices to test which models fit the bitcoin smile. A historical ticker provides an independent forward on four Wednesdays. The return analysis also covers the Deutsche mark and its euro equivalent.
 *Почему:* `docs/data_sources.md`. MOEX Si — кандидат, но доступ не проверен.
 
 **Q7. Deribit options are European; Bates’ were American. Does it matter?**
@@ -54,14 +54,14 @@ A: Errors are correlated: options of similar strike and maturity move together, 
 A: The variance series estimated from options should follow the square-root process with the same α and σ_v. Its transition density is noncentral chi-squared, so we can write its likelihood and test the restriction with a likelihood ratio.
 
 **Q13. Why is the no-jump test on the boundary a problem?**
-A: λ = 0 is the edge of the parameter space: λ cannot be negative. The likelihood-ratio statistic then follows a mixture of chi-squared distributions, not a plain chi-squared. With the plain one the test is too conservative. We use the mixture and a parametric bootstrap.
+A: Zero intensity lies on the boundary. When intensity is zero, the data cannot identify the distribution of jump sizes. For BTC we simulate from the fitted no-jump model on the observed Wednesday design, refit both models to every simulated panel, and compare the market LR with that distribution.
 *Почему:* Self–Liang (1987); chi-bar-squared.
 
 **Q14. p below ten to the minus sixteen — is that believable?**
 A: As a ranking of models, yes. As a measure of precision, no: twenty thousand correlated trades and a misspecified model make standard errors too small. That is why we add simulations and out-of-sample checks.
 
 **Q15. If the time series does not see jumps, why believe them?**
-A: Because options see what history has not shown yet. With jumps every two years, 385 weeks contain about four jumps, and the test detects them only {{us.power.T385}} of the time. Absence of evidence here is not evidence of absence.
+A: The returns test detected jumps in {{us.power.T385}} of simulated 385-week histories under our specified alternative. For the market evidence, we report the separate options test. Giving a number for jump size also requires the constrained model to recover known sizes in simulation.
 
 ## Результаты и интерпретация
 
