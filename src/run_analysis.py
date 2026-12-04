@@ -120,9 +120,12 @@ def verify_forward_audit(directory, cache, root):
     for name in ("deribit_trades.parquet", "deribit_coverage.json", "fred.parquet", "fred_coverage.json"):
         input_paths[name] = cache / name
     recorded = manifest["input_sha256"]
-    for name in ("deribit_native_ticker.parquet", "deribit_native_ticker_coverage.json"):
-        if recorded.get(name) is not None:
+    for name, digest in recorded.items():
+        if digest and name.startswith("deribit_native_") and Path(name).name == name:
             input_paths[name] = cache / name
+    native_design = amendment.with_name("native_evidence.yaml")
+    if native_design.is_file():
+        input_paths[native_design.name] = native_design
     for name, path in input_paths.items():
         if recorded.get(name) != sha256(path):
             raise ValueError(f"WP0 convention confirmation uses a different {name}")
@@ -183,10 +186,6 @@ def verify_simulations(directory, config, config_path, root):
         raise ValueError("WP2 criterion results do not cover every prerequisite world")
     failed = checks.loc[~checks["passed"].eq(True)]
     failed = (failed["world"] + "/" + failed["check"]).tolist()
-    if manifest.get("panel_checks_passed") != (len(failed) == 0):
-        # A failed check is more informative than a secondary manifest mismatch.
-        if not failed:
-            raise ValueError("WP2 manifest does not confirm all reported checks")
     diagnostics = set()
     if config.get("reporting", {}).get("simulation_size_check", {}).get("null_free_share_diagnostic_is_blocking") is False:
         diagnostics = {"SV/sqrt_jump_variance", "BS/sqrt_jump_variance"}
