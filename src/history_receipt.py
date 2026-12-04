@@ -11,6 +11,7 @@ from urllib.parse import urlencode
 from . import data_deribit as deribit
 from .data_fred import BASE as FRED
 from .data_tardis import BASE as TARDIS
+from .history_coverage import CURRENCY_ID, INSTRUMENT_SEQ
 
 UWA_PORTAL = "https://api.research-repository.uwa.edu.au/ws/portalfiles/portal/"
 UWA = {"Deribit_w_IV.csv": 78305486, "instrument_name.csv": 78305487,
@@ -36,6 +37,32 @@ def deribit_url(path):
 
 def requests(data):
     raw, cache = data / "raw", data / "cache"
+    audit = data.parent / "results/data_audit"
+    for report in ("history_probe.json", "early_exact_windows.json"):
+        if not (audit / report).exists():
+            continue
+        meta = json.loads((audit / report).read_bytes())
+        for item in [*meta["catalog_checks"], *meta["trade_checks"]]:
+            path = Path(item["raw"])
+            if not path.resolve().is_relative_to((raw / "deribit_history_probe").resolve()):
+                raise ValueError(f"Unexpected probe archive path {path}")
+            if not path.is_file():
+                continue
+            method = item.get("method", "get_instruments")
+            params = dict(currency=item["currency"], kind=item["kind"])
+            if method == "get_instruments":
+                params.update(expired=str(item["expired"]).lower())
+            else:
+                if item["instrument"]:
+                    params = dict(instrument_name=item["instrument"])
+                if method == CURRENCY_ID:
+                    params.update(start_id="1" if item["currency"] == "BTC" else "ETH-1")
+                elif method == INSTRUMENT_SEQ:
+                    params.update(start_seq=0)
+                else:
+                    params.update(start_timestamp=item["start_timestamp"])
+                params.update(end_timestamp=item["end_timestamp"], count=1, sorting="asc", include_old="true")
+            yield data / path.resolve().relative_to(data.resolve()), f"{deribit.HISTORY}/{method}?{urlencode(params)}", None
     for family in ("trades", "dvol"):
         for path in sorted((raw / "deribit" / family).rglob("*.json.gz")):
             if not path.name.startswith("."):
