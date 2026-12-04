@@ -1,0 +1,24 @@
+world,check,passed,repetitions,valid_repetitions,value,rule
+J,sv_success,True,20,20,1.0,at least 95% converged
+J,svjd_success,True,20,20,1.0,at least 95% converged
+J,cir_success,True,20,20,1.0,at least 95% converged
+J,svc_success,True,20,20,1.0,at least 95% converged
+J,sv_joint_success,True,20,20,1.0,at least 95% converged
+J,sigma_v_sv_ratio,True,20,20,1.0,event in a majority of draws
+J,svc_empirical_p,True,20,20,1.0,event in a majority of draws
+J,jump_empirical_p,True,20,20,1.0,event in a majority of draws
+J,lambda_within_2se,True,20,20,0.9,event in a majority of draws
+J,delta_within_2se,True,20,20,0.9,event in a majority of draws
+SV,sv_success,True,20,20,1.0,at least 95% converged
+SV,svjd_success,True,20,20,1.0,at least 95% converged
+SV,cir_success,True,20,20,1.0,at least 95% converged
+SV,svc_success,True,20,20,1.0,at least 95% converged
+SV,sv_joint_success,True,20,20,1.0,at least 95% converged
+SV,svc_empirical_p,True,20,20,0.0,exact 95% binomial interval includes 5%
+SV,jump_empirical_p,True,20,20,0.05,exact 95% binomial interval includes 5%
+SV,sqrt_jump_variance,False,20,20,1.0,economic exceedances in at most 20% of draws
+BS,sv_success,True,20,20,1.0,at least 95% converged
+BS,svjd_success,True,20,20,1.0,at least 95% converged
+BS,sqrt_jump_variance,False,20,20,1.0,economic exceedances in at most 20% of draws
+BS,smile_iv_svjd,True,20,20,0.0,economic exceedances in at most 20% of draws
+BS,smile_iv_sv,True,20,20,0.0,economic exceedances in at most 20% of draws
