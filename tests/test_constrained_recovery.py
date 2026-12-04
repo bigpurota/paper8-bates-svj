@@ -88,6 +88,10 @@ def test_cli_preserves_archive_status_provenance_and_paired_rows(monkeypatch, tm
     assert result["size_identification_status"] == "failed"
     assert result["constrained_size_recovery_passes"] is False
     assert result["power"]["svc_vs_svjdc"]["events"] == 20
+    assert result["coverage"]["lambda"]["truth"] == .55
+    assert result["coverage"]["lambda"]["median"] == .1
+    assert result["sv_economic_exceedance"]["free_paired"]["median"] == .1
+    assert result["speech_values"]["us.svjdc.economic.constrained_paired.median"] == .1
     assert all(not row["passed"] for row in result["archived_free_diagnostics"])
     assert result["original_free_diagnostic_replay"]["BS"]["diagnostic_status"] == "failed"
     manifest = json.loads((tmp_path / "run_manifest.json").read_text())

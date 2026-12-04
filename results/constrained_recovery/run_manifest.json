@@ -1,0 +1,78 @@
+{
+  "run_id": "constrained-recovery-20261205-b11454a68a",
+  "config_sha256": "b11454a68adb1fa69f6dae161b64fe9acf3812b027388394805312f361f242bd",
+  "code_sha256": {
+    "src/constrained_recovery.py": "006ab8de0c8684ed824babae402fd9ccfa56ea90971c0143e466908f89ce01a7",
+    "src/estimate.py": "5d9d657b66911d98ad645e3889fb42e7952e6c18614ea67c56607e0a665cb07f",
+    "src/joint_fit.py": "624e4f59119cbb9d20309b1bf0b3cd97de13408629bd4c8805996ee9472112c1",
+    "src/pricing.py": "77ba27ea1b1538de3c5349520ffdce5228a2261d33360310cfa0c75379808936",
+    "src/simulate.py": "3f42e6ecaf22d077e3c1bc4a45cc5d889aa235ef35ed5f03b8b00bd32221b399",
+    "src/vol_timeseries.py": "6c2e05aba315bf78ca455f49fd6e6574e81ddb38fc54c880f21364dfb96e9af4"
+  },
+  "input_sha256": "79152abd7a45209ff23b757853ad9e4c38f3da85a6500b49596a248f585b01b3",
+  "input_digest_rule": "SHA256 of concatenated lowercase panel SHA256 hex strings in replications.csv order",
+  "input_kind": "generated, no market data",
+  "archived_input_files_sha256": {
+    "results/simulations_first_run/panel_checks.csv": "eb3b571a9d9eab6f285972adef2857413e8acd60317f4fbf1f1a1965617638eb",
+    "results/simulations_first_run/panel_repetitions.csv": "72aa544afef9179ff6d2a503d90dbfbb952974edb819e35e5efb9bc58e24bac6",
+    "results/simulations/panel_checks.csv": "eb3b571a9d9eab6f285972adef2857413e8acd60317f4fbf1f1a1965617638eb",
+    "results/simulations/panel_repetitions.csv": "e5f6847a251708ebe99af4a2200d44b74da7c22e4ff73576adc29817b3d7f15a"
+  },
+  "original_config_sha256": "65596f72bffbd724329e994d017a83c5ffb35239381be8fda7058d6e99b2c4dd",
+  "seed": 20261205,
+  "rules": {
+    "sv_repetitions": 100,
+    "j_repetitions": 20,
+    "interval": "exact_clopper_pearson_95",
+    "report_intervals_at_any_n": true,
+    "null_sqrt_vjump_diagnostic": 0.03,
+    "max_null_economic_exceedance_fraction": 0.2,
+    "min_converged_fraction": 0.95,
+    "min_j_recovery_within_2se_fraction": 0.8,
+    "size_quantity": [
+      "lambda",
+      "delta",
+      "jump_share"
+    ],
+    "null_free_share_diagnostic_is_blocking": false,
+    "seed": 20261205
+  },
+  "jump_test_alpha": 0.05,
+  "jobs": 9,
+  "numpy": "2.5.5",
+  "scipy": "1.18.1",
+  "elapsed_seconds": 476.95875229200465,
+  "coverage_interval_method": "Wednesday HAC sandwich, Bartlett lag 3, joint Hessian including daily states, estimate +/- 2 SE",
+  "rate_interval_method": "two-sided exact 95% Clopper-Pearson, conditional on resolved fits; additional extreme bounds allow unresolved outcomes",
+  "calibration_method": "Independent SV panels with the same grouped AR noise as evaluation. Plus-one upper-tail ranks. Size/power intervals condition on this shared reference. The BTC fitted-null bootstrap is a separate procedure.",
+  "frequency_size_rule": "Descriptive regimes relative to the synthetic J truth, lambda=0.55/year and delta=0.38, without implying a profile-likelihood ridge.",
+  "sv_delta_interpretation": "No true mark distribution when lambda is zero; delta is descriptive only in SV.",
+  "truth": {
+    "SV": {
+      "lambda": 0.0,
+      "delta": 0.0,
+      "jump_share": 0.0
+    },
+    "J": {
+      "lambda": 0.55,
+      "delta": 0.38,
+      "jump_share": 0.2117940994377
+    }
+  },
+  "output_sha256": {
+    "replications.csv": "964500d494c2dc199441c262726a08f2c781be8050e517944837a609f6b8297d",
+    "summary.csv": "d45d05767c4fe2aa95a6523802c538a1ed19c8f9a46825c34344e84eef1f4912",
+    "frequency_size.csv": "d1f391497f2fd36380aa2b65940f3fc755eb2f5e8f5254680844af4f9f622663",
+    "speech_values.csv": "e6145604d91d584ea433085c27ec4e4f2f801b44c6a23538a501a29c6a0e4182",
+    "identification.json": "66bdad9c2e496eb55dc7e5d52f2aeebe16128934f63db15a806d4ce30f7a8601"
+  },
+  "fit_code_sha256": {
+    "src/constrained_recovery.py": "308351d102400234a9a2eaf9f0aebbf3e8b3eeece60ad169c0882ca00afb0eb1",
+    "src/estimate.py": "5d9d657b66911d98ad645e3889fb42e7952e6c18614ea67c56607e0a665cb07f",
+    "src/joint_fit.py": "624e4f59119cbb9d20309b1bf0b3cd97de13408629bd4c8805996ee9472112c1",
+    "src/pricing.py": "77ba27ea1b1538de3c5349520ffdce5228a2261d33360310cfa0c75379808936",
+    "src/simulate.py": "3f42e6ecaf22d077e3c1bc4a45cc5d889aa235ef35ed5f03b8b00bd32221b399",
+    "src/vol_timeseries.py": "6c2e05aba315bf78ca455f49fd6e6574e81ddb38fc54c880f21364dfb96e9af4"
+  },
+  "report_regenerated_from_replications_sha256": "964500d494c2dc199441c262726a08f2c781be8050e517944837a609f6b8297d"
+}

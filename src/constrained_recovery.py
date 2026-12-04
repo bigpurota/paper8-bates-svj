@@ -288,8 +288,8 @@ def _summarize(rows, rules, alpha, checks):
     records = []
 
     def record(world, metric, values, n, **distribution):
-        stat = _proportion(values, n)
-        records.append({"world": world, "metric": metric, **stat, **distribution})
+        stat = {**_proportion(values, n), **distribution}
+        records.append({"world": world, "metric": metric, **stat})
         return stat
 
     convergence = {w: {model: record(w, model, [r[model] for r in sample], counts[w])
@@ -328,8 +328,8 @@ def _summarize(rows, rules, alpha, checks):
     for prefix, stat in [("size." + key, s) for key, s in size.items()] + [("power." + key, s) for key, s in power.items()] + [
         ("coverage." + key, s) for key, s in coverage.items()
     ] + [("economic." + key, economical[key]) for key in ("free_paired", "constrained_paired")]:
-        for field in ("n", "events", "rate", "ci_low", "ci_high"):
-            if stat[field] is not None:
+        for field in ("n", "events", "rate", "ci_low", "ci_high", "truth", "p05", "median", "p95"):
+            if stat.get(field) is not None:
                 speech[f"us.svjdc.{prefix}.{field}"] = stat[field]
     return {"constrained_size_recovery_passes": status == "passes", "size_identification_status": status,
             "status_reason": reason, "coverage": coverage, "size": size, "power": power,
