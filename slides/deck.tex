@@ -95,7 +95,7 @@ SVJD & Stochastic variance and jumps \\
 Can the estimated variance series move as much as the volatility-of-variance parameter required by the smile predicts?
 \end{block}
 \begin{block}{Independent checks}
-Maximum Table 1 error \V{us.table1.maxdiff} cents. Simulation rejection rates \V{us.sims.J.reject_svc} with jumps and \V{us.sims.SV.size} with stochastic volatility alone.
+Maximum Table 1 error \V{us.table1.maxdiff} cents. In simulated data, SVC rejection rates were \V{us.sims.J.reject_svc} with jumps and \V{us.sims.SV.size} under stochastic volatility alone.
 \end{block}
 \end{frame}
 
@@ -111,14 +111,16 @@ Half-life, months & \V{paper.sv.options_half_life} & \V{paper.sv.series_half_lif
 \end{tabular}
 \vfill
 Equality of variance parameters rejected, $p$ \V{paper.svc.p}.\par\smallskip
-With the constraint and jumps, frequency \V{paper.jumps.frequency} per year and fractional jump dispersion \V{paper.jumps.size}.
-\source{Bates, Table 5 and joint tests on p. 94.}
+Free SVJD assigns \V{paper.free_jump_share} of long-run variance to jumps, with frequency \V{paper.free_jump_frequency} per year and dispersion \V{paper.free_jump_size}. The constrained fit gives \V{paper.jumps.frequency} per year and \V{paper.jumps.size} dispersion.
+\source{Bates, Tables 2 and 5 and joint tests on p. 94.}
 \end{frame}
 
 \speaker{7}
 \begin{frame}{The variance distribution in the paper and in bitcoin}
-\plot[0.53]{variance}
-BTC option to variance-series volatility-of-variance ratio \textbf{\V{us.sv.ratio}}. Constraint test $p$ = \V{us.lr.svc.p}.
+\plot[0.43]{variance}
+{\small BTC option to variance-series volatility-of-variance ratio \textbf{\V{us.sv.ratio}}. Constraint test $p$ = \V{us.lr.svc.p}.\par
+\V{us.jump.test_sentence}\par
+\V{us.jump.size_sentence}\par}
 \source{Bates, Figure 3 digitized from the scan, and run \V{run.id}. Variance divided by its sample mean.}
 \end{frame}
 
@@ -163,6 +165,7 @@ Best pricing model \textbf{\V{us.u2.best_price_model}}. Smallest hedge error \te
 \item Risk-neutral jump intensity reflects prices and risk premia.
 \item The Plaza Agreement was a scheduled meeting. Constant-intensity jumps treat event timing differently.
 \item A test for zero jump intensity sits on the boundary of the parameter space.
+\item Frequent small jumps and rare large jumps can have similar variance effects. The joint fit and recovery simulation test how well the data distinguish them.
 \item Parameter instability limits extrapolation across samples and asset classes.
 \end{itemize}
 \end{frame}
@@ -180,7 +183,8 @@ Preregistration, simulations, boundary-aware inference, and next-week pricing an
 \end{block}
 \end{columns}
 \vfill
-False jump detections in the stochastic-volatility simulation \textbf{\V{us.sims.SV.false_jump}}.
+False jump detections under stochastic volatility \textbf{\V{us.sims.SV.false_jump}}. Exact 95\% interval \V{us.sims.SV.false_jump_ci}.\par\smallskip
+The free SVJD fit assigns an average share of \V{us.sims.SV.free_share} to jumps in those no-jump simulations.
 \end{frame}
 
 \speaker{14}
@@ -188,6 +192,8 @@ False jump detections in the stochastic-volatility simulation \textbf{\V{us.sims
 \begin{block}{Answer for bitcoin}
 \V{us.answer_sentence}
 \end{block}
+\V{us.jump.test_sentence}\par\smallskip
+\V{us.jump.size_sentence}
 \vfill
 \begin{itemize}
 \item Let short-run and persistent variance move separately.
@@ -215,7 +221,7 @@ Maximum absolute error \textbf{\V{us.table1.maxdiff}} cents.
 
 \begin{frame}{Data and conventions}
 {\small
-\textbf{Archive-wide audit} \enspace \V{iv.original.rate} (\V{iv.original.matches}/\V{iv.original.eligible}) against \V{iv.original.required}, with \V{iv.original.method}. The denominator keeps unavailable proxies. The error limit is \V{iv.original.error_pp} IV percentage points.\par\medskip
+\textbf{Original archive-wide audit} \enspace \V{iv.original.rate} (\V{iv.original.matches}/\V{iv.original.eligible}) among fills with reported IV, against \V{iv.original.required}. Across all fills, \V{iv.original.all_rate} (\V{iv.original.matches}/\V{iv.original.all}). Both counts keep unavailable forward proxies. A match requires error below \V{iv.original.error_pp} IV percentage points.\par\medskip
 \textbf{Amended checks} \enspace \V{iv.corrected.sample}. Decision \V{iv.corrected.decision}.\par\medskip
 \begin{tabular}{@{}llrl@{}}
 \toprule
@@ -227,6 +233,7 @@ Call--put agreement within \V{iv.corrected.gap_bp} bp & \V{iv.callput.agreement}
 Exact native forward & \V{iv.native.agreement} & \V{iv.native.coverage} & \V{iv.native.status} \\
 \bottomrule
 \end{tabular}
+\par\medskip\V{iv.variants}
 }
 \source{Run \V{run.id}, forward audit. The primary panel uses the index and window-median basis. IV discrepancies do not exclude trades.}
 \end{frame}
@@ -242,6 +249,9 @@ Stochastic volatility & False jump detection \V{us.sims.SV.false_jump} \\
 Black--Scholes & Check recovered smile and jump component \\
 \bottomrule
 \end{tabular}
+\par\medskip Exact 95\% false-detection interval \V{us.sims.SV.false_jump_ci}.\par\smallskip
+Average free-model jump share under the synthetic SV null \V{us.sims.SV.free_share}.\par\smallskip
+\V{us.jump.free_share_sentence}
 \end{frame}
 
 \begin{frame}{Reading the comparison table}

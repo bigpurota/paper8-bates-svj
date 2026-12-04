@@ -15,6 +15,7 @@ import yaml
 
 ROOT = Path(__file__).resolve().parents[1]
 MANIFEST = "run_manifest.json"
+ARCHIVED_SIMULATIONS = ("simulations_first_run", "simulations")
 STAGE_DEPENDENCIES = {
     "data": (),
     "audit": ("data",),
@@ -22,12 +23,14 @@ STAGE_DEPENDENCIES = {
     "tests": (),
     "pricing": (),
     "sims": (),
+    "constrained_recovery": (),
     "timeseries": (),
     "run": ("forward_audit", "tests", "pricing", "sims"),
+    "btc_jump_inference": ("run",),
     "btc_returns": ("run",),
-    "sensitivity": ("run",),
+    "sensitivity": ("run", "constrained_recovery", "btc_jump_inference"),
     "upgrades": ("run", "timeseries"),
-    "docs": ("upgrades", "sensitivity", "btc_returns"),
+    "docs": ("upgrades", "sensitivity", "btc_returns", "constrained_recovery", "btc_jump_inference"),
     "slides": ("docs",),
 }
 RELEASE_STAGES = tuple(STAGE_DEPENDENCIES)
@@ -45,6 +48,7 @@ INPUT_PATTERNS = (
     "data/paper_digitized/*",
     "slides/deck.tex",
     "slides/meta.yaml",
+    *(f"results/{name}/*.{extension}" for name in ARCHIVED_SIMULATIONS for extension in ("csv", "json")),
 )
 DOCUMENT_OUTPUTS = (
     "README.md",
@@ -58,7 +62,7 @@ SLIDE_OUTPUT = "slides/build/deck.pdf"
 
 
 def run_dir(run_id):
-    if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_.-]*", run_id):
+    if run_id in ARCHIVED_SIMULATIONS or not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_.-]*", run_id):
         raise ValueError(f"Invalid run ID {run_id!r}")
     return ROOT / "results" / run_id
 
@@ -98,9 +102,21 @@ def compare_hashes(label, expected, actual):
 
 def verify_preregistration():
     folder = ROOT / "docs/preregistration"
-    expected = (folder / "config.sha256").read_text(encoding="utf-8").split()[0]
-    if sha256(folder / "config.yaml") != expected:
-        raise ValueError("Preregistered config differs from its stored SHA-256")
+    original = folder / "config.yaml"
+    active = folder / "config_pre_btc.yaml"
+    original_digest = verify_frozen_config(original)
+    runtime_digest = sha256(ROOT / "config.yaml")
+    amended = active.exists() or active.with_suffix(".sha256").exists() or runtime_digest != original_digest
+    allowed_digest = verify_frozen_config(active) if amended else original_digest
+    if runtime_digest != allowed_digest:
+        raise ValueError("Active config.yaml differs from the frozen preregistration")
+
+
+def verify_frozen_config(path):
+    fields = path.with_suffix(".sha256").read_text(encoding="utf-8").split()
+    if not fields or not re.fullmatch(r"[0-9a-f]{64}", fields[0]) or sha256(path) != fields[0]:
+        raise ValueError(f"{path.name} differs from its stored preregistration SHA-256")
+    return fields[0]
 
 
 def read_record(path, run_id):
