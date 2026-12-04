@@ -462,13 +462,24 @@ def build_reports(options, futures, tickers, rates, config, amendment, native_de
     futures["expiry"] = pd.to_datetime(futures["expiry"], utc=True)
     fields = [*CONTRACT, "timestamp", "trade_seq", "trade_id", "instrument_name", "price", "mark_price"]
     sync = match_futures(trades, futures[fields], amendment["synchronous"]["max_abs_seconds"])
-    trades = _attach_native(trades.join(sync), tickers, ticker_days, "official_deribit_archive")
+    historical_run = historical(config)
+    source = "official_deribit_archive"
+    if historical_run:
+        sources = {(row["date"], row["currency"], row["window"]): row.get("source")
+                   for row in coverage.get("trades", {}).get("windows", ()) if row["kind"] == "option"}
+        trade_windows = trades[["date", "currency", "window"]].assign(date=trades["date"].dt.strftime("%Y-%m-%d"))
+        source = pd.Series(pd.MultiIndex.from_frame(trade_windows).map(sources.get), index=trades.index)
+        source = source.fillna("unknown_cache_source")
+    trades = _attach_native(trades.join(sync), tickers, ticker_days, source)
     replay = trades.iloc[:0].copy()
     if native_tape is not None and not native_tape.empty:
         # Replay provides underlying ticks for dates the official archive may
         # not have reached. Use it only for uncovered option windows and only
         # for the native diagnostics. Event IDs are unavailable in that replay.
         archived = _archived_windows(coverage)
+        if historical_run:
+            # A partial historical archive can already contain the same prints.
+            archived.update({(*key, "option"): True for key in trade_windows.drop_duplicates().itertuples(index=False, name=None)})
         keep = [not archived.get((str(date), currency, window, "option"), False)
                 for date, currency, window in native_tape[["date", "currency", "window"]].itertuples(index=False)]
         replay = _prepare_options(native_tape.loc[keep].assign(combo_id="unavailable"), currencies, sample)
@@ -512,7 +523,7 @@ def build_reports(options, futures, tickers, rates, config, amendment, native_de
     for check, reference in (REFERENCES | native).items():
         report = _reference_check(trades, trades[reference], pp)
         trades[f"iv_error_pp_{check}"] = report["error"]
-        if check == "native_exact" and historical(config):
+        if check == "native_exact" and historical_run:
             trades["iv_match_native_exact"] = report["matches"]
         combined = trades[[*ref_keys, "match_stratum", "future_tie_stratum"]].join(report)
         if check in native and len(replay):

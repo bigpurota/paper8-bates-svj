@@ -130,21 +130,28 @@ def test_native_ticks_require_instrument_and_same_index_and_unambiguous_time():
     assert np.isnan(result.loc[3, "native_ticker_10ms"])
 
 
-def test_dated_native_replay_only_fills_unarchived_windows(tmp_path):
+@pytest.mark.parametrize("historical_run", [False, True])
+def test_dated_native_replay_only_fills_windows_without_cached_observations(tmp_path, historical_run):
     data = tmp_path / "cache"
     data.mkdir()
     sample = yaml.safe_load(CONFIG.read_text())
     sample["sample"].update(start_date="2025-01-01", end_date="2025-01-08")
+    if historical_run:
+        sample["historical"] = {"design": "historical_post_request"}
     config = tmp_path / "design.yaml"
     config.write_text(yaml.safe_dump(sample))
     raw = pd.DataFrame(synthetic_archive()).loc[lambda rows: rows["kind"].eq("option")].copy()
-    official = raw.loc[raw["date"].astype(str).eq("2025-01-01")].copy()
+    cached = raw.loc[raw["date"].astype(str).le("2025-01-08" if historical_run else "2025-01-01")]
     path = data / "deribit_trades.parquet"
-    pq.write_table(pa.Table.from_pylist(official.to_dict("records"), schema=trade_schema()), path)
+    pq.write_table(pa.Table.from_pylist(cached.to_dict("records"), schema=trade_schema()), path)
     sha = hashlib.sha256(path.read_bytes()).hexdigest()
-    coverage = dict(complete=False, trades=dict(sha256=sha, rows=len(official), windows=[
-        dict(date="2025-01-01", currency="BTC", window="14-17", kind="option", archived=True),
+    coverage = dict(complete=False, trades=dict(sha256=sha, rows=len(cached), windows=[
+        dict(date="2025-01-01", currency="BTC", window="14-17", kind="option", archived=True, rows=24,
+             source="deribit_history_api"),
     ]))
+    if historical_run:
+        coverage["trades"]["windows"].append(dict(date="2025-01-08", currency="BTC", window="14-17", kind="option",
+                                                   archived=False, rows=24, source="tardis_public_replay"))
     (data / "deribit_coverage.json").write_text(json.dumps(coverage))
 
     def parquet(name, frame):
@@ -173,9 +180,15 @@ def test_dated_native_replay_only_fills_unarchived_windows(tmp_path):
     btc = checks.query("currency == 'BTC' and window == '14-17' and convention == @PRIMARY").set_index("check")
     assert tuple(btc.loc["native_exact", ["eligible", "covered", "matches", "wednesdays"]]) == (48, 48, 48, 2)
     assert btc.loc["native_exact", "status"] == "inconclusive"
-    assert btc.loc["crossfit", "eligible"] == 24
+    assert btc.loc["crossfit", "eligible"] == (48 if historical_run else 24)
     assert btc.loc["synchronous_mark", "status"] == "inconclusive"
-    assert len(pd.read_parquet(output / "native_ticker_replay.parquet")) == 24
+    replay_path = output / "native_ticker_replay.parquet"
+    if historical_run:
+        assert not replay_path.exists()
+        trades = pd.read_parquet(output / "trade_forwards.parquet")
+        assert trades["tape_source"].value_counts().to_dict() == {"deribit_history_api": 24, "tardis_public_replay": 24}
+    else:
+        assert len(pd.read_parquet(replay_path)) == 24
 
 
 def test_native_gate_requires_each_frozen_date_to_pass_separately():

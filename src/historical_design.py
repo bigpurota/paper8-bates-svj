@@ -95,7 +95,7 @@ def archive_coverage(sample, archive, availability=None, *, config_sha256=None, 
         key = _window_key(row)
         if key in observed_windows:
             raise ValueError(f"Duplicate Deribit archive window {key}")
-        rows = row.get("rows", 0)
+        rows = row.get("rows") if row.get("archived") is True else row.get("rows", 0)
         sequence_gaps = row.get("missing_seq_in_observed_ranges", 0)
         if any(type(value) is not int or value < 0 for value in (rows, sequence_gaps)):
             raise ValueError(f"Invalid observation or sequence gap count for {key}")
