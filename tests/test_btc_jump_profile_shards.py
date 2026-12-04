@@ -12,6 +12,7 @@ import yaml
 from src import analysis_panel, pricing_checks, run_analysis
 from src import btc_jump_inference as inference
 from src import btc_jump_profile_shards as shards
+from src import btc_jump_profile_null as null_release
 from test_btc_jump_inference import toy  # noqa: F401
 
 
@@ -22,6 +23,7 @@ def test_early_shard_and_reducer_match_stock(toy, monkeypatch, tmp_path):
     config_file = tmp_path / "toy.yaml"
     config_file.write_text(yaml.safe_dump(config))
     real_analyze = inference.analyze_panel
+    monkeypatch.setattr(inference, "SHARE_GRID", (0., .25))
     monkeypatch.setattr(inference, "analyze_panel", partial(real_analyze, share_grid=(0., .25)))
     monkeypatch.setattr(run_analysis, "verify_archive", lambda *args: set())
     monkeypatch.setattr(run_analysis, "verify_preregistration", lambda *args: {config_file})
@@ -79,6 +81,18 @@ def test_early_shard_and_reducer_match_stock(toy, monkeypatch, tmp_path):
             left, right = (pd.read_csv(directory / name).drop(columns=keys)
                            for directory in (stock, reduced))
             pd.testing.assert_frame_equal(left, right, check_exact=True)
+
+    snapshot, calibrated = tmp_path / "snapshot", tmp_path / "calibrated"
+    null_release.snapshot(early_bundle, null, snapshot)
+    assert shards.read_checked(snapshot / "null_snapshot.json")["status"] == "draw_checkpoint_only"
+    assert (snapshot / "null_draws.csv").read_bytes() == (null / "0.csv").read_bytes()
+    assert set(p.suffix for p in snapshot.iterdir()) == {".csv", ".json"}
+    null_release.reduce_null(bundle, null, partial(run, null_only=True), calibrated)
+    summary = json.loads((calibrated / "jump_inference.json").read_bytes())
+    reference = json.loads((stock / "jump_inference.json").read_bytes())
+    for key in ("lr", "p_value", "critical_lr", "bootstrap_completed", "jump_test_rejects"):
+        assert summary[key] == reference[key]
+    assert shards.read_checked(calibrated / "null_calibration_identity.json")["pending_positive_q"] == [.25]
 
 
 def test_v1_cpu_portability_ignores_only_unselected_crypto_instructions(monkeypatch):
