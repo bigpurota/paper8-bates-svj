@@ -9,17 +9,30 @@ import matplotlib
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 import pandas as pd
+import yaml
 
 from .analysis_panel import load_analysis_panel
+from .forward_sensitivity import AMENDMENT, PRIMARY, build_panels
 from .historical_design import HISTORICAL_CONFIG, AVAILABILITY_FILE
 
 
 def describe(cache, config, out):
     coverage = json.loads((cache / AVAILABILITY_FILE).read_bytes())
     cohorts = []
+    methods = build_panels(yaml.safe_load(config.read_text()), config, cache, yaml.safe_load(AMENDMENT.read_text()))
+    common = set.intersection(*(set(model.panel.trade_id) for model in methods.values()))
+    by_forward = []
+    for method, model in methods.items():
+        for year in sorted(model.coverage.date.dt.year.unique()):
+            full = model.panel.loc[model.panel.date.dt.year.eq(year)]
+            same = full.loc[full.trade_id.isin(common)]
+            by_forward.append(dict(year=year, forward=method, eligible_options=len(full),
+                                   eligible_wednesdays=full.date.nunique(), common_options=len(same),
+                                   common_wednesdays=same.date.nunique()))
     for currency in ("BTC", "ETH"):
         for window in ("primary", "robustness"):
-            result = load_analysis_panel(cache, config, currency=currency, window=window)
+            result = (methods[PRIMARY] if (currency, window) == ("BTC", "primary")
+                      else load_analysis_panel(cache, config, currency=currency, window=window))
             daily = result.coverage.set_index("date")
             panel = result.panel
             for year, group in daily.groupby(daily.index.year):
@@ -36,6 +49,7 @@ def describe(cache, config, out):
     out.mkdir(parents=True, exist_ok=True)
     with TemporaryDirectory(dir=out) as directory:
         temp = Path(directory)
+        pd.DataFrame(by_forward).to_csv(temp / "annual_forward_coverage.csv", index=False)
         summary.to_csv(temp / "annual_option_panels.csv", index=False)
         fig, axes = plt.subplots(2, 1, sharex=True, figsize=(9.2, 5.2), layout="constrained")
         for ax, currency in zip(axes, ("BTC", "ETH")):
