@@ -7,6 +7,7 @@ from functools import partial
 from hashlib import sha256 as hash_bytes
 from importlib import import_module
 import json
+import logging
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
@@ -359,6 +360,28 @@ def _read_grouped_test(analysis_dir, config_path):
     return None, set()
 
 
+def _verified_recovery(directory, config_path):
+    result_path = directory / "identification.json"
+    if not result_path.exists():
+        return False, set()
+    manifest_path = directory / "run_manifest.json"
+    manifest = json.loads(manifest_path.read_text())
+    result = json.loads(result_path.read_text())
+    outputs = {name: directory / name for name in (
+        "identification.json", "replications.csv", "summary.csv", "frequency_size.csv", "speech_values.csv",
+    )}
+    sources = {f"src/{name}.py": ROOT / "src" / f"{name}.py" for name in (
+        "constrained_recovery", "estimate", "joint_fit", "pricing", "simulate", "vol_timeseries",
+    )}
+    for field, paths in (("output_sha256", outputs), ("code_sha256", sources)):
+        if any(manifest.get(field, {}).get(name) != sha256(path) for name, path in paths.items()):
+            raise ValueError(f"Constrained recovery {field} disagrees with the current run")
+    if result.get("config_sha256") != sha256(config_path) or result["config_sha256"] != manifest.get("config_sha256"):
+        raise ValueError("Constrained recovery used a different configuration")
+    passed = result.get("size_identification_status") == "passes" and result.get("constrained_size_recovery_passes") is True
+    return passed, {manifest_path, *outputs.values(), *sources.values()}
+
+
 def run_market(config_path, analysis_dir, out, *, jobs=1):
     from .pricing_checks import table1_checks
     from .run_analysis import verify_forward_audit, verify_simulations
@@ -370,17 +393,13 @@ def run_market(config_path, analysis_dir, out, *, jobs=1):
     inputs |= verify_archive(cache, config["sample"])
     simulation_files, _ = verify_simulations(analysis_dir / "simulations", config, config_path, ROOT)
     inputs |= simulation_files | verify_forward_audit(analysis_dir / "forward_audit", cache, ROOT)
-    recovery_path = analysis_dir / "constrained_recovery/identification.json"
-    recovery_passed = False
-    if config.get("reporting", {}).get("publish_jump_size_requires") and recovery_path.is_file():
-        try:
-            recovery = json.loads(recovery_path.read_text(encoding="utf-8"))
-        except ValueError:
-            recovery = None
-        recovery_passed = (isinstance(recovery, dict) and recovery.get("config_sha256") == sha256(config_path)
-                           and recovery.get("size_identification_status") == "passes"
-                           and recovery.get("constrained_size_recovery_passes") is True)
-        inputs.add(recovery_path)
+    recovery_error = None
+    try:
+        recovery_passed, recovery_inputs = _verified_recovery(analysis_dir / "constrained_recovery", config_path)
+        inputs |= recovery_inputs
+    except (OSError, KeyError, ValueError) as error:
+        recovery_passed, recovery_error = False, str(error)
+        logging.warning("R8 is unavailable: %s", error)
     grouped_summary, grouped_inputs = _read_grouped_test(analysis_dir, config_path) if recovery_passed else (None, set())
     inputs |= grouped_inputs
     amendment_path = ROOT / AMENDMENT
@@ -413,6 +432,7 @@ def run_market(config_path, analysis_dir, out, *, jobs=1):
             "parity": "median across matched strikes of K/(1-C+P) from opposite-fold coin premiums",
             "crossfit_iv": "median of opposite-fold event-median implied forwards; at least two events",
             "constrained_size_recovery_passes": recovery_passed,
+            "recovery_verification_error": recovery_error,
             "dependent_variable": design["dependent_variable"],
         }
         (stage / "manifest.json").write_text(json.dumps(record, indent=2, sort_keys=True) + "\n", encoding="utf-8")

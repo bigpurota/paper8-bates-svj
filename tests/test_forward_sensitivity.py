@@ -1,3 +1,4 @@
+import json
 from hashlib import sha256
 from pathlib import Path
 from types import SimpleNamespace
@@ -245,3 +246,22 @@ def test_market_run_blocks_before_building_panels_if_convention_fails(tmp_path, 
     with pytest.raises(ValueError, match="convention unavailable"):
         forward_sensitivity.run_market(CONFIG, tmp_path, out)
     assert not out.exists()
+
+def test_recovery_verifies_fit_source_and_results(tmp_path):
+    config_hash = forward_sensitivity.sha256(CONFIG)
+    summary = {"config_sha256": config_hash, "size_identification_status": "passes",
+               "constrained_size_recovery_passes": True}
+    (tmp_path / "identification.json").write_text(json.dumps(summary))
+    for name in ("replications", "summary", "frequency_size", "speech_values"):
+        (tmp_path / f"{name}.csv").write_text("value\n1\n")
+    files = {path.name: forward_sensitivity.sha256(path) for path in tmp_path.iterdir()}
+    modules = ("constrained_recovery", "estimate", "joint_fit", "pricing", "simulate", "vol_timeseries")
+    code = {f"src/{name}.py": forward_sensitivity.sha256(forward_sensitivity.ROOT / "src" / f"{name}.py")
+            for name in modules}
+    manifest = {"output_sha256": files, "code_sha256": code, "config_sha256": config_hash}
+    (tmp_path / "run_manifest.json").write_text(json.dumps(manifest))
+    assert forward_sensitivity._verified_recovery(tmp_path, CONFIG)[0]
+    code["src/joint_fit.py"] = "old digest"
+    (tmp_path / "run_manifest.json").write_text(json.dumps(manifest))
+    with pytest.raises(ValueError, match="code_sha256"):
+        forward_sensitivity._verified_recovery(tmp_path, CONFIG)

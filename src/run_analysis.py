@@ -123,6 +123,10 @@ def verify_forward_audit(directory, cache, root):
     input_paths = {amendment.name: amendment, "config.yaml": root / "config.yaml"}
     for name in ("deribit_trades.parquet", "deribit_coverage.json", "fred.parquet", "fred_coverage.json"):
         input_paths[name] = cache / name
+    audit_code = {name: root / "src" / name for name in ("forward_audit.py", "panel.py")}
+    for name, path in audit_code.items():
+        if manifest.get("code_sha256", {}).get(name) != sha256(path):
+            raise ValueError(f"WP0 convention confirmation uses a different {name}")
     recorded = manifest["input_sha256"]
     for name, digest in recorded.items():
         if digest and name.startswith("deribit_native_") and Path(name).name == name:
@@ -160,7 +164,7 @@ def verify_forward_audit(directory, cache, root):
     if manifest["decision"] != "supported" or not confirmed:
         detail = ", ".join(f"{name}={value}" for name, value in statuses.items())
         raise ValueError(f"WP0 convention confirmation {manifest['decision']} ({detail})")
-    return {manifest_path, *input_paths.values(), *outputs}
+    return {manifest_path, *input_paths.values(), *audit_code.values(), *outputs}
 
 
 def verify_simulations(directory, config, config_path, root):

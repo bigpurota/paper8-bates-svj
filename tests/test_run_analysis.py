@@ -179,6 +179,10 @@ def test_forward_gate_checks_design_input_and_passed_criteria(tmp_path):
     audit.write_text("population,matches\nBTC_primary_design,94\n")
     manifest = tmp_path / "manifest.json"
     inputs = {amendment, config, *cache.iterdir()}
+    (tmp_path / "src").mkdir()
+    code = [tmp_path / "src" / name for name in ("forward_audit.py", "panel.py")]
+    for path in code:
+        path.write_text("# synthetic fixture")
 
     def write_report(*, decision="supported", basis="preregistered_proxies", status="complete"):
         table.to_csv(decisions, index=False)
@@ -186,6 +190,7 @@ def test_forward_gate_checks_design_input_and_passed_criteria(tmp_path):
             "run_status": status, "decision": decision, "decision_basis": basis,
             "checks": table.set_index("check")["status"].to_dict(),
             "input_sha256": {p.name: sha256(p) for p in inputs},
+            "code_sha256": {p.name: sha256(p) for p in code},
             "output_sha256": {p.name: sha256(p) for p in (audit, decisions)},
         }))
 
@@ -193,7 +198,7 @@ def test_forward_gate_checks_design_input_and_passed_criteria(tmp_path):
     with pytest.raises(ValueError, match="requires a full-archive run"):
         verify_forward_audit(tmp_path, cache, tmp_path)
     write_report()
-    assert verify_forward_audit(tmp_path, cache, tmp_path) == {manifest, decisions, audit, *inputs}
+    assert verify_forward_audit(tmp_path, cache, tmp_path) == {manifest, decisions, audit, *inputs, *code}
     table.loc[1, "status"] = "fail"
     write_report(decision="not_supported")
     with pytest.raises(ValueError, match="not_supported.*call_put=fail"):
