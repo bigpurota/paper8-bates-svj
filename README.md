@@ -50,7 +50,7 @@ On a time-limited server, set `PAPER8_STOP_AT` to the ISO deadline including its
 python -m src.history_pipeline --run-id btc_historical_v1 --stop-at "$PAPER8_STOP_AT" --reserve-minutes 15 --jobs 4
 ```
 
-Pass `--unavailable-evidence PATH` when source limitations are documented. Use `--stages audit` to build the cache and audit only, or list the empirical stages in the order needed. `jump-null` runs all registered null replicates and defers confidence intervals for nonzero jump shares to `jump`. To resume an unchanged cache, add `--reuse-cache`. The launcher records stage outcomes in `history_pipeline.json` and writes each stage log under `logs/` in the run directory.
+Pass `--unavailable-evidence PATH` when source limitations are documented. Use `--stages audit` to build the cache and audit only, or list the empirical stages in the order needed. `jump-null` runs all registered null replicates and defers confidence intervals for nonzero jump shares to `jump`. Pass `--comparison-run-id ID` and include `comparison` after `analysis` to run the original two-year calendar after the historical fit. The launcher creates separate archives of aggregate results after each successful analysis. To resume an unchanged cache, add `--reuse-cache`. The launcher records stage outcomes in `history_pipeline.json` and writes each stage log under `logs/` in the run directory.
 
 Run the following commands from this directory with the project's Python environment active. Set `RUN_ID` to a new name. `SIMULATIONS` points to the verified original two-year simulation results. Those simulations validate the estimator under the original known design.
 

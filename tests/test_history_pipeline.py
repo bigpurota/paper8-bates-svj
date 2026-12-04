@@ -1,6 +1,7 @@
 """Verify historical queue and shutdown behavior without market inputs."""
 
 import json
+import tarfile
 from collections import Counter
 from datetime import timedelta
 from pathlib import Path
@@ -14,7 +15,7 @@ from src.cuda_cli import _dispatch_log, _run_marker
 
 @pytest.mark.parametrize(("coverage_status", "cuda"), [("preliminary", False), ("historical_documented_gaps", False),
                                                        ("historical_documented_gaps", True)])
-def test_queue_respects_coverage_and_uses_history_cache_cli(tmp_path, coverage_status, cuda):
+def test_queue_respects_coverage_and_uses_history_cache_cli(tmp_path, monkeypatch, coverage_status, cuda):
     out = tmp_path / "results"
     cache = tmp_path / "historic-cache"
     cache.mkdir()
@@ -28,12 +29,13 @@ def test_queue_respects_coverage_and_uses_history_cache_cli(tmp_path, coverage_s
             path.mkdir(parents=True)
             (path / "manifest.json").write_text(json.dumps({"decision": "supported"}))
 
+    monkeypatch.setattr(launcher, "export_aggregates", lambda *args: None)
     pipeline = SimpleNamespace(out=out, record={}, stage=stage)
     validation = tmp_path / "benchmark.json"
     validation.write_text(json.dumps({"speedup": {"SV": 2.0, "SVJD": 2.1}}))
     args = SimpleNamespace(cache=cache, data_dir=tmp_path, probe_report=tmp_path / "probe.json",
                            unavailable_evidence=tmp_path / "source-evidence.json", reuse_cache=False,
-                           normalize_official=False, early_exact_probe=None, uwa=None, cuda_jobs=3,
+                           normalize_official=False, early_exact_probe=None, uwa=None, summary_dir=None, cuda_jobs=3,
                            cuda_validation=validation if cuda else None, cuda_memory_mib=4096, cuda_device=0,
                            simulations=tmp_path / "simulations", jobs=4, stages=("jump", "analysis", "sensitivity"))
     if coverage_status == "preliminary":
@@ -86,3 +88,21 @@ def test_cuda_marker_accepts_audit_and_launcher_and_reports_dispatch(tmp_path):
     result = json.loads(path.read_text())
     assert result["process_finished"] is True
     assert result["dispatch"] == {"project_cuda": 4, "project_cpu": 0, "adjoint_cuda": 0, "adjoint_cpu": 2}
+
+
+def test_aggregate_export_excludes_market_rows_and_checks_result_hashes(tmp_path):
+    out = tmp_path / "sample"
+    out.mkdir()
+    table = out / "table2.csv"
+    table.write_text("model,SSE\nSV,0.2\n")
+    raw = out / "variance_paths.csv"
+    raw.write_text("variance per week\n")
+    outputs = {path.name: launcher.digest(path) for path in (raw, table)}
+    (out / "analysis_manifest.json").write_text(json.dumps({"outputs": outputs}))
+    result = tmp_path / "sample.tar.gz"
+    launcher.export_aggregates(out, result)
+    with tarfile.open(result) as bundle:
+        assert bundle.getnames() == ["sample/analysis_manifest.json", "sample/table2.csv"]
+    table.write_text("corrupted\n")
+    with pytest.raises(ValueError, match="outputs changed"):
+        launcher.export_aggregates(out, result)

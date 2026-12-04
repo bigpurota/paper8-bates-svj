@@ -9,6 +9,7 @@ import re
 import signal
 import subprocess
 import sys
+import tarfile
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from time import sleep
@@ -19,6 +20,8 @@ from .historical_design import AVAILABILITY_FILE, HISTORICAL_CONFIG, HISTORICAL_
 EMPIRICAL_STAGES = ("analysis", "jump", "sensitivity")
 CUDA_TARGETS = {"analysis": "analysis", "jump": "btc-jump-inference", "jump-null": "btc-jump-inference",
                 "sensitivity": "forward-sensitivity"}
+AGGREGATES = ("analysis_checks.csv", "table2.csv", "table3.csv", "table4.csv", "table4_stability.csv", "table5.csv",
+              "table5_long_series.csv", "paper_vs_us.csv", "paper_vs_us.md", "speech_values.csv")
 
 
 def now():
@@ -44,16 +47,33 @@ def digest(path):
         return hashlib.file_digest(source, "sha256").hexdigest()
 
 
-def current_analysis(out):
+def current_analysis(out, design=HISTORICAL_LABEL):
     manifest = out / "analysis_manifest.json"
     if not manifest.exists():
         return False
     record = read_json(manifest)
-    if (record.get("sample_design") != HISTORICAL_LABEL or not record.get("outputs") or not record.get("input_sha256")
+    if (record.get("sample_design") != design or not record.get("outputs") or not record.get("input_sha256")
             or any(digest(ROOT / path) != checksum for path, checksum in record["input_sha256"].items())
             or any(digest(out / path) != checksum for path, checksum in record["outputs"].items())):
         raise ValueError(f"Existing analysis inputs or outputs changed. Choose a new run ID for {out}")
     return True
+
+
+def export_aggregates(out, destination):
+    analysis = read_json(out / "analysis_manifest.json")
+    tables = [out / name for name in AGGREGATES if name in analysis["outputs"]]
+    if any(analysis["outputs"][path.name] != digest(path) for path in tables):
+        raise ValueError(f"Aggregate outputs changed after the fit: {out}")
+    files = [out / "analysis_manifest.json", *tables]
+    provenance = out / "cuda_provenance.json"
+    if provenance.exists():
+        files.append(provenance)
+        files.extend(sorted((out / "cuda_dispatch/analysis").glob("*/*.json")))
+    temporary = destination.with_suffix(".tmp")
+    with tarfile.open(temporary, "w:gz", dereference=True) as archive:
+        for path in files:
+            archive.add(path, arcname=str(Path(out.name) / path.relative_to(out)))
+    temporary.replace(destination)
 
 
 def process_alive(pid):
@@ -166,6 +186,10 @@ def run_queue(pipeline, args):
     coverage = read_json(cache / AVAILABILITY_FILE)
     pipeline.record.update(archive_status=coverage["status"], archive_counts=coverage["counts"])
     audit_arguments = ("--config", config, "--cache", cache)
+    if args.summary_dir:
+        pipeline.stage("source-summary", "history_summary", *audit_arguments, "--out", args.summary_dir / "panels")
+        pipeline.stage("source-receipt", "history_receipt", "--data", args.data_dir,
+                       "--out", args.summary_dir / "download_requests.jsonl.gz")
     if coverage["status"] not in HISTORICAL_READY:
         audit_inputs = (cache / AVAILABILITY_FILE, ROOT / "src/forward_audit.py", ROOT / "src/panel.py",
                         ROOT / "src/historical_design.py", config.with_name("forward_amendment.yaml"),
@@ -199,11 +223,30 @@ def run_queue(pipeline, args):
             continue
         if stage == "analysis" and current_analysis(out):
             pipeline.record["stages"].append({"stage": stage, "status": "reused"})
+            export_aggregates(out, out / "historical_aggregates.tar.gz")
             pipeline.save()
             continue
         stage_arguments = (*market_arguments, "--null-only") if stage == "jump-null" else market_arguments
         try:
-            if args.cuda_validation:
+            if stage == "comparison":
+                if not current_analysis(out):
+                    raise ValueError("The two-year comparison requires the historical market analysis to finish first")
+                control = ROOT / "results" / args.comparison_run_id
+                control_audit = control / "forward_audit"
+                original_arguments = ("--config", ROOT / "config.yaml", "--cache", args.data_dir / "cache")
+                pipeline.stage("comparison-forward-audit", "forward_audit", *original_arguments, "--out-dir", control_audit)
+                if read_json(control_audit / "manifest.json")["decision"] != "supported":
+                    raise ValueError("The original-calendar forward audit did not confirm the pricing convention")
+                if not current_analysis(control, None):
+                    original_fit = (*original_arguments, "--simulations-dir", args.simulations, "--jobs", jobs)
+                    if args.cuda_validation:
+                        pipeline.stage(stage, "cuda_cli", "--run-id", control.name, "--validation", args.cuda_validation,
+                                       "--device", args.cuda_device, "--memory-per-process-mib", args.cuda_memory_mib,
+                                       "analysis", *original_fit)
+                    else:
+                        pipeline.stage(stage, "run_analysis", *original_fit, "--out-dir", control)
+                export_aggregates(control, out / "comparison_aggregates.tar.gz")
+            elif args.cuda_validation:
                 pipeline.stage(stage, "cuda_cli", "--run-id", out.name, "--validation", args.cuda_validation,
                                "--device", args.cuda_device, "--memory-per-process-mib", args.cuda_memory_mib,
                                CUDA_TARGETS[stage], *stage_arguments)
@@ -215,6 +258,8 @@ def run_queue(pipeline, args):
             elif stage == "sensitivity":
                 pipeline.stage(stage, "forward_sensitivity", *stage_arguments, "--analysis-dir", out,
                                "--out-dir", out / "forward_sensitivity")
+            if stage == "analysis":
+                export_aggregates(out, out / "historical_aggregates.tar.gz")
         except TimeoutError:
             raise
         except (OSError, ValueError) as error:
@@ -237,6 +282,7 @@ def main(argv=None):
     parser.add_argument("--unavailable-evidence", type=Path)
     parser.add_argument("--early-exact-probe", type=Path)
     parser.add_argument("--uwa", type=Path)
+    parser.add_argument("--summary-dir", type=Path, help="Write the final source summary and request receipt here")
     parser.add_argument("--wait-file", type=Path, action="append", default=[])
     parser.add_argument("--wait-pid", type=int, action="append", default=[])
     parser.add_argument("--simulations", type=Path, default=Path("results/btc_20261204/simulations"))
@@ -245,13 +291,19 @@ def main(argv=None):
     parser.add_argument("--cuda-jobs", type=int, default=4)
     parser.add_argument("--cuda-device", type=int, default=0)
     parser.add_argument("--cuda-memory-mib", type=int, default=4096, help="CuPy memory pool cap per fit process")
-    parser.add_argument("--stages", nargs="+", choices=("audit", "jump-null", *EMPIRICAL_STAGES), default=EMPIRICAL_STAGES,
+    parser.add_argument("--comparison-run-id", help="Separate run ID for the original two-year comparison")
+    parser.add_argument("--stages", nargs="+", choices=("audit", "jump-null", "comparison", *EMPIRICAL_STAGES), default=EMPIRICAL_STAGES,
                         help="Selected stages in execution order. Choose only audit to stop before empirical stages")
     args = parser.parse_args(argv)
     if not re.fullmatch(r"[a-zA-Z0-9][a-zA-Z0-9_.-]*", args.run_id):
         parser.error("Use a run ID made from letters, digits, periods, hyphens, or underscores")
     if (args.cuda_validation is not None) != args.run_id.startswith("cuda-"):
         parser.error("Use a run ID beginning with cuda- for CUDA and provide its benchmark validation")
+    if "comparison" in args.stages:
+        if (not args.comparison_run_id or args.comparison_run_id == args.run_id
+                or not re.fullmatch(r"[a-zA-Z0-9][a-zA-Z0-9_.-]*", args.comparison_run_id)
+                or args.comparison_run_id.startswith("cuda-") != bool(args.cuda_validation)):
+            parser.error("Provide a separate --comparison-run-id with the same CPU/CUDA mode")
     if min(args.jobs, args.cuda_jobs) < 1 or not 1 <= args.reserve_minutes <= 1440:
         parser.error("Provide a positive worker count and a reserve between 1 and 1440 minutes")
     if args.reuse_cache and any((args.normalize_official, args.unavailable_evidence, args.early_exact_probe, args.uwa)):
