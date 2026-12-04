@@ -7,15 +7,16 @@ PYTHON ?= .venv/bin/python
 RUN_ID ?= replication
 RESULTS := results/$(RUN_ID)
 ZIP ?= dist/Team12-Paper8.zip
+SIM_JOBS ?= 1
 VENV_STAMP := .venv/.requirements-stamp
 RECORD := $(PYTHON) -m src.run_manifest stage "$(RUN_ID)"
 VERIFY := $(PYTHON) -m src.run_manifest verify "$(RUN_ID)"
-STAGES := --require data --require tests --require pricing --require sims --require run --require upgrades --require docs --require slides
+STAGES := --require data --require audit --require tests --require pricing --require sims --require timeseries --require run --require upgrades --require docs --require slides
 DERIBIT_ARGS := --start 2024-11-20 --end 2026-12-02 --dvol-end 2026-12-03 --count 10000
 
-.PHONY: all venv data fetch tests pricing sims run upgrades docs slides verify zip
+.PHONY: all venv data fetch tests pricing sims timeseries run upgrades docs slides verify zip
 
-all: venv data tests pricing sims run upgrades docs slides verify
+all: venv data tests pricing timeseries sims run upgrades docs slides verify
 
 venv: $(VENV_STAMP)
 
@@ -29,9 +30,11 @@ $(VENV_STAMP): requirements.txt
 fetch: venv
 	$(PYTHON) -I src/data_deribit.py $(DERIBIT_ARGS) all
 	$(PYTHON) -I src/data_fred.py
+	$(PYTHON) -I src/data_dm.py
 
 data: venv
 	$(RECORD) data -- $(PYTHON) -I src/check_cache.py
+	$(RECORD) audit -- $(PYTHON) -I src/panel.py --config config.yaml --results "$(RESULTS)/data_audit"
 
 tests: venv
 	$(RECORD) tests -- $(PYTHON) -m pytest -q
@@ -42,17 +45,18 @@ pricing: venv
 
 sims: venv
 	@test -f src/simulate.py || { printf '%s\n' 'Simulation runner is pending.' >&2; exit 1; }
-	$(RECORD) sims -- $(PYTHON) -m src.simulate --config config.yaml --out-dir "$(RESULTS)"
+	$(RECORD) sims -- $(PYTHON) -m src.simulate --config config.yaml --out-dir "$(RESULTS)/simulations" --jobs "$(SIM_JOBS)"
+
+timeseries: venv
+	$(RECORD) timeseries -- $(PYTHON) -m src.returns_test --config config.yaml --out-dir "$(RESULTS)/timeseries" --dvol data/cache/deribit_dvol.parquet
 
 run: venv
 	@test -f src/run_analysis.py || { printf '%s\n' 'BTC empirical analysis runner is pending.' >&2; exit 1; }
-	$(VERIFY) --require data --require tests --require pricing --require sims
 	$(RECORD) run -- $(PYTHON) -m src.run_analysis --config config.yaml --out-dir "$(RESULTS)"
 
 upgrades: venv
 	@test -f src/upgrades.py || { printf '%s\n' 'Combined upgrades runner is pending.' >&2; exit 1; }
-	$(VERIFY) --require run
-	$(RECORD) upgrades -- $(PYTHON) -m src.upgrades --config config.yaml --out-dir "$(RESULTS)"
+	$(RECORD) upgrades -- $(PYTHON) -m src.upgrades --config config.yaml --out-dir "$(RESULTS)/upgrades"
 
 docs: venv
 	$(RECORD) docs -- $(PYTHON) -m src.build_docs --run-id "$(RUN_ID)"

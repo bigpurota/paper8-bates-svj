@@ -25,8 +25,8 @@
 \newcommand{\currentspeaker}{}
 \newcommand{\speaker}[1]{\renewcommand{\currentspeaker}{\V{team.speaker.#1}}}
 \newcommand{\source}[1]{\par\vfill{\color{muted}\scriptsize #1}}
-\newcommand{\runfile}[1]{../results/\V{run.id}/#1}
-\newcommand{\plot}[2][0.58]{\centering\includegraphics[width=\linewidth,height=#1\textheight,keepaspectratio]{\runfile{#2}}\par}
+\newcommand{\runfile}[1]{../results/\V{run.path}/#1}
+\newcommand{\plot}[2][0.58]{\centering\includegraphics[width=\linewidth,height=#1\textheight,keepaspectratio]{\runfile{\V{figure.#2}}}\par}
 \setbeamertemplate{footline}{\hspace{1.5em}{\color{muted}\scriptsize\currentspeaker}\hfill
   {\color{muted}\scriptsize Team 12 \enspace Paper 8 \enspace \insertframenumber}\hspace{1.5em}\vspace{0.6em}}
 
@@ -46,7 +46,7 @@ David S. Bates, \emph{Review of Financial Studies}, 1996\par\vfill
 
 \speaker{2}
 \begin{frame}{One volatility cannot fit every strike}
-\plot{smile_example.pdf}
+\plot{smile}
 Example BTC smile implied excess kurtosis \textbf{\V{us.smile.kurt_example}}.
 \source{Run \V{run.id}, smile example. The horizontal benchmark uses the same volatility at every strike.}
 \end{frame}
@@ -117,7 +117,7 @@ With the constraint and jumps, frequency \V{paper.jumps.frequency} per year and 
 
 \speaker{7}
 \begin{frame}{The variance distribution in the paper and in bitcoin}
-\plot[0.53]{figure3_comparison.pdf}
+\plot[0.53]{variance}
 BTC option to variance-series volatility-of-variance ratio \textbf{\V{us.sv.ratio}}. Constraint test $p$ = \V{us.lr.svc.p}.
 \source{Bates, Figure 3 digitized from the scan, and run \V{run.id}. Variance divided by its sample mean.}
 \end{frame}
@@ -137,21 +137,21 @@ DM \V{paper.t7.kurt_all} to \V{paper.t7.kurt_ex}\par
 BTC \V{us.t7.kurt_all} to \V{us.t7.kurt_ex}\par\medskip
 Each pair shows the full sample and the sample without the largest week.
 \column{0.65\textwidth}
-\plot{power_curve.pdf}
+\plot{power}
 \end{columns}
 \source{Bates, Table 7, and run \V{run.id}, power curve from simulated weekly returns.}
 \end{frame}
 
 \speaker{10}
 \begin{frame}{Which maturity profile does bitcoin show?}
-\plot{maturity_profile.pdf}
+\plot{maturity}
 Closest fitted model \textbf{\V{us.u1.closer_model}}. Profile errors \V{us.u1.err_best} and \V{us.u1.err_other}.
 \source{Run \V{run.id}, maturity profile. Risk-neutral excess kurtosis from option prices.}
 \end{frame}
 
 \speaker{11}
 \begin{frame}{Which model prices best and which hedges best?}
-\plot{oos_hedge.pdf}
+\plot{hedge}
 Best pricing model \textbf{\V{us.u2.best_price_model}}. Smallest hedge error \textbf{\V{us.u2.best_hedge_model}}.
 \source{Run \V{run.id}, weekly out-of-sample pricing and delta hedge with futures.}
 \end{frame}

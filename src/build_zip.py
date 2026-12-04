@@ -4,10 +4,9 @@ import argparse
 from pathlib import Path
 import zipfile
 
-from src.run_manifest import DOCUMENT_OUTPUTS, MANIFEST, ROOT, SLIDE_OUTPUT, run_dir, verify
+from src.run_manifest import DOCUMENT_OUTPUTS, MANIFEST, RELEASE_STAGES, ROOT, SLIDE_OUTPUT, run_dir, verify
 
 
-RELEASE_STAGES = ("data", "tests", "pricing", "sims", "run", "upgrades", "docs", "slides")
 RELEASE_FILES = (
     ".gitignore", "CLAUDE.md", "config.yaml", "DEVIATIONS.md", "Makefile", "README.md", "requirements.txt",
     "slides/deck.tex", "slides/meta.yaml", "slides/ROLES.md", SLIDE_OUTPUT, *DOCUMENT_OUTPUTS,
