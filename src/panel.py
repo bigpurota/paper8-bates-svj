@@ -254,11 +254,9 @@ def native_ticker_iv_audit(cache: Path, options: pd.DataFrame, config: dict,
     if len(windows) != 4 and ticker_coverage.get("native_tape"):
         options = pd.read_parquet(cache / ticker_coverage["native_tape"]["file"])
         tape_source = "exchange_tape_via_tardis"
-    options = options.loc[
-        (pd.to_datetime(options["date"]) == pd.Timestamp(source_day)) &
-        (options["settlement"] == "inverse") & options["expiry"].notna() &
-        options["index_price"].notna() & options["iv"].notna()
-    ].copy()
+    tape = options.loc[(pd.to_datetime(options["date"]) == pd.Timestamp(source_day)) &
+                       (options["settlement"] == "inverse")].copy()
+    options = tape.dropna(subset=["expiry", "index_price"])
     threshold = config["iv_audit"]["max_abs_error_percentage_points_exclusive"]
     target = config["iv_audit"]["min_matching_fraction_inclusive"]
     strata = (
@@ -266,6 +264,14 @@ def native_ticker_iv_audit(cache: Path, options: pd.DataFrame, config: dict,
         ("nearest_within_1s", 1000, "nearest", True),
         ("prior_within_1s", 1000, "backward", False), ("later_within_1s", 1000, "forward", False),
     )
+    groups = [(currency, window) for currency in ("all", "BTC", "ETH")
+              for window in ("all", *sorted(tape["window"].unique()))]
+    group_totals = {}
+    for currency, window in groups:
+        rows = tape if currency == "all" else tape.loc[tape["currency"] == currency]
+        rows = rows if window == "all" else rows.loc[rows["window"] == window]
+        group_totals[currency, window] = len(rows), int(rows["iv"].notna().sum())
+
     records = []
     for stratum, tolerance, direction, allow_exact in strata:
         matched = match_native_tickers(options, tickers, tolerance, direction, allow_exact)
@@ -287,19 +293,22 @@ def native_ticker_iv_audit(cache: Path, options: pd.DataFrame, config: dict,
             calculated = invert_black76(matched["price"] * conversion, forward, matched["strike"],
                                         years, discount_rate, matched["option_type"] == "C") * 100
             errors = abs(calculated - observed)
-            for currency in ("all", "BTC", "ETH"):
-                mask = np.ones(len(matched), dtype=bool) if currency == "all" else matched["currency"] == currency
+            for currency, window in groups:
+                mask = ((currency == "all") | (matched["currency"] == currency))
+                mask &= ((window == "all") | (matched["window"] == window))
                 available = mask & forward.notna()
                 valid = mask & errors.notna()
-                total, ticker_count, invertible = int(mask.sum()), int(available.sum()), int(valid.sum())
+                total, with_iv = group_totals[currency, window]
+                ticker_count, invertible = int(available.sum()), int(valid.sum())
                 passes = int((valid & (errors < threshold)).sum())
                 records.append(dict(
-                    date=source_day, currency=currency, tape_source=tape_source,
-                    ticker_match=stratum, convention=convention,
-                    tape_iv_trades=total, matched_native_forward=ticker_count, inverted=invertible,
+                    date=source_day, currency=currency, window=window, tape_source=tape_source,
+                    ticker_match=stratum, convention=convention, total_tape_trades=total,
+                    tape_iv_trades=with_iv, matched_native_forward=ticker_count, inverted=invertible,
                     matches=passes, fraction_full_day_sample=passes / total if total else np.nan,
-                    fraction_given_ticker_match=passes/ticker_count if ticker_count else np.nan,
-                    target_passed_given_ticker=bool(ticker_count and passes/ticker_count >= target),
+                    fraction_given_ticker_match=passes / ticker_count if ticker_count else np.nan,
+                    target_passed_all_trades=bool(total and passes / total >= target),
+                    target_passed_given_ticker=bool(ticker_count and passes / ticker_count >= target),
                     same_timestamp=int((available & (ages == 0)).sum()),
                     ticker_prior=int((available & (ages < 0)).sum()),
                     ticker_later=int((available & (ages > 0)).sum()),

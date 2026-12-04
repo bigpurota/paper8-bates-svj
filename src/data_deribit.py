@@ -224,6 +224,7 @@ def read_trade_window(archive: Path, currency: str, kind: str, day: date,
     begin, close = window
     label = f"{begin:02d}-{close:02d}"
     instrument_data = {}
+    instrument_sequences = {}
     records = {}
     pages, duplicates = 0, 0
     for batch in trade_batches(ArchiveReader(), archive, currency, kind, day, window, count):
@@ -240,12 +241,23 @@ def read_trade_window(archive: Path, currency: str, kind: str, day: date,
             if instrument_name not in instrument_data:
                 instrument_data[instrument_name] = describe_instrument(instrument_name)
             description = instrument_data[instrument_name]
+            if record.get("trade_seq") is not None:
+                instrument_sequences.setdefault(instrument_name, set()).add(record["trade_seq"])
             records[trade_id] = dict(record, **description, trade_id=trade_id,
                                      currency=currency, kind=kind, date=day, window=label,
                                      timestamp_utc=record["timestamp"])
     rows = list(records.values())
-    info = dict(date=str(day), currency=currency, kind=kind, window=label, pages=pages,
-                rows=len(rows), overlap_duplicates=duplicates, archived=True)
+    sequence_gaps = [max(sequence) - min(sequence) + 1 - len(sequence)
+                     for sequence in instrument_sequences.values()]
+    info = dict(
+        date=str(day), currency=currency, kind=kind, window=label, pages=pages, rows=len(rows),
+        overlap_duplicates=duplicates, archived=True, instruments=len(instrument_data),
+        rows_without_trade_seq=sum(row.get("trade_seq") is None for row in rows),
+        missing_seq_in_observed_ranges=sum(sequence_gaps),
+        instruments_with_seq_gaps=sum(gap > 0 for gap in sequence_gaps),
+        first_timestamp=min((row["timestamp"] for row in rows), default=None),
+        last_timestamp=max((row["timestamp"] for row in rows), default=None),
+    )
     return info, rows
 
 
