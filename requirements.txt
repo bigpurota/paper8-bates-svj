@@ -1,0 +1,21 @@
+# Locked for Python 3.12. QuantLib is used by the independent pricing tests.
+contourpy==1.4.0
+cycler==0.12.1
+fonttools==4.69.1
+iniconfig==2.3.1
+kiwisolver==1.5.1
+matplotlib==3.11.2
+numpy==2.5.5
+packaging==26.4
+pandas==3.1.2
+pillow==13.0.0
+pluggy==1.7.0
+pyarrow==26.0.1
+pygments==2.21.0
+pyparsing==3.3.3
+pytest==9.2.0
+python-dateutil==4.0.0
+PyYAML==6.0.4
+QuantLib==1.44
+scipy==1.18.1
+tzdata==2026.6
