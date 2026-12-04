@@ -1,0 +1,14 @@
+metric,wednesdays,trades_per_day,quotes,utc_clock,baseline_seconds,accelerated_seconds,status,notes
+surface_price,104,300,31200,synthetic_millisecond_uniform,0.147553,0.020000,completed,Median of four warm surfaces
+surface_price_vega,104,300,31200,synthetic_millisecond_uniform,0.283692,0.023000,completed,Median of four warm surfaces
+variance_profile,104,300,31200,synthetic_millisecond_uniform,1.315016,0.066000,completed,One complete daily variance profile
+fit_sv,104,300,31200,synthetic_millisecond_uniform,11.338793,1.136000,completed,Five evaluations with a warm structural start
+fit_svjd,104,300,31200,synthetic_millisecond_uniform,15.539570,1.982000,completed,Five evaluations with a warm structural start
+joint_10_iterations,104,300,31200,synthetic_millisecond_uniform,169.513996,20.176000,capped,Wall time of the joint stage; SVC and SVJDC did not converge within ten iterations
+joint_production_budget,104,300,31200,synthetic_millisecond_uniform,,180.000000,entire_run_capped,Setup and option fits took approximately seven seconds before starting joint optimization
+surface_price,104,1000,104000,synthetic_millisecond_uniform,0.535197,0.062000,completed,Median of four warm surfaces
+surface_price_vega,104,1000,104000,synthetic_millisecond_uniform,1.024261,0.078000,completed,Median of four warm surfaces
+variance_profile,104,1000,104000,synthetic_millisecond_uniform,4.316599,0.363000,completed,One complete daily variance profile
+surface_price,104,1000,104000,resampled_observed_offsets,,0.100000,completed,Clock offsets sampled from a snapshot of 52096 BTC option timestamps; all premiums synthetic
+surface_price_vega,104,1000,104000,resampled_observed_offsets,,0.116000,completed,Clock offsets sampled from a snapshot of 52096 BTC option timestamps; all premiums synthetic
+variance_profile,104,1000,104000,resampled_observed_offsets,,0.370000,completed,Clock offsets sampled from a snapshot of 52096 BTC option timestamps; all premiums synthetic

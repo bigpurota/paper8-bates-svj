@@ -5,7 +5,8 @@ from functools import lru_cache
 
 import numpy as np
 from scipy.optimize import least_squares, minimize_scalar
-from scipy.special import ndtr, ndtri, roots_legendre
+from scipy.special import gammaln, ndtr, ndtri, roots_legendre
+from scipy.stats import poisson
 
 from .pricing import BatesParams, log_characteristic_affine, price as bates_price
 
@@ -152,9 +153,75 @@ def _black_time_value(strike, log_strike, total_variance):
     return value, derivative
 
 
+def _merton_time_value(strike, log_strike, maturity, variance, params):
+    """Poisson mixture for deterministic integrated diffusion variance."""
+    means = params.lam * maturity
+    share_means = means * (1 + params.kbar)
+    highest = int(poisson.isf(1e-14, max(means.max(), share_means.max())))
+    counts = np.arange(highest + 1)
+    log_factorial = gammaln(counts + 1)
+    jump_log_mean = counts * np.log1p(params.kbar)
+    jump_log_variance = counts * params.delta**2
+    time_value = np.empty_like(variance)
+    vega = np.empty_like(variance)
+    chunk_size = max(1, 150_000 // len(counts))
+    for first in range(0, len(strike), chunk_size):
+        rows = slice(first, first + chunk_size)
+        money_mean = means[rows, None]
+        share_mean = share_means[rows, None]
+        money_prob = np.exp(counts * np.log(money_mean) - money_mean - log_factorial)
+        share_prob = np.exp(counts * np.log(share_mean) - share_mean - log_factorial)
+        sd = np.sqrt(variance[rows, None] + jump_log_variance)
+        d1 = ((jump_log_mean - money_mean * params.kbar - log_strike[rows, None]) / sd + .5 * sd)
+        d2 = d1 - sd
+        sign = np.where(strike[rows, None] >= 1, 1, -1)
+        conditional = share_prob * ndtr(sign * d1) - strike[rows, None] * money_prob * ndtr(sign * d2)
+        time_value[rows] = np.sum(sign * conditional, axis=1)
+        vega[rows] = _NORMAL_DENSITY_AT_ZERO * np.sum(share_prob * np.exp(-.5 * d1**2) / (2 * sd), axis=1)
+    return time_value, vega
+
+
 @lru_cache(maxsize=32)
 def _legendre(order):
     return roots_legendre(order)
+
+
+class _StrikeProjection:
+    """Chebyshev interpolation of the Fourier correction over log strikes."""
+
+    def __init__(self, log_strike, time_weights, sqrt_strike, rank):
+        width = log_strike[-1] - log_strike[0]
+        self.half_width = width / 2
+        self.rank = rank
+        angles = np.pi * (np.arange(rank) + .5) / rank
+        roots = np.cos(angles)
+        self.knots = log_strike[0] + self.half_width * (1 + roots)
+        coordinate = 2 * (log_strike - log_strike[0]) / width - 1
+        gap = coordinate[:, None] - roots
+        at_root = np.abs(gap) <= 4e-15
+        barycentric = (-1.) ** np.arange(rank) * np.sin(angles)
+        weights = np.divide(barycentric, gap, out=np.zeros_like(gap), where=~at_root)
+        exact = at_root.any(axis=1)
+        weights[exact] = at_root[exact]
+        self.weights = weights / np.sum(weights, axis=1, keepdims=True)
+        self.error_cap = 1 + np.max(np.sum(np.abs(self.weights), axis=1))
+        self.row_factor = np.max(sqrt_strike) * np.max(np.sum(np.abs(time_weights), axis=1))
+
+    def rule(self, u):
+        # For a degree-(n-1) interpolant at Chebyshev roots, the product
+        # of node distances is bounded by 2**(1-n) * half_width**n.
+        # The nth derivative of exp(-i*u*k) has modulus u**n. Integrating
+        # divided differences yields this bound for the complex phase too.
+        log_error = (self.rank * np.log(self.half_width * u)
+                     + (1 - self.rank) * np.log(2) - gammaln(self.rank + 1))
+        phase_error = np.exp(np.minimum(np.log(self.error_cap), log_error))
+        node_phase = np.exp(-1j * u[:, None] * self.knots)
+        return phase_error * self.row_factor, node_phase
+
+    @staticmethod
+    def certified(kernel, vega, phase_error):
+        return (np.max(np.abs(kernel) @ phase_error) <= 3e-13
+                and np.max(np.abs(vega) @ phase_error) <= 3e-11)
 
 
 class _FourierGroup:
@@ -190,8 +257,30 @@ class _FourierGroup:
             weights[exact_rows] = exact[exact_rows]
             self.time_weights = weights / np.sum(weights, axis=1, keepdims=True)
 
-    def _rule(self, level):
-        if level not in self.cached_rule:
+        ordered = np.argsort(self.state_row, kind="stable")
+        split = np.cumsum(np.bincount(self.state_row))[:-1]
+        self.rows_by_state = np.split(ordered, split)
+        self.strike_projection = None
+        rank = 48
+        if (self.time_weights is not None and len(strike) >= 1.5 * len(self.state) * rank
+                and self.log_strike[-1] - self.log_strike[0] > 1e-10):
+            self.strike_projection = _StrikeProjection(self.log_strike, self.time_weights, self.sqrt_strike, rank)
+
+    def _jump_phase(self, params):
+        """Bucket the oscillation rate of large, narrowly distributed marks."""
+        intensity = self.maturity[-1] * params.lam
+        mark = abs(np.log1p(params.kbar))
+        if intensity <= .03 or mark <= .18 or params.delta >= .12:
+            return None
+        # Powers of two give nearby optimizer trials a common quadrature.
+        limits = np.array([intensity * np.sqrt(1 + params.kbar), intensity * abs(params.kbar), mark])
+        mean, drift, amplitude = np.exp2(np.ceil(np.log2(limits)))
+        dispersion = np.exp2(np.floor(np.log2(params.delta))) if params.delta > 0 else 0.
+        return mean, drift, amplitude, dispersion
+
+    def _rule(self, level, jump_phase):
+        key = level, jump_phase
+        if key not in self.cached_rule:
             breaks = np.r_[0., 4., self.upper * np.exp2(np.arange(level + 1))]
             if self.upper > 128:
                 # Resolve the low-frequency jump component even when a short
@@ -200,11 +289,22 @@ class _FourierGroup:
                 breaks = np.r_[breaks[:2], extra, breaks[2:]]
             frequency, weights = [], []
             for left, right in zip(breaks[:-1], breaks[1:]):
-                span = (right - left) * np.max(np.abs(self.log_strike))
-                order = max(24, int(18 + .55 * span))
+                oscillation = np.max(np.abs(self.log_strike))
+                if jump_phase is not None:
+                    mean, drift, amplitude, dispersion = jump_phase
+                    # Under the half tilt, the effective Poisson weights
+                    # shrink with u as exp(-n*delta**2*u**2/2). Beyond
+                    # the relevant counts the absolute tail is negligible.
+                    local_mean = mean * np.exp(-.5 * (dispersion * left)**2)
+                    oscillation += drift + amplitude * poisson.isf(1e-13, local_mean)
+                span = (right - left) * oscillation
+                pieces = max(1, int(np.ceil(span / 110))) if jump_phase is not None else 1
+                order = max(24, int(18 + .55 * span / pieces))
                 nodes, base_weights = _legendre(order)
-                frequency.append(left + (right - left) / 2 * (nodes + 1))
-                weights.append((right - left) / 2 * base_weights)
+                width = (right - left) / pieces
+                for start in left + width * np.arange(pieces):
+                    frequency.append(start + width / 2 * (nodes + 1))
+                    weights.append(width / 2 * base_weights)
             u = np.concatenate(frequency)
             w = np.concatenate(weights) / (np.pi * (.25 + u**2))
             # Keep memory bounded for irregular real panels.
@@ -212,8 +312,9 @@ class _FourierGroup:
                      if len(self.strike) * len(u) <= self.phase_budget else None)
             if len(self.cached_rule) >= 2:
                 self.cached_rule.pop(next(iter(self.cached_rule)))
-            self.cached_rule[level] = u, w, phase
-        return self.cached_rule[level]
+            strike_rule = self.strike_projection.rule(u) if self.strike_projection is not None else None
+            self.cached_rule[key] = u, w, phase, strike_rule
+        return self.cached_rule[key]
 
     def setup(self, params, min_variance):
         level = 0
@@ -222,39 +323,98 @@ class _FourierGroup:
             c, d = log_characteristic_affine(upper * np.array([.8, 1.]) - .5j, self.maturity[0], params)
             if np.max((c + d * min_variance).real) < -23:
                 break
-        u, weights, phase = self._rule(level)
+        u, weights, phase, strike_rule = self._rule(level, self._jump_phase(params))
         c, d = log_characteristic_affine(u - .5j, self.maturity[:, None], params)
         reference = np.exp(-.5 * (.25 + u**2) * self.maturity[:, None] * self.scale)
-        return u, weights, phase, c, d, reference
+        return u, weights, phase, strike_rule, c, d, reference
 
-    def evaluate(self, variance, setup, derivative):
-        u, weights, phase, c, d, reference = setup
+    def _kernels(self, variance, setup, derivative):
+        _, weights, _, strike_rule, c, d, reference = setup
         cf = np.exp(c + variance[self.state, None, None] * d)
         kernel = (reference - cf) * weights
-        value = self.baseline + self._project(kernel, u, phase)
-        if not derivative:
-            return value
-        dv = self._project(-cf * d * weights, u, phase)
-        return value, dv
+        vega = -cf * d * weights if derivative or strike_rule is not None else None
+        node_phase = None
+        if strike_rule is not None:
+            phase_error, trial_phase = strike_rule
+            if self.strike_projection.certified(kernel, vega, phase_error):
+                node_phase = trial_phase
+        return kernel, vega, node_phase
 
-    def _project(self, kernel, u, phase):
+    def evaluate(self, variance, setup, derivative):
+        u, _, phase, *_ = setup
+        kernel, vega, node_phase = self._kernels(variance, setup, derivative)
+        kernels = np.stack((kernel, vega)) if derivative else kernel[None, ...]
+        projected = self._project(kernels, u, phase, node_phase)
+        value = self.baseline + projected[0]
+        return (value, projected[1]) if derivative else value
+
+    def _project(self, kernels, u, phase, node_phase):
         if self.dense and phase is not None and self.time_weights is None:
-            single = kernel[:, 0]
-            full = single.real @ phase.real.T - single.imag @ phase.imag.T
-            return self.sqrt_strike[self.strike_col] * full[self.state_row, self.strike_col]
-        result = np.empty(len(self.state_row))
-        block_size = max(1, 150_000 // (len(u) * len(self.maturity)))
-        for first in range(0, len(result), block_size):
-            block = slice(first, first + block_size)
-            col = self.strike_col[block]
-            row_phase = phase[col] if phase is not None else np.exp(-1j * self.log_strike[col, None] * u)
-            state = self.state_row[block]
-            if self.time_weights is None:
-                projected = np.einsum("iu,iu->i", kernel[state, 0], row_phase)
-            else:
-                row_kernel = np.einsum("itu,it->iu", kernel[state], self.time_weights[block])
-                projected = np.einsum("iu,iu->i", row_kernel, row_phase)
-            result[block] = self.sqrt_strike[col] * projected.real
+            full = (kernels[:, :, 0] @ phase.T).real
+            return self.sqrt_strike[self.strike_col] * full[:, self.state_row, self.strike_col]
+
+        outputs = len(kernels)
+        result = np.empty((outputs, len(self.state_row)))
+        if node_phase is not None:
+            # Time interpolation and strike interpolation are both linear.
+            # Project against a compact strike grid before evaluating a trade.
+            at_nodes = (kernels @ node_phase).real
+            strike_weights = self.strike_projection.weights
+            for state, rows in enumerate(self.rows_by_state):
+                cols = self.strike_col[rows]
+                at_times = self.time_weights[rows] @ at_nodes[:, state]
+                result[:, rows] = self.sqrt_strike[cols] * np.einsum("ic,oic->oi", strike_weights[cols], at_times)
+            return result
+
+        # Direct evaluation batches quotes with the same variance. Reuse
+        # their phase for every maturity node and for both price and vega.
+        block_size = max(1, 150_000 // len(u))
+        for state, state_rows in enumerate(self.rows_by_state):
+            basis = kernels[:, state].reshape(-1, len(u)).T.copy()
+            for first in range(0, len(state_rows), block_size):
+                rows = state_rows[first:first + block_size]
+                cols = self.strike_col[rows]
+                row_phase = phase[cols] if phase is not None else np.exp(-1j * self.log_strike[cols, None] * u)
+                partial = (row_phase @ basis).real.reshape(len(rows), outputs, len(self.maturity))
+                projected = (partial[:, :, 0].T if self.time_weights is None
+                             else np.einsum("iot,it->oi", partial, self.time_weights[rows]))
+                result[:, rows] = self.sqrt_strike[cols] * projected
+        return result
+
+    def weighted_corrections(self, inputs, variance, weights):
+        """Apply the same linear projection once, transposed onto quote weights."""
+        values = np.empty(len(inputs))
+        cutoff = np.min(variance[self.state])
+        weighted = weights * self.sqrt_strike[self.strike_col]
+        adjoints = {}
+        for i, params in enumerate(inputs):
+            args = self.setup(params, cutoff)
+            u, _, phase, *_ = args
+            kernel, _, node_phase = self._kernels(variance, args, derivative=False)
+            key = id(u), node_phase is not None
+            if key not in adjoints:
+                # Hold the rule even if it is evicted from the group cache.
+                adjoints[key] = u, self._adjoint(u, phase, node_phase, weighted)
+            values[i] = np.einsum("stu,stu->", adjoints[key][1], kernel).real
+        return values
+
+    def _adjoint(self, u, phase, node_phase, weighted):
+        result = np.zeros((len(self.state), len(self.maturity), len(u)), dtype=complex)
+        block_size = max(1, 150_000 // len(u))
+        for state, state_rows in enumerate(self.rows_by_state):
+            for first in range(0, len(state_rows), block_size):
+                rows = state_rows[first:first + block_size]
+                cols = self.strike_col[rows]
+                if self.time_weights is None:
+                    w = weighted[rows][None, :]
+                else:
+                    w = (weighted[rows, None] * self.time_weights[rows]).T
+                if node_phase is not None:
+                    nodes = w @ self.strike_projection.weights[cols]
+                    result[state] += nodes @ node_phase.T
+                else:
+                    row_phase = phase[cols] if phase is not None else np.exp(-1j * self.log_strike[cols, None] * u)
+                    result[state] += w @ row_phase
         return result
 
 
@@ -298,15 +458,17 @@ class _PreparedPanel:
         return np.bincount(self.state, values, minlength=self.ndays)
 
     def surface(self, params, variance, *, derivative=True, setup=None):
-        if params.sigma_v == 0 and params.lam == 0:
+        if params.sigma_v == 0:
             if params.beta == 0:
                 decay, intercept = self.time, .5 * self.time**2 * params.alpha
             else:
                 decay = -np.expm1(-params.beta * self.time) / params.beta
                 intercept = params.alpha * (self.time - decay) / params.beta
-            price, dv = _black_time_value(
-                self.strike, self.log_strike, decay * variance[self.state] + intercept,
-            )
+            total_variance = decay * variance[self.state] + intercept
+            if params.lam:
+                price, dv = _merton_time_value(self.strike, self.log_strike, self.time, total_variance, params)
+            else:
+                price, dv = _black_time_value(self.strike, self.log_strike, total_variance)
             return (price, dv * decay) if derivative else price
         if setup is None:
             setup = [group.setup(params, np.min(variance[group.state])) for _, group in self.groups]
@@ -320,6 +482,17 @@ class _PreparedPanel:
             price[ix], dv[ix] = group.evaluate(variance, frequencies, True)
         return price, dv
 
+    def weighted_fourier_corrections(self, inputs, variance, weights):
+        """Score trial structural parameters without projecting each trial to quotes.
+
+        The parameter-independent Black control price cancels in differences
+        between trials. Use the same rule and certification as surface().
+        """
+        values = np.zeros(len(inputs))
+        for ix, group in self.groups:
+            values += group.weighted_corrections(inputs, variance, weights[ix])
+        return values
+
     def profile(self, params, start):
         low = np.full(self.ndays, _VARIANCE_BOUNDS[0])
         high = np.full(self.ndays, _VARIANCE_BOUNDS[1])
@@ -327,7 +500,7 @@ class _PreparedPanel:
         # Reuse the same quadrature while the variance iteration stays near
         # its starting range. Always re-evaluate the returned surface.
         setup = None
-        if params.sigma_v or params.lam:
+        if params.sigma_v:
             quadrature_floor = np.maximum(low, variance * .65)
             setup = [group.setup(params, np.min(quadrature_floor[group.state])) for _, group in self.groups]
         converged = np.zeros(self.ndays, dtype=bool)

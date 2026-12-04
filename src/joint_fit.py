@@ -27,7 +27,6 @@ from .estimate import (
     _fit_prepared,
     _gaussian_loglik,
     _parameter_bounds,
-    _structural_derivatives,
 )
 from .pricing import BatesParams, jump_variance
 from .vol_timeseries import cir_loglik, fit_cir, simulate_cir
@@ -181,23 +180,7 @@ class _JointObjective:
         score = np.zeros_like(x)
         score[self.n_structural:] = _cir_state_score(physical, variance, self.dt)
         score[self.n_structural:] -= multiplier * self.prepared.by_day(weight_error * vega) * variance
-        if self.model == "SVJDC":
-            for i, _ in enumerate(self.names):
-                high, low = self.perturb(x, i, 1e-5)
-                plus = self.prepared.surface(self.option_params(high), variance, derivative=False)
-                minus = self.prepared.surface(self.option_params(low), variance, derivative=False)
-                width = high[i] - low[i]
-                difference = plus - minus
-                if i == 4 and low[i] == x[i]:
-                    # At the zero-intensity boundary use a second-order
-                    # forward derivative and keep all trial rates nonnegative.
-                    high[i] += width
-                    twice = self.prepared.surface(self.option_params(high), variance, derivative=False)
-                    difference = 2 * difference - .5 * (twice - minus)
-                score[i] = -multiplier * (weight_error @ difference) / width
-        else:
-            derivatives = _structural_derivatives(self.prepared, x[:4], self.names, variance)
-            score[:4] = -multiplier * (weight_error @ derivatives)
+        score[:len(self.names)] = -multiplier * self.option_score(x, variance, weight_error)
         for i in self.cir_indices:
             high, low = self.perturb(x, i, 2e-5)
             plus = cir_loglik(np.exp(high[self.cir_indices]), variance, self.dt)
@@ -206,6 +189,25 @@ class _JointObjective:
         if not np.isfinite(score).all():
             raise FloatingPointError("nonfinite joint likelihood score")
         return options + series, score
+
+    def option_score(self, x, variance, quote_weights):
+        trials = []
+        widths = []
+        for i in range(len(self.names)):
+            high, low = self.perturb(x, i, 1e-5)
+            widths.append(high[i] - low[i])
+            trials.extend((self.option_params(high), self.option_params(low)))
+        at_zero_intensity = self.model == "SVJDC" and x[4] == 0
+        if at_zero_intensity:
+            # Second-order forward derivative at the exact null.
+            twice = x.copy()
+            twice[4] = 2 * widths[4]
+            trials.append(self.option_params(twice))
+        values = self.prepared.weighted_fourier_corrections(trials, variance, quote_weights)
+        differences = values[:2 * len(self.names):2] - values[1:2 * len(self.names):2]
+        if at_zero_intensity:
+            differences[4] = 2 * differences[4] - .5 * (values[-1] - values[9])
+        return differences / np.array(widths)
 
     def perturb(self, x, i, base_step):
         step = base_step * max(1., abs(x[i]))

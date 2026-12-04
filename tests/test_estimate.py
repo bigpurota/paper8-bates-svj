@@ -94,3 +94,100 @@ def test_cluster_covariance_and_bootstrap_preserve_whole_week_groups():
     assert bootstrap.names == tuple(result.se)
     assert bootstrap.success.sum() >= 3
     assert np.all(np.asarray(list(bootstrap.se.values())) > 0)
+
+
+def test_irregular_strike_projection_certifies_price_vega_and_adjoint():
+    rng = np.random.default_rng(349)
+    count = 320
+    t = (8.625 - rng.uniform(0, .125, count)) / 365
+    k = np.exp(rng.uniform(-1.77, 1.77, count) * np.sqrt(t))
+    day = np.full(count, np.datetime64("2025-01-08"))
+    call = k >= 1
+    baseline = price(1, k, t, 0, .36, BatesParams(), call)
+    prepared = _PreparedPanel(OptionPanel(day, t, k, np.zeros(count), call, baseline))
+    assert len(prepared.groups) == 1
+    _, group = prepared.groups[0]
+
+    cases = (
+        (TRUE, .36, 550, True),
+        (BatesParams(24., 25., 4., .995, 60., .01, 1.4), .0001, 2000, False),
+        (BatesParams(24., 25., 4., -.995, 60., -.02, 1.4), 16., 500, True),
+    )
+    states = np.arange(0, count, 10)
+    quote_weights = rng.normal(size=count)
+    for params, v0, upper, accepted in cases:
+        v = np.array([v0])
+        setup = group.setup(params, v0)
+        u, _, phase, *_ = setup
+        kernel, dv_kernel, node_phase = group._kernels(v, setup, derivative=True)
+        assert (node_phase is not None) == accepted
+        expected_direct = group._project(np.stack((kernel, dv_kernel)), u, phase, None)
+        actual = np.stack(group.evaluate(v, setup, True))
+        np.testing.assert_allclose(actual[0] - group.baseline, expected_direct[0], atol=3e-13, rtol=0)
+        np.testing.assert_allclose(actual[1], expected_direct[1], atol=3e-11, rtol=0)
+        reference = price(
+            1, prepared.strike[states], prepared.time[states], 0, v0, params,
+            prepared.strike[states] >= 1, order=1600, upper=upper,
+        )
+        np.testing.assert_allclose(actual[0, states], reference, atol=1e-8, rtol=0)
+        step = min(1e-5, v0 * 1e-3)
+        plus = price(
+            1, prepared.strike[states], prepared.time[states], 0, v0 + step, params,
+            prepared.strike[states] >= 1, order=1600, upper=upper,
+        )
+        minus = price(
+            1, prepared.strike[states], prepared.time[states], 0, v0 - step, params,
+            prepared.strike[states] >= 1, order=1600, upper=upper,
+        )
+        np.testing.assert_allclose(actual[1, states], (plus - minus) / (2 * step), atol=1e-7, rtol=0)
+        second_params = BatesParams(params.alpha, params.beta + .01, params.sigma_v, params.rho,
+                                   params.lam, params.kbar, params.delta)
+        trial = [params, second_params]
+        expected = [quote_weights @ (prepared.surface(p, v, derivative=False) - group.baseline) for p in trial]
+        actual_weights = prepared.weighted_fourier_corrections(trial, v, quote_weights)
+        np.testing.assert_allclose(actual_weights, expected, atol=1e-12, rtol=0)
+
+
+def test_narrow_mark_dvjd_at_bounds_matches_conditional_black_series():
+    from scipy.stats import poisson
+
+    t = np.array([.02, .02001, .022, .024])
+    k = np.array([.91865, 1.08856, .77526, 1.04])
+    v = np.array([.03])
+    day = np.full(t.size, np.datetime64("2025-01-08"))
+    params = BatesParams(1e-5, .001, lam=60, kbar=-.85, delta=.003)
+    call = k >= 1
+    decay = -np.expm1(-params.beta * t) / params.beta
+    diffusion = v[0] * decay + params.alpha * (t - decay) / params.beta
+
+    def series(variance):
+        result = np.zeros_like(k)
+        for count in range(32):
+            conditional_forward = np.exp(-params.lam * t * params.kbar) * (1 + params.kbar)**count
+            conditional_variance = variance + count * params.delta**2
+            conditional_value = price(conditional_forward, k, 1., 0., conditional_variance, BatesParams(), call)
+            result += poisson.pmf(count, params.lam * t) * conditional_value
+        return result
+
+    reference = series(diffusion)
+    prepared = _PreparedPanel(OptionPanel(day, t, k, np.zeros_like(t), call, reference))
+    value, dv = prepared.surface(params, v)
+    np.testing.assert_allclose(value, reference, atol=1e-12, rtol=0)
+    shift = 1e-6 * decay
+    np.testing.assert_allclose(dv, (series(diffusion + shift) - series(diffusion - shift)) / 2e-6,
+                               atol=1e-8, rtol=0)
+
+
+def test_narrow_mark_svjd_resolves_jump_oscillation_at_short_maturity():
+    rng = np.random.default_rng(349)
+    t = (8.625 - rng.uniform(0, .125, 160)) / 365
+    k = np.exp(rng.uniform(-1.77, 1.77, t.size) * np.sqrt(t))
+    call = k >= 1
+    baseline = price(1, k, t, 0, .36, BatesParams(), call)
+    panel = _PreparedPanel(OptionPanel(np.full(t.size, np.datetime64("2025-01-08")), t, k,
+                                        np.zeros_like(t), call, baseline))
+    params = BatesParams(1e-5, .001, .005, 0., 60., -.85, .003)
+    value = panel.surface(params, np.array([.03]), derivative=False)
+    reference = price(1, panel.strike[::8], panel.time[::8], 0, .03, params,
+                      panel.strike[::8] >= 1, order=1600, upper=550)
+    np.testing.assert_allclose(value[::8], reference, atol=2e-7, rtol=0)
