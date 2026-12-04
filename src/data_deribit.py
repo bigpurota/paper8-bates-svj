@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import argparse
+import fcntl
 import hashlib
 import gzip
 import json
@@ -360,13 +361,26 @@ def normalize(data_dir: Path, start: date, end: date, dvol_end: date,
               count: int, allow_partial: bool = False) -> dict:
     archive, target = data_dir / "raw" / "deribit", data_dir / "cache"
     target.mkdir(parents=True, exist_ok=True)
+    with (archive / ".cache.lock").open("a") as lock:
+        fcntl.flock(lock, fcntl.LOCK_EX)
+        return normalize_locked(archive, target, start, end, dvol_end, count, allow_partial)
+
+
+def normalize_locked(archive: Path, target: Path, start: date, end: date, dvol_end: date,
+                     count: int, allow_partial: bool) -> dict:
+    manifest_path = target / "deribit_coverage.json"
+    if allow_partial and manifest_path.exists():
+        previous = json.loads(manifest_path.read_text())
+        if previous["complete"]:
+            print("A complete Deribit cache already exists.", flush=True)
+            return previous
     trades = write_trades_cache(archive, target, start, end, count, allow_partial)
     dvol = write_dvol_cache(archive, target, dvol_end, allow_partial)
     complete = trades["archived_windows"] == trades["expected_windows"] and all(
         item["archived"] for item in dvol["currencies"].values()
     )
     coverage = dict(schema_version=1, complete=complete, trades=trades, dvol=dvol)
-    archive_write(target / "deribit_coverage.json", (json.dumps(coverage, indent=2) + "\n").encode())
+    archive_write(manifest_path, (json.dumps(coverage, indent=2) + "\n").encode())
     print(f"Deribit: {trades['rows']:,} trade rows, {trades['archived_windows']}/"
           f"{trades['expected_windows']} archived windows, "
           f"{(trades['bytes'] + dvol['bytes']) / 1e6:.2f} MB Parquet", flush=True)
