@@ -80,3 +80,42 @@ def test_fred_retains_missing_observations():
     assert rows == [(date(2026, 11, 25), 3.8), (date(2026, 11, 26), None)]
     with pytest.raises(ValueError):
         parse_series(b"observation_date,OTHER\n2026-11-25,3.8\n", "DTB3")
+
+
+def test_ticker_join_uses_exact_instrument_index_and_requested_time_direction():
+    import pandas as pd
+
+    from src.panel import match_native_tickers
+
+    options = pd.DataFrame([dict(instrument_name="BTC-100-C", index_price=101.0, timestamp=1000)])
+    tickers = pd.DataFrame([
+        dict(instrument_name="BTC-100-C", index_price=101.0, timestamp=996,
+             underlying_price=102.0, captured_at="1"),
+        dict(instrument_name="BTC-100-C", index_price=101.1, timestamp=999,
+             underlying_price=103.0, captured_at="2"),
+        dict(instrument_name="BTC-100-C", index_price=101.0, timestamp=1000,
+             underlying_price=102.1, captured_at="3"),
+        dict(instrument_name="BTC-100-C", index_price=101.0, timestamp=1000,
+             underlying_price=102.2, captured_at="4"),
+    ])
+    exact = match_native_tickers(options, tickers, 0)
+    earlier = match_native_tickers(options, tickers, 10, "backward", False)
+    assert exact.loc[0, "underlying_price"] == 102.2
+    assert earlier.loc[0, "underlying_price"] == 102.0
+
+
+def test_partial_build_preserves_complete_cache(tmp_path):
+    import json
+
+    from src.data_deribit import normalize
+
+    archive = tmp_path / "raw" / "deribit"
+    archive.mkdir(parents=True)
+    cache = tmp_path / "cache"
+    cache.mkdir()
+    manifest = cache / "deribit_coverage.json"
+    existing = '{"complete": true, "source": "completed"}'
+    manifest.write_text(existing)
+    day = date(2026, 12, 4)
+    assert normalize(tmp_path, day, day, day, 1000, allow_partial=True) == json.loads(existing)
+    assert manifest.read_text() == existing

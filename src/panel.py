@@ -3,8 +3,11 @@
 from __future__ import annotations
 
 import argparse
+import fcntl
 import json
+from contextlib import contextmanager, nullcontext
 from pathlib import Path
+from tempfile import NamedTemporaryFile
 
 import numpy as np
 import pandas as pd
@@ -13,7 +16,7 @@ from scipy.special import ndtr
 
 GROUPS = ["currency", "date", "window", "expiry"]
 OPTION_FIELDS = [
-    *GROUPS, "trade_id", "timestamp", "price", "iv", "index_price", "strike", "option_type",
+    *GROUPS, "instrument_name", "trade_id", "timestamp", "price", "iv", "index_price", "strike", "option_type",
     "is_quarterly", "settlement", "block_trade_id", "combo_id", "combo_trade_id",
 ]
 
@@ -157,7 +160,7 @@ def rate_at_trade(fred: Path, options: pd.DataFrame, series: str) -> np.ndarray:
 def iv_audit(trades: Path, fred: Path, options: pd.DataFrame, config: dict) -> pd.DataFrame:
     threshold = config["iv_audit"]["max_abs_error_percentage_points_exclusive"]
     target = config["iv_audit"]["min_matching_fraction_inclusive"]
-    options = options.loc[(options["settlement"] == "inverse") & options["expiry"].notna()].copy()
+    options = options.loc[options["settlement"] == "inverse"].copy()
     options = forward_observations(trades, options, config["forward"]["max_match_minutes"])
     years = (options["expiry"] - pd.to_datetime(options["timestamp"], unit="ms", utc=True)).dt.total_seconds()
     years = years.to_numpy() / (config["year_basis_days"] * 86400)
@@ -218,6 +221,7 @@ def iv_audit(trades: Path, fred: Path, options: pd.DataFrame, config: dict) -> p
                     population=population, forward=name, convention=convention, total_trades=n_total,
                     venue_iv_available=n_observed, forward_available=int(available.sum()),
                     inverted=n_valid, matches=matches, match_fraction=ratio,
+                    match_fraction_all_trades=matches / n_total if n_total else np.nan,
                     match_fraction_given_inversion=matches / n_valid if n_valid else np.nan,
                     median_abs_error_pp=np.median(errors[valid]) if n_valid else np.nan,
                     p95_abs_error_pp=np.quantile(errors[valid], 0.95) if n_valid else np.nan,
@@ -226,8 +230,115 @@ def iv_audit(trades: Path, fred: Path, options: pd.DataFrame, config: dict) -> p
     return pd.DataFrame(records).sort_values(["population", "match_fraction"], ascending=[True, False])
 
 
+def match_native_tickers(options: pd.DataFrame, ticks: pd.DataFrame, tolerance_ms: int,
+                         direction: str = "nearest", exact_allowed: bool = True) -> pd.DataFrame:
+    """Match only the same instrument and exchange-reported index price."""
+    keys = ["instrument_name", "index_price"]
+    ticks = ticks.rename(columns={"timestamp": "ticker_timestamp"})
+    ticks = ticks.sort_values("captured_at").drop_duplicates([*keys, "ticker_timestamp"], keep="last")
+    return pd.merge_asof(
+        options.sort_values("timestamp"), ticks.sort_values("ticker_timestamp"),
+        left_on="timestamp", right_on="ticker_timestamp", by=keys, direction=direction,
+        tolerance=tolerance_ms, allow_exact_matches=exact_allowed,
+    )
+
+
+def native_ticker_iv_audit(cache: Path, options: pd.DataFrame, config: dict,
+                           ticker_coverage: dict) -> pd.DataFrame:
+    tickers = pd.read_parquet(cache / ticker_coverage["file"])
+    source_day = ticker_coverage["date"]
+    coverage = json.loads((cache / "deribit_coverage.json").read_text())
+    windows = [window for window in coverage["trades"]["windows"]
+               if window["date"] == source_day and window["kind"] == "option" and window["archived"]]
+    tape_source = "official_deribit_archive"
+    if len(windows) != 4 and ticker_coverage.get("native_tape"):
+        options = pd.read_parquet(cache / ticker_coverage["native_tape"]["file"])
+        tape_source = "exchange_tape_via_tardis"
+    options = options.loc[
+        (pd.to_datetime(options["date"]) == pd.Timestamp(source_day)) &
+        (options["settlement"] == "inverse") & options["expiry"].notna() &
+        options["index_price"].notna() & options["iv"].notna()
+    ].copy()
+    threshold = config["iv_audit"]["max_abs_error_percentage_points_exclusive"]
+    target = config["iv_audit"]["min_matching_fraction_inclusive"]
+    strata = (
+        ("exact_time", 0, "nearest", True), ("nearest_within_10ms", 10, "nearest", True),
+        ("nearest_within_1s", 1000, "nearest", True),
+        ("prior_within_1s", 1000, "backward", False), ("later_within_1s", 1000, "forward", False),
+    )
+    records = []
+    for stratum, tolerance, direction, allow_exact in strata:
+        matched = match_native_tickers(options, tickers, tolerance, direction, allow_exact)
+        ages = matched["ticker_timestamp"] - matched["timestamp"]
+        capture_lag = (
+            pd.to_datetime(matched["captured_at"], format="ISO8601", utc=True) -
+            pd.to_datetime(matched["ticker_timestamp"], unit="ms", utc=True)
+        ).dt.total_seconds() * 1000
+        years = (matched["expiry"] - pd.to_datetime(matched["timestamp"], unit="ms", utc=True)).dt.total_seconds()
+        years = years / (config["year_basis_days"] * 86400)
+        observed = matched["iv"]
+        forward = matched["underlying_price"]
+        rate = rate_at_trade(cache / "fred.parquet", matched, config["rate_series"])
+        alternatives = [
+            ("premium_times_forward", forward, 0), ("premium_times_index", matched["index_price"], 0),
+            ("premium_times_index_discounted_DTB3", matched["index_price"], rate),
+        ]
+        for convention, conversion, discount_rate in alternatives:
+            calculated = invert_black76(matched["price"] * conversion, forward, matched["strike"],
+                                        years, discount_rate, matched["option_type"] == "C") * 100
+            errors = abs(calculated - observed)
+            for currency in ("all", "BTC", "ETH"):
+                mask = np.ones(len(matched), dtype=bool) if currency == "all" else matched["currency"] == currency
+                available = mask & forward.notna()
+                valid = mask & errors.notna()
+                total, ticker_count, invertible = int(mask.sum()), int(available.sum()), int(valid.sum())
+                passes = int((valid & (errors < threshold)).sum())
+                records.append(dict(
+                    date=source_day, currency=currency, tape_source=tape_source,
+                    ticker_match=stratum, convention=convention,
+                    tape_iv_trades=total, matched_native_forward=ticker_count, inverted=invertible,
+                    matches=passes, fraction_full_day_sample=passes / total if total else np.nan,
+                    fraction_given_ticker_match=passes/ticker_count if ticker_count else np.nan,
+                    target_passed_given_ticker=bool(ticker_count and passes/ticker_count >= target),
+                    same_timestamp=int((available & (ages == 0)).sum()),
+                    ticker_prior=int((available & (ages < 0)).sum()),
+                    ticker_later=int((available & (ages > 0)).sum()),
+                    median_abs_age_ms=ages[available].abs().median(),
+                    p95_abs_age_ms=ages[available].abs().quantile(0.95),
+                    median_capture_latency_ms=capture_lag[available].median(),
+                    median_abs_error_pp=errors[valid].median(),
+                    p95_abs_error_pp=errors[valid].quantile(0.95),
+                ))
+    return pd.DataFrame(records)
+
+
+def write_csv(rows: pd.DataFrame, output: Path) -> None:
+    with NamedTemporaryFile(mode="w", encoding="utf-8", dir=output.parent, delete=False) as file:
+        path = Path(file.name)
+        try:
+            rows.to_csv(file, index=False)
+            file.close()
+            path.replace(output)
+        finally:
+            path.unlink(missing_ok=True)
+
+
+@contextmanager
+def cache_read_lock(data_dir: Path):
+    path = data_dir / "raw" / "deribit" / ".cache.lock"
+    lock_context = path.open("a") if path.parent.exists() else nullcontext()
+    with lock_context as lock:
+        if lock is not None:
+            fcntl.flock(lock, fcntl.LOCK_SH)
+        yield
+
+
 def audit(data_dir: Path, output: Path, config_path: Path, *, allow_partial: bool = False) -> None:
-    cache = data_dir / "cache"
+    with cache_read_lock(data_dir):
+        audit_cache(data_dir / "cache", output, config_path, allow_partial=allow_partial)
+
+
+def audit_cache(cache: Path, output: Path, config_path: Path, *, allow_partial: bool) -> None:
     coverage = json.loads((cache / "deribit_coverage.json").read_text())
     if not coverage["complete"] and not allow_partial:
         raise ValueError("The Deribit cache is partial. Use --allow-partial for a provisional audit.")
@@ -242,16 +353,24 @@ def audit(data_dir: Path, output: Path, config_path: Path, *, allow_partial: boo
     ].sum().reset_index()
     shares["quarterly_fraction"] = shares["quarterly_rows"] / shares["rows"]
     output.mkdir(parents=True, exist_ok=True)
-    summary.to_csv(output / "data_audit.csv", index=False)
-    shares.to_csv(output / "quarterly_share.csv", index=False)
-    moneyness_distribution(options).to_csv(output / "moneyness_distribution.csv", index=False)
-    pd.DataFrame(coverage["trades"]["windows"]).to_csv(output / "archive_coverage.csv", index=False)
+    write_csv(summary, output / "data_audit.csv")
+    write_csv(shares, output / "quarterly_share.csv")
+    write_csv(moneyness_distribution(options), output / "moneyness_distribution.csv")
+    write_csv(pd.DataFrame(coverage["trades"]["windows"]), output / "archive_coverage.csv")
     arbitration = iv_audit(trades, cache / "fred.parquet", options, config)
-    arbitration.to_csv(output / "iv_conventions.csv", index=False)
+    write_csv(arbitration, output / "iv_conventions.csv")
+    native_ticker_samples = sorted(cache.glob("deribit_native_ticker_*_coverage.json"))
+    if native_ticker_samples:
+        native = pd.concat([
+            native_ticker_iv_audit(cache, options, config, json.loads(metadata.read_text()))
+            for metadata in native_ticker_samples
+        ], ignore_index=True)
+        write_csv(native, output / "native_ticker_iv.csv")
     all_inverse = arbitration.loc[arbitration["population"] == "all_inverse"].iloc[0]
     print(f"Recorded {len(options):,} option fills. Best available IV reconstruction: "
           f"{all_inverse['matches']:,}/{all_inverse['venue_iv_available']:,} "
-          f"({all_inverse['match_fraction']:.2%}), "
+          f"({all_inverse['match_fraction']:.2%} of trades with venue IV, "
+          f"{all_inverse['match_fraction_all_trades']:.2%} of all inverse option trades), "
           f"{all_inverse['forward']} / {all_inverse['convention']}.", flush=True)
 
 
