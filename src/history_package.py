@@ -9,7 +9,7 @@ from zipfile import ZIP_DEFLATED, ZipFile
 
 ROOT = Path(__file__).resolve().parents[1]
 SCOPE = ("src/*.py", "src/*.yaml", "tests/*.py", "docs/preregistration/*", "docs/presentation/*.md",
-         "docs/RUNTIME.md", "slides/*.tex", "slides/*.yaml", "slides/ROLES.md", "README.md",
+         "docs/RUNTIME.md", "docs/diagnostics/*.md", "slides/*.tex", "slides/*.yaml", "slides/ROLES.md", "README.md",
          "requirements.txt", "Makefile", "config.yaml", "DEVIATIONS.md", "data/paper_digitized/*.csv",
          "results/historical_sources/**/*", "results/gpu/*.json", "results/pricing/*.csv",
          "results/constrained_recovery/*.json", "results/constrained_recovery/*.csv",
