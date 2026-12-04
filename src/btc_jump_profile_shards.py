@@ -129,7 +129,7 @@ def _checkpoint_key(checkpoint):
     return checkpoint.args[0].name
 
 
-def _freeze(directory, cuda, run, *, full=True, early_null=None):
+def _freeze(directory, cuda, run, *, full=True, early_null=None, stock_cuda=False):
     """Tap the stock market entry point and store exact inputs to its bootstrap."""
     directory.parent.mkdir(parents=True, exist_ok=True)
     if directory.exists():
@@ -140,7 +140,8 @@ def _freeze(directory, cuda, run, *, full=True, early_null=None):
         work = Path(temp)
         frozen = work / "bundle"
         frozen.mkdir()
-        plan = dict(schema=1, sources=_sources(), runtime=_runtime(cuda), observed=observed, points=points)
+        plan = dict(schema=1, sources=_sources(), runtime=_runtime(cuda), stock_cuda=stock_cuda,
+                    observed=observed, points=points)
 
         def record(call, result):
             index = len(observed)
@@ -234,6 +235,8 @@ def _compute(bundle, output, shares, *, jobs=1, legacy=None):
     points = {point["share"]: point for point in plan["points"]}
     if not shares or len(set(shares)) != len(shares) or not set(shares) <= points.keys() or jobs < 1:
         raise ValueError("Select distinct points with successful observed fits and positive --jobs")
+    if legacy is not None and plan["stock_cuda"] and plan["runtime"]["cuda"] is None:
+        raise ValueError("A CPU-only profile with CUDA ancestry cannot adopt legacy checkpoints")
     if legacy is not None and legacy.name != plan["stock_key"]:
         raise ValueError("Legacy input must be the stock .checkpoints/<input-key> directory from this plan")
     output.mkdir(parents=True, exist_ok=True)
@@ -426,6 +429,8 @@ def main(argv=None):
             command.add_argument("--analysis-dir", type=Path, required=True)
             command.add_argument("--cache", type=Path)
             command.add_argument("--simulations-dir", type=Path)
+            command.add_argument("--cpu", action="store_true",
+                                 help="Use CPU for a separate profile with verified upstream CUDA artifacts")
         if name in ("worker", "export"):
             command.add_argument("--q", type=float, nargs="+", required=True)
         if name in ("worker", "export", "reduce"):
@@ -453,14 +458,18 @@ def main(argv=None):
             workspace = path.parent
         if getattr(args, "jobs", 1) < 1:
             raise ValueError("--jobs must be positive")
-        with _cuda(args.cuda_device, marker, getattr(args, "jobs", 1), workspace / ".profile-cuda" / str(os.getpid())) as cuda:
+        cpu = getattr(args, "cpu", False)
+        if cpu and args.cuda_device is not None:
+            raise ValueError("Choose one numerical backend for the profile")
+        with _cuda(args.cuda_device, None if cpu else marker, getattr(args, "jobs", 1),
+                   workspace / ".profile-cuda" / str(os.getpid())) as cuda:
             if args.command == "worker":
                 _compute(_check_bundle(path, cuda), workspace, args.q, jobs=args.jobs, legacy=args.legacy_dir)
                 return
             run = partial(inference.run_market, args.config.resolve(), args.analysis_dir.resolve(),
                           cache=args.cache, simulations=args.simulations_dir)
             if args.command == "prepare":
-                plan = _freeze(path, cuda, run, early_null=args.early_null)
+                plan = _freeze(path, cuda, run, early_null=args.early_null, stock_cuda=marker is not None)
                 missing = sorted(set(plan["grid"]) - {point["share"] for point in plan["points"]})
                 print(f"Frozen {len(plan['points'])} points × {len(plan['seeds'])} draws; "
                       f"stock observed fit failures: {missing}; checkpoint key {plan['stock_key']}", flush=True)
