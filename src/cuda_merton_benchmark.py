@@ -12,8 +12,7 @@ from time import perf_counter
 import numpy as np
 
 from . import estimate
-from .cuda_estimate import device_metadata
-from .cuda_merton import merton_cuda
+from .cuda_merton import merton_cuda, merton_device_metadata, merton_source_hashes
 from .pricing import BatesParams
 
 
@@ -139,7 +138,8 @@ def benchmark(panel, *, device, min_work, seed, repeats, max_nfev, cold_start, m
     summary = {backend: {"median_seconds": median(row["seconds"] for row in runs),
                          "median_mixture_fraction": median(row["mixture_seconds"] / row["seconds"] for row in runs)}
                for backend, runs in serialized.items()}
-    return {"passed": passed, "device": device_metadata(device), "case_comparisons": comparisons,
+    return {"passed": passed, "model": "DVJD", "precision": "float64",
+            "device": merton_device_metadata(device), "case_comparisons": comparisons,
             "nquotes": len(panel.day), "ndays": prepared.ndays, "npoints": len(prepared.time),
             "first_day": str(prepared.days[0]), "last_day": str(prepared.days[-1]),
             "premium_source": "provided market premiums" if market_premiums else "synthetic DVJD premiums",
@@ -174,9 +174,7 @@ def main(argv=None):
                        repeats=args.repeats, max_nfev=args.max_nfev, cold_start=args.cold_start,
                        market_premiums=args.market_premiums)
     result["input_file_sha256"] = sha256(args.geometry.read_bytes()).hexdigest()
-    names = ("cuda_merton_benchmark.py", "cuda_merton.py", "estimate.py", "pricing.py")
-    result["source_sha256"] = {name: sha256((Path(__file__).parent / name).read_bytes()).hexdigest()
-                               for name in names}
+    result["source_sha256"] = merton_source_hashes()
     args.out.parent.mkdir(parents=True, exist_ok=True)
     args.out.write_text(json.dumps(result, indent=2, allow_nan=False) + "\n")
     return 0 if result["passed"] else 1

@@ -1,10 +1,12 @@
 from dataclasses import replace
+import json
 
 import numpy as np
 import pytest
 
 from src import estimate
-from src.cuda_merton import merton_cuda
+from src.cuda_cli import _validated_merton_settings
+from src.cuda_merton import merton_cuda, merton_source_hashes
 from src.cuda_merton_benchmark import _CASES, _START, load_panel, simulate_premiums
 
 
@@ -19,6 +21,24 @@ def test_synthetic_benchmark_ignores_market_premiums(tmp_path):
     np.testing.assert_array_equal(market.premium_over_forward, market_premiums)
     np.testing.assert_array_equal(simulate_premiums(geometry, 42).premium_over_forward,
                                   simulate_premiums(market, 42).premium_over_forward)
+
+
+def test_merton_cli_rejects_stale_or_imprecise_evidence():
+    report = {"passed": True, "model": "DVJD", "precision": "float64", "device": {"name": "fixture"},
+              "source_sha256": merton_source_hashes(), "cuda_min_work": 100_000,
+              "case_comparisons": {label: {"max_abs_price": 2e-15, "max_abs_dvar": 4e-14} for label in _CASES},
+              "fits": {"cpu": [{"success": True}], "cuda": [{"success": True, "dispatch": {"cuda_calls": 42}}]},
+              "fit_differences": [{"max_abs_fitted_price": 2e-9, "abs_loglik": 5e-9}]}
+    settings, hardware = _validated_merton_settings(json.dumps(report), 0)
+    assert settings == {"device": 0, "min_work": 100_000}
+    assert hardware == report["device"]
+    report["source_sha256"]["estimate.py"] = "stale"
+    with pytest.raises(ValueError, match="passing FP64"):
+        _validated_merton_settings(json.dumps(report), 0)
+    report["source_sha256"] = merton_source_hashes()
+    report["fit_differences"][0]["abs_loglik"] = .002
+    with pytest.raises(ValueError, match="passing FP64"):
+        _validated_merton_settings(json.dumps(report), 0)
 
 
 @pytest.fixture

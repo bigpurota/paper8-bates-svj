@@ -2,12 +2,45 @@
 
 from collections import Counter
 from contextlib import contextmanager
+import csv
+from hashlib import sha256
+from pathlib import Path
+from subprocess import check_output, SubprocessError
 
 import numpy as np
 from scipy.special import gammaln
 from scipy.stats import poisson
 
 from . import estimate
+from .cuda_estimate import device_metadata
+
+
+def merton_source_hashes():
+    names = ("cuda_merton_benchmark.py", "cuda_merton.py", "cuda_estimate.py", "estimate.py", "pricing.py")
+    return {name: sha256((Path(__file__).parent / name).read_bytes()).hexdigest() for name in names}
+
+
+def merton_device_metadata(device):
+    import cupy
+
+    result = device_metadata(device)
+    bus = cupy.cuda.Device(device).pci_bus_id
+    result["pci_bus_id"] = bus
+    try:
+        reports = check_output(["nvidia-smi", "--query-gpu=pci.bus_id,name,uuid",
+                                "--format=csv,noheader"], text=True, timeout=8)
+    except (OSError, SubprocessError):
+        return result
+
+    def normalized(bus_id):
+        domain, location = bus_id.strip().lower().split(":", 1)
+        return int(domain, 16), location
+
+    for nvml_bus, name, uuid in csv.reader(reports.splitlines(), skipinitialspace=True):
+        if normalized(nvml_bus) == normalized(bus):
+            result.update(nvml_name=name, gpu_uuid=uuid)
+            break
+    return result
 
 
 _KERNEL = r"""
