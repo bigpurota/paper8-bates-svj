@@ -1,6 +1,7 @@
 """Check failure and invalidation cases in the reproduction and report build."""
 
 import hashlib
+import json
 from pathlib import Path
 import subprocess
 import sys
@@ -71,6 +72,22 @@ def test_stage_cannot_overwrite_another_stages_output(project):
         run_manifest.verify("fixture")
 
 
+def test_original_and_active_preregistrations_are_checked_independently(project):
+    folder = project / "docs/preregistration"
+    amended = b"seed: 42\nreporting:\n  jump_presence: bootstrap_likelihood_ratio\n"
+    (project / "config.yaml").write_bytes(amended)
+    (folder / "config_pre_btc.yaml").write_bytes(amended)
+    (folder / "config_pre_btc.sha256").write_text(hashlib.sha256(amended).hexdigest() + "  config_pre_btc.yaml\n")
+    run_manifest.verify_preregistration()
+    (project / "config.yaml").write_text("seed: 43\n")
+    with pytest.raises(ValueError, match="Active config.yaml differs"):
+        run_manifest.verify_preregistration()
+    (project / "config.yaml").write_bytes(amended)
+    (folder / "config.yaml").write_text("seed: 43\n")
+    with pytest.raises(ValueError, match="config.yaml differs from its stored"):
+        run_manifest.verify_preregistration()
+
+
 @pytest.mark.parametrize(("ratio", "p_value", "expected"), [
     ("1.50001", "0.00999", "A"), ("1.5", "0.00999", "B"), ("1.50001", "0.01", "B"),
 ])
@@ -104,16 +121,18 @@ def test_original_iv_audit_does_not_replace_archive_denominator(tmp_path):
     audit = tmp_path / "data_audit"
     audit.mkdir()
     (audit / "iv_conventions.csv").write_text(
-        "population,forward,convention,matches,venue_iv_available,match_fraction_given_inversion\n"
-        "all_inverse,nearest_future,black,80,100,1.0\n"
-        "all_inverse,daily_basis,black,70,100,0.7\n"
-        "BTC_primary,synchronized,black,10,10,1.0\n"
+        "population,forward,convention,matches,venue_iv_available,total_trades,match_fraction_given_inversion\n"
+        "all_inverse,nearest_future,black,80,100,125,1.0\n"
+        "all_inverse,daily_basis,black,70,100,125,0.7\n"
+        "BTC_primary,synchronized,black,10,10,10,1.0\n"
     )
     config = {"sample": {"iv_audit": {"min_matching_fraction_inclusive": 0.95,
               "max_abs_error_percentage_points_exclusive": 0.05}}}
     values = build_docs.archive_iv_values(tmp_path, config)
     assert values["iv.original.rate"] == "80.00%"
     assert values["iv.original.eligible"] == "100"
+    assert values["iv.original.all_rate"] == "64.00%"
+    assert values["iv.original.all"] == "125"
     assert values["iv.original.method"] == "nearest future"
 
 
@@ -138,3 +157,45 @@ def test_make_fetch_normalizes_after_downloading(tmp_path):
     subprocess.run(["make", "fetch", f"PYTHON={sys.executable}"], cwd=tmp_path, check=True)
     for source in ("deribit", "fred", "dm"):
         assert (tmp_path / f"{source}_cache_ready").is_file()
+
+
+@pytest.mark.parametrize(("p_value", "recovers", "show_size"), [
+    (0.2, False, False), (0.2, True, False), (0.05, True, False), (0.02, False, False), (0.02, True, True),
+])
+def test_jump_reporting_requires_independent_rejection_and_recovery(tmp_path, p_value, recovers, show_size):
+    btc = tmp_path / "btc_jump_inference"
+    recovery = tmp_path / "constrained_recovery"
+    btc.mkdir()
+    recovery.mkdir()
+    config_sha = build_docs.sha256(build_docs.ROOT / "config.yaml")
+    (btc / "jump_inference.json").write_text(json.dumps({
+        "p_value": p_value, "jump_test_rejects": p_value < 0.05, "status": "ok",
+        "calibration_source": "observed_btc_panel", "config_sha256": config_sha,
+    }))
+    (recovery / "identification.json").write_text(json.dumps({
+        "constrained_size_recovery_passes": recovers,
+        "size_identification_status": "passes" if recovers else "failed",
+        "config_sha256": config_sha,
+    }))
+    config = {"reporting": {"jump_test_alpha": 0.05}}
+    values = {"us.svjdc.lam": "0.7", "us.svjdc.delta": "17%"}
+    comparisons = [{"id": "R8", "ours": "Raw constrained numbers", "comparison": "pending verification"}]
+    build_docs.jump_reporting(tmp_path, config, values, comparisons)
+    assert ("17%" in values["us.jump.size_sentence"]) is show_size
+    assert ("17%" in comparisons[0]["ours"]) is show_size
+    assert ("us.svjdc.delta" in values) is show_size
+
+
+def test_sv_false_jump_interval_is_reported_below_target(tmp_path):
+    simulations = tmp_path / "simulations"
+    simulations.mkdir()
+    (simulations / "panel_summary.csv").write_text(
+        "world,svc_empirical_p_rate,jump_empirical_p_rate,jump_empirical_p_tested,"
+        "jump_empirical_p_lo_95,jump_empirical_p_hi_95\n"
+        "J,1,1,20,0.83,1\n"
+        "SV,0,0.05,20,0.001,0.249\n"
+    )
+    config = {"reporting": {"simulation_size_check": {"sv_repetitions": 100}}}
+    values = build_docs.simulation_values(tmp_path, config)
+    assert values["us.sims.SV.false_jump"] == "5.0%"
+    assert values["us.sims.SV.false_jump_ci"] == "0.1% to 24.9% (n = 20, preliminary)"

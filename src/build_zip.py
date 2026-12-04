@@ -4,7 +4,7 @@ import argparse
 from pathlib import Path
 import zipfile
 
-from src.run_manifest import DOCUMENT_OUTPUTS, MANIFEST, RELEASE_STAGES, ROOT, SLIDE_OUTPUT, run_dir, verify
+from src.run_manifest import ARCHIVED_SIMULATIONS, DOCUMENT_OUTPUTS, MANIFEST, RELEASE_STAGES, ROOT, SLIDE_OUTPUT, run_dir, verify
 
 
 RELEASE_FILES = (
@@ -18,8 +18,9 @@ INPUT_LOCATIONS = {
     "docs/presentation": {".md"},
     "data/cache": {".parquet", ".json"},
     "data/paper_digitized": {".csv", ".json", ".md", ".png", ".svg"},
+    **{f"results/{name}": {".csv", ".json"} for name in ARCHIVED_SIMULATIONS},
 }
-RESULT_SUFFIXES = {".csv", ".json", ".md", ".parquet", ".pdf", ".png", ".svg"}
+RESULT_SUFFIXES = {".csv", ".json", ".md", ".parquet", ".pdf", ".png", ".svg", ".yaml"}
 
 
 def allowed_input(name):

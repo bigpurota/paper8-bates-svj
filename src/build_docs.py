@@ -5,12 +5,13 @@ import csv
 from decimal import Decimal, InvalidOperation
 import io
 import json
+import math
 from pathlib import Path
 import re
 
 import yaml
 
-from src.run_manifest import ROOT, run_dir
+from src.run_manifest import ROOT, run_dir, sha256
 
 
 SPEECH_TEMPLATE = ROOT / "docs/presentation/speech.md"
@@ -36,7 +37,7 @@ def load_yaml(path):
     return yaml.safe_load(path.read_text(encoding="utf-8"))
 
 
-def read_csv(path, required):
+def read_csv(path, required, *, allow_empty=()):
     with path.open(encoding="utf-8-sig", newline="") as source:
         reader = csv.DictReader(source)
         missing = required.difference(reader.fieldnames or ())
@@ -45,8 +46,9 @@ def read_csv(path, required):
         rows = list(reader)
     if not rows:
         raise ValueError(f"{path} has no data rows")
+    nonempty = required.difference(allow_empty)
     for number, row in enumerate(rows, 2):
-        if None in row or any(not (row[column] or "").strip() for column in required):
+        if None in row or None in row.values() or any(not row[column].strip() for column in nonempty):
             raise ValueError(f"{path}:{number} has missing values or extra fields")
     return rows
 
@@ -134,7 +136,7 @@ def render_speech(template, values, variant, label):
             content.append(line)
     source = "\n".join(content).rstrip()
     missing_values(PLACEHOLDER.findall(source), values)
-    speech = PLACEHOLDER.sub(lambda match: values[match[1]], source)
+    speech = PLACEHOLDER.sub(lambda match: str(values[match[1]]), source)
     if "{{" in speech or "}}" in speech:
         raise ValueError("Unresolved speech template syntax")
     return f"# Paper 8 · текст выступления\n\nПрогон `{label}`. Вариант {variant}.\n\n{speech}\n"
@@ -169,6 +171,9 @@ def paper_values():
     source = load_yaml(ROOT / "src/paper_numbers.yaml")
     table5 = source["table5"]
     table7 = source["table7"]
+    free = source["table2"]["SVJD"]
+    jump_variance = free["lam"] * ((math.log1p(free["kbar"]) - free["delta"] ** 2 / 2) ** 2 + free["delta"] ** 2)
+    jump_share = jump_variance / (jump_variance + free["alpha"] / free["beta_star"])
     return {
         "paper.trades": f"{source['meta']['n_trades']:,}",
         "paper.wednesdays": source["meta"]["n_wednesdays"],
@@ -181,6 +186,9 @@ def paper_values():
         "paper.cv1.p": f"{source['table6']['A_unconstrained']['SVJD']['p_no_info']:.3f}",
         "paper.jumps.frequency": table5["SVJDC_options"]["lam"],
         "paper.jumps.size": f"{table5['SVJDC_options']['delta']:.1%}",
+        "paper.free_jump_frequency": free["lam"],
+        "paper.free_jump_size": f"{free['delta']:.1%}",
+        "paper.free_jump_share": f"{jump_share:.1%}",
         "paper.t7.kurt_all": f"{table7['bates_1984_1991_futures']['excess_kurtosis']:.2f}",
         "paper.t7.kurt_ex": f"{table7['excluding_plaza_week']['excess_kurtosis']:.2f}",
     }
@@ -191,18 +199,20 @@ def archive_iv_values(directory, config):
     path = directory / "forward_audit/data_audit.csv"
     if not path.is_file():
         path = directory / "data_audit/iv_conventions.csv"
-    rows = read_csv(path, {"population", "forward", "convention", "matches", "venue_iv_available"})
+    rows = read_csv(path, {"population", "forward", "convention", "matches", "venue_iv_available", "total_trades"})
     original = [row for row in rows if row["population"] == "all_inverse" and int(row["venue_iv_available"]) > 0]
     if not original:
         raise ValueError(f"{path} has no archive-wide observations with venue IV")
     best = max(original, key=lambda row: Decimal(row["matches"]) / Decimal(row["venue_iv_available"]))
-    matches, denominator = int(best["matches"]), int(best["venue_iv_available"])
+    matches, denominator, total = (int(best[name]) for name in ("matches", "venue_iv_available", "total_trades"))
     threshold = audit["min_matching_fraction_inclusive"]
-    if not 0 <= matches <= denominator:
+    if not 0 <= matches <= denominator <= total:
         raise ValueError(f"Invalid IV reconstruction counts in {path}")
     return {
         "iv.original.matches": f"{matches:,}",
         "iv.original.eligible": f"{denominator:,}",
+        "iv.original.all": f"{total:,}",
+        "iv.original.all_rate": f"{matches / total:.2%}",
         "iv.original.rate": f"{matches / denominator:.2%}",
         "iv.original.required": f"{threshold:.0%}",
         "iv.original.error_pp": audit["max_abs_error_percentage_points_exclusive"],
@@ -247,16 +257,23 @@ def forward_audit_values(directory, config):
     return values
 
 
-def simulation_values(directory):
+def simulation_values(directory, config):
     path = directory / "simulations/panel_summary.csv"
     if not path.is_file():
         return {}
     required = {"world", "svc_empirical_p_rate", "jump_empirical_p_rate"}
     rows = {row["world"]: row for row in read_csv(path, required)}
+    sv = rows["SV"]
+    count = int(numeric(sv, "jump_empirical_p_tested"))
+    lower = numeric(sv, "jump_empirical_p_lo_95")
+    upper = numeric(sv, "jump_empirical_p_hi_95")
+    target = config.get("reporting", {}).get("simulation_size_check", {}).get("sv_repetitions", count)
+    limit = ", preliminary" if count < target else ""
     return {
         "us.sims.J.reject_svc": f"{numeric(rows['J'], 'svc_empirical_p_rate'):.1%}",
-        "us.sims.SV.size": f"{numeric(rows['SV'], 'svc_empirical_p_rate'):.1%}",
-        "us.sims.SV.false_jump": f"{numeric(rows['SV'], 'jump_empirical_p_rate'):.1%}",
+        "us.sims.SV.size": f"{numeric(sv, 'svc_empirical_p_rate'):.1%}",
+        "us.sims.SV.false_jump": f"{numeric(sv, 'jump_empirical_p_rate'):.1%}",
+        "us.sims.SV.false_jump_ci": f"{lower:.1%} to {upper:.1%} (n = {count}{limit})",
     }
 
 
@@ -325,6 +342,133 @@ def merge_upgrade_comparisons(directory, comparisons):
         if row["id"] in updates:
             extra = updates[row["id"]]
             row.update({name: extra[name] for name in ("ours", "comparison", "reason") if name in extra})
+
+
+def load_evidence(path):
+    if not path.is_file():
+        return {}
+    record = json.loads(path.read_text(encoding="utf-8"))
+    checksum = record.get("config_sha256")
+    if checksum != sha256(ROOT / "config.yaml"):
+        raise ValueError(f"{path} used a different preregistered configuration")
+    return record
+
+
+def null_simulation_values(directory, config, recovery):
+    summary = recovery.get("size", {}).get("sv_vs_svjd", {})
+    values = {}
+    if summary.get("n", 0) > 0:
+        n = summary["n"]
+        threshold = config["reporting"]["simulation_size_check"]["sv_repetitions"]
+        limit = ", preliminary" if n < threshold else ""
+        values["us.sims.SV.false_jump"] = f"{summary['rate']:.1%}"
+        values["us.sims.SV.false_jump_ci"] = f"{summary['ci_low']:.1%} to {summary['ci_high']:.1%} (n = {n}{limit})"
+    estimates = directory / "constrained_recovery/frequency_size.csv"
+    if estimates.is_file():
+        rows = read_csv(estimates, {"model", "success", "jump_share"}, allow_empty={"jump_share"})
+        free = [numeric(row, "jump_share") for row in rows
+                if row["model"] == "free" and row["success"].strip().lower() == "true"]
+        if free:
+            if not all(0 <= share <= 1 for share in free):
+                raise ValueError(f"Invalid stationary jump share in {estimates}")
+            values["us.sims.SV.free_share"] = f"{sum(free) / len(free):.1%}"
+    return values
+
+
+def primary_constrained_values(directory):
+    path = directory / "forward_sensitivity/r3_r9.csv"
+    if not path.is_file():
+        return {}
+    rows = read_csv(path, {"id", "currency", "method", "support", "status", "metric", "value"}, allow_empty={"value"})
+    primary = {row["metric"]: row for row in rows if row["id"] == "R8" and row["status"] == "ok"
+               and row["currency"] == "BTC" and row["method"] == "primary_index_times_basis"
+               and row["support"] == "method_specific"}
+    fields = {"svjdc_lam": ("us.svjdc.lam", ".3g"), "svjdc_delta": ("us.svjdc.delta", ".1%"),
+              "svjdc_sqrt_vjump": ("us.svjdc.sqrt_vjump", ".3f")}
+    return {key: format(numeric(primary[field], "value"), spec) for field, (key, spec) in fields.items()
+            if field in primary}
+
+
+def forward_variants(directory):
+    path = directory / "forward_sensitivity/variants.csv"
+    if not path.is_file():
+        return "Forward sensitivity A/B pending."
+    rows = read_csv(path, {"currency", "method", "support", "status", "variant"}, allow_empty={"variant"})
+    variants = {(row["method"], row["support"]): row["variant"] for row in rows
+                if row["currency"] == "BTC" and row["status"] == "ok" and row["variant"] in ("A", "B")}
+    blocks = []
+    for label, method in (("index", "primary_index_times_basis"), ("futures", "nearest_futures_trade_5min"),
+                          ("parity", "call_put_parity"), ("cross-fit", "crossfit_iv_implied")):
+        choices = [variants.get((method, scope), "unavailable") for scope in ("method_specific", "common")]
+        blocks.append(f"{label} {' / '.join(choices)}")
+    return "A/B by forward, own / common sample. " + ", ".join(blocks) + "."
+
+
+def jump_reporting(directory, config, values, comparisons):
+    if "reporting" not in config:
+        return
+    recovery = load_evidence(directory / "constrained_recovery/identification.json")
+    inference = load_evidence(directory / "btc_jump_inference/jump_inference.json")
+    values.update(null_simulation_values(directory, config, recovery))
+
+    p_value = inference.get("p_value")
+    if p_value is not None:
+        p_value = numeric({"p_value": str(p_value)}, "p_value")
+        if not 0 <= p_value <= 1:
+            raise ValueError("The BTC jump test reports an invalid p-value")
+    test_calibrated = (p_value is not None and isinstance(inference.get("jump_test_rejects"), bool)
+                       and inference.get("status") == "ok" and inference.get("calibration_source") == "observed_btc_panel")
+    reject = test_calibrated and p_value < Decimal(str(config["reporting"]["jump_test_alpha"]))
+    if test_calibrated and reject != inference["jump_test_rejects"]:
+        raise ValueError("The BTC jump test decision disagrees with its p-value and preregistered threshold")
+    identified = (recovery.get("constrained_size_recovery_passes") is True
+                  and recovery.get("size_identification_status") == "passes")
+    if test_calibrated:
+        decision = "rejects zero jump intensity" if reject else "does not reject zero jump intensity"
+        values["us.jump.test_sentence"] = f"The calibrated BTC bootstrap {decision} (p = {p_value:.4g})."
+    else:
+        values["us.jump.test_sentence"] = "The calibrated BTC jump test is unavailable."
+
+    values["us.jump.free_share_sentence"] = "The BTC free-model jump-share comparison is unavailable."
+    quantiles = inference.get("null_free_share_quantiles")
+    observed = inference.get("observed_free_svjd_share")
+    if test_calibrated and quantiles and observed is not None:
+        low, center, high = (quantiles[key] for key in ("0.05", "0.5", "0.95"))
+        if not (0 <= observed <= 1 and 0 <= low <= center <= high <= 1):
+            raise ValueError("Invalid observed or fitted-null BTC jump shares")
+        values["us.jump.free_share_sentence"] = (
+            f"BTC free SVJD jump share {observed:.1%}. Fitted-SV null median {center:.1%} "
+            f"and central 90% range {low:.1%} to {high:.1%}."
+        )
+
+    comparison = next(row for row in comparisons if row["id"] == "R8")
+    required = ("us.svjdc.lam", "us.svjdc.delta")
+    if reject and identified:
+        for key, value in primary_constrained_values(directory).items():
+            values.setdefault(key, value)
+    if reject and identified and all(key in values for key in required):
+        frequency, dispersion = (values[key] for key in required)
+        values["us.jump.size_sentence"] = f"The constrained model estimates {frequency} jumps per year with {dispersion} dispersion."
+        comparison.update(ours=f"{frequency} jumps per year, {dispersion} dispersion",
+                          comparison="BTC jump test rejects and constrained recovery passes.")
+        if "us.svjdc.sqrt_vjump" in values:
+            comparison["ours"] += f", √Vjump = {values['us.svjdc.sqrt_vjump']}"
+    else:
+        for key in tuple(values):
+            if key.startswith("us.svjdc."):
+                del values[key]
+        if not test_calibrated:
+            reason = "the calibrated BTC test is unavailable"
+        elif not reject:
+            reason = "the calibrated BTC test did not reject zero jump intensity"
+        elif identified:
+            reason = "the constrained BTC fit is unavailable"
+        elif recovery.get("size_identification_status") == "failed":
+            reason = "constrained simulation recovery failed"
+        else:
+            reason = "the constrained recovery check is inconclusive"
+        values["us.jump.size_sentence"] = f"The constrained jump size is unavailable because {reason}."
+        comparison.update(ours="Unavailable", comparison=reason.capitalize() + ".")
 
 
 def comparison_csv(comparisons):
@@ -451,15 +595,17 @@ def build(run_id):
     comparisons = read_comparisons(directory)
     merge_upgrade_comparisons(directory, comparisons)
     values.update(merge_btc_returns(directory, comparisons))
-    for generated in (simulation_values(directory), timeseries_values(directory)):
+    for generated in (simulation_values(directory, config), timeseries_values(directory)):
         for key, value in generated.items():
             values.setdefault(key, value)
+    jump_reporting(directory, config, values, comparisons)
+    values.update(paper_values())
     variant = speech_variant(values, raw, config)
     speech = render_speech(SPEECH_TEMPLATE.read_text(encoding="utf-8"), values, variant, run_id)
     timing, total_words, duration = timing_table(speech)
-    values.update(paper_values())
     values.update(archive_iv_values(directory, config))
     values.update(forward_audit_values(directory, config))
+    values["iv.variants"] = forward_variants(directory)
     values.update(read_metadata())
     values.update({"run.id": run_id, "run.path": run_id, "speech.variant": variant})
     values.update(figure_paths(directory))
