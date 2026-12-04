@@ -164,3 +164,24 @@ def test_uwa_csv_fallback_has_no_venue_iv_and_records_source_limit(dataset):
                     if row["trade_id"].startswith("uwa:"))
     assert observed["trade_id"] == "uwa:1" and observed["iv"] is None and observed["trade_seq"] is None
     assert not load_json(target / "deribit_coverage.json")["source_inputs"]["uwa"]["venue_trade_ids"]
+
+
+def test_uwa_original_rds_uses_fields_by_instrument(dataset, monkeypatch):
+    import sys
+    from types import SimpleNamespace
+
+    import pandas as pd
+
+    data, config, probe = dataset
+    path = data / "Deribit_BTC_option_all.rds"
+    path.write_bytes(b"mock archived R list of data frames")
+    path.with_suffix(".rds.sha256").write_text(cache_file(path)["sha256"] + "  Deribit_BTC_option_all.rds\n")
+    symbol = "BTC-28JUN19-5000-C"
+    row = dict(trade_id="5000", instrument_name=symbol, timestamp=milliseconds(RECENT, 8), trade_seq=903,
+               price=0.005, index_price=6000, amount=0.2, direction="buy", iv=58.02, tick_direction=1)
+    monkeypatch.setitem(sys.modules, "rdata", SimpleNamespace(read_rds=lambda _: {symbol: pd.DataFrame([row])}))
+    report = build_cache(data, config, probe, uwa=path)
+    assert report["counts"]["archived_windows"] == 3
+    tape = pq.read_table(data / "cache" / "historical" / "deribit_trades.parquet").to_pylist()
+    original = next(row for row in tape if row["trade_id"] == "5000")
+    assert original["iv"] == 58.02 and original["trade_seq"] == 903 and original["tick_direction"] == 1
