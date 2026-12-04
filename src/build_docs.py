@@ -20,6 +20,8 @@ SLIDE_TITLE = re.compile(r"^## Слайд (\d+) · (.+) \((\d+):(\d{2})\)$")
 COMPARISON_BEGIN = "<!-- BEGIN GENERATED COMPARISON -->"
 COMPARISON_END = "<!-- END GENERATED COMPARISON -->"
 REQUIRED_COMPARISONS = {"R1", *(f"R{index}" for index in range(3, 15))}
+FORWARD_LABELS = {"primary_index_times_basis": "index × basis", "nearest_futures_trade_5min": "nearest futures",
+                  "call_put_parity": "call–put parity", "crossfit_iv_implied": "cross-fitted IV"}
 FIGURE_SOURCES = {
     "smile": ("smile_example.pdf", "upgrades/smile_example.pdf"),
     "variance": ("figure3_comparison.pdf",),
@@ -92,6 +94,11 @@ def numeric(raw, key):
     if not number.is_finite():
         raise ValueError(f"Provide a finite raw CSV value for {key}")
     return number
+
+
+def decision_p_text(p_value, cutoff):
+    rounded = f"{p_value:.4g}"
+    return rounded if (Decimal(rounded) < cutoff) == (p_value < cutoff) else str(p_value.normalize())
 
 
 def speech_variant(values, raw, config):
@@ -375,36 +382,84 @@ def null_simulation_values(directory, config, recovery):
     return values
 
 
-def primary_constrained_values(directory):
+def primary_sensitivity_metrics(directory):
     path = directory / "forward_sensitivity/r3_r9.csv"
     if not path.is_file():
         return {}
     rows = read_csv(path, {"id", "currency", "method", "support", "status", "metric", "value"}, allow_empty={"value"})
-    primary = {row["metric"]: row for row in rows if row["id"] == "R8" and row["status"] == "ok"
+    primary = {(row["id"], row["metric"]): row for row in rows if row["status"] == "ok"
                and row["currency"] == "BTC" and row["method"] == "primary_index_times_basis"
                and row["support"] == "method_specific"}
+    return {key: numeric(row, "value") for key, row in primary.items() if key[0] in {"R7", "R8", "R9"}
+            and key[1] not in {"reject_at_5pct", "joint_bootstrap_completed"}}
+
+
+def report_primary_joint(primary, values, raw, comparisons, config):
+    for row in comparisons:
+        comparison_id = row["id"]
+        if comparison_id not in {"R7", "R9"}:
+            continue
+        prefix = "svc" if comparison_id == "R7" else "jumps"
+        lr = primary.get((comparison_id, f"{prefix}_lr"))
+        p_value = primary.get((comparison_id, f"{prefix}_p"))
+        if p_value is None or lr is None:
+            continue
+        cutoff = Decimal(str(config["speech"]["variant_a"]["p_max_exclusive"])) if comparison_id == "R7" else Decimal("0.05")
+        p_text = decision_p_text(p_value, cutoff)
+        row.update(ours=f"LR = {lr:.3g}, bootstrap p = {p_text}",
+                   comparison=("Joint SV parameter restriction" if comparison_id == "R7" else "Joint SVC versus SVJDC"),
+                   reason="Primary BTC forward and its own sample.")
+        if comparison_id == "R7":
+            values["us.lr.svc.p"], raw["us.lr.svc.p"] = p_text, str(p_value)
+
+
+def primary_constrained_values(primary):
     fields = {"svjdc_lam": ("us.svjdc.lam", ".3g"), "svjdc_delta": ("us.svjdc.delta", ".1%"),
               "svjdc_sqrt_vjump": ("us.svjdc.sqrt_vjump", ".3f")}
-    return {key: format(numeric(primary[field], "value"), spec) for field, (key, spec) in fields.items()
-            if field in primary}
+    return {key: format(primary["R8", field], spec) for field, (key, spec) in fields.items()
+            if ("R8", field) in primary}
 
 
 def forward_variants(directory):
     path = directory / "forward_sensitivity/variants.csv"
     if not path.is_file():
-        return "Forward sensitivity A/B pending."
+        return {}
     rows = read_csv(path, {"currency", "method", "support", "status", "variant"}, allow_empty={"variant"})
-    variants = {(row["method"], row["support"]): row["variant"] for row in rows
-                if row["currency"] == "BTC" and row["status"] == "ok" and row["variant"] in ("A", "B")}
-    blocks = []
-    for label, method in (("index", "primary_index_times_basis"), ("futures", "nearest_futures_trade_5min"),
-                          ("parity", "call_put_parity"), ("cross-fit", "crossfit_iv_implied")):
-        choices = [variants.get((method, scope), "unavailable") for scope in ("method_specific", "common")]
-        blocks.append(f"{label} {' / '.join(choices)}")
+    return {(row["method"], row["support"]): row["variant"] for row in rows
+            if row["currency"] == "BTC" and row["status"] == "ok" and row["variant"] in ("A", "B")}
+
+
+def variant_choices(variants, method):
+    return [variants.get((method, scope), "unavailable") for scope in ("method_specific", "common")]
+
+
+def forward_variant_sentence(variants):
+    if not variants:
+        return "Forward sensitivity A/B unavailable."
+    blocks = [f"{label} {' / '.join(variant_choices(variants, method))}"
+              for label, method in zip(("index", "futures", "parity", "cross-fit"), FORWARD_LABELS)]
     return "A/B by forward, own / common sample. " + ", ".join(blocks) + "."
 
 
-def jump_reporting(directory, config, values, comparisons):
+def profile_summary(inference):
+    if inference.get("profile_status") == "in_progress":
+        return "The jump-share confidence set is still being computed."
+    regions = inference.get("profile_accepted_grid_regions")
+    if not regions:
+        return "The jump-share confidence set is unavailable."
+    confidence = inference["profile_confidence_level"]
+    if not 0 < confidence < 1:
+        raise ValueError("Invalid jump-share profile confidence level")
+    accepted = []
+    for region in regions:
+        lower, upper = region["first_accepted"], region["last_accepted"]
+        if not 0 <= lower <= upper <= 1:
+            raise ValueError("Invalid jump-share profile region")
+        accepted.append(f"{lower:.1%}" if lower == upper else f"{lower:.1%} to {upper:.1%}")
+    return f"The {confidence:.0%} jump-share profile accepts " + ", ".join(accepted) + " on the evaluated grid."
+
+
+def jump_reporting(directory, config, values, comparisons, primary=None):
     if "reporting" not in config:
         return
     recovery = load_evidence(directory / "constrained_recovery/identification.json")
@@ -418,14 +473,19 @@ def jump_reporting(directory, config, values, comparisons):
             raise ValueError("The BTC jump test reports an invalid p-value")
     test_calibrated = (p_value is not None and isinstance(inference.get("jump_test_rejects"), bool)
                        and inference.get("status") == "ok" and inference.get("calibration_source") == "observed_btc_panel")
-    reject = test_calibrated and p_value < Decimal(str(config["reporting"]["jump_test_alpha"]))
+    cutoff = Decimal(str(config["reporting"]["jump_test_alpha"]))
+    reject = test_calibrated and p_value < cutoff
     if test_calibrated and reject != inference["jump_test_rejects"]:
         raise ValueError("The BTC jump test decision disagrees with its p-value and preregistered threshold")
     identified = (recovery.get("constrained_size_recovery_passes") is True
                   and recovery.get("size_identification_status") == "passes")
+    profile = profile_summary(inference)
+    values["us.jump.profile_sentence"] = profile
     if test_calibrated:
         decision = "rejects zero jump intensity" if reject else "does not reject zero jump intensity"
-        values["us.jump.test_sentence"] = f"The calibrated BTC bootstrap {decision} (p = {p_value:.4g})."
+        values["us.jump.test_sentence"] = f"The calibrated BTC bootstrap {decision} (p = {decision_p_text(p_value, cutoff)})."
+        if not reject:
+            values["us.jump.test_sentence"] += " " + profile
     else:
         values["us.jump.test_sentence"] = "The calibrated BTC jump test is unavailable."
 
@@ -444,13 +504,13 @@ def jump_reporting(directory, config, values, comparisons):
     comparison = next(row for row in comparisons if row["id"] == "R8")
     required = ("us.svjdc.lam", "us.svjdc.delta")
     if reject and identified:
-        for key, value in primary_constrained_values(directory).items():
+        for key, value in primary_constrained_values(primary or {}).items():
             values.setdefault(key, value)
     if reject and identified and all(key in values for key in required):
         frequency, dispersion = (values[key] for key in required)
         values["us.jump.size_sentence"] = f"The constrained model estimates {frequency} jumps per year with {dispersion} dispersion."
         comparison.update(ours=f"{frequency} jumps per year, {dispersion} dispersion",
-                          comparison="BTC jump test rejects and constrained recovery passes.")
+                          comparison="BTC jump test rejects and constrained recovery passes.", reason=profile)
         if "us.svjdc.sqrt_vjump" in values:
             comparison["ours"] += f", √Vjump = {values['us.svjdc.sqrt_vjump']}"
     else:
@@ -468,7 +528,10 @@ def jump_reporting(directory, config, values, comparisons):
         else:
             reason = "the constrained recovery check is inconclusive"
         values["us.jump.size_sentence"] = f"The constrained jump size is unavailable because {reason}."
-        comparison.update(ours="Unavailable", comparison=reason.capitalize() + ".")
+        if reject and not identified:
+            values["us.jump.size_sentence"] = "Option prices support jump risk. Constrained recovery leaves its size unidentified."
+        comparison.update(ours="Unavailable", comparison=reason.capitalize() + ".",
+                          reason=values["us.jump.test_sentence"] + (" " + profile if reject else ""))
 
 
 def comparison_csv(comparisons):
@@ -513,13 +576,33 @@ def markdown_cell(value):
     return " ".join((value or "").split()).replace("|", r"\|")
 
 
-def update_readme(readme, comparisons, run_id):
+def forward_section(directory, run_id, variants):
+    path = directory / "forward_sensitivity/coverage.csv"
+    if not path.is_file():
+        return []
+    counts = {row["method"]: row for row in read_csv(path, {"method", "n_retained", "n_common"})}
+    table = ["", "### Four forward definitions on the BTC panel", "",
+             "| Forward | Method trades | Shared trades | A/B, method sample | A/B, shared sample |",
+             "|---|---:|---:|---|---|"]
+    for method, label in FORWARD_LABELS.items():
+        row = counts[method]
+        retained, common = (int(row[key]) for key in ("n_retained", "n_common"))
+        own, shared = variant_choices(variants, method)
+        table.append(f"| {label} | {retained:,} | {common:,} | {own} | {shared} |")
+    path = f"results/{run_id}/forward_sensitivity"
+    table.extend(("", f"[R3–R9 by forward and support]({path}/r3_r9.csv) · "
+                      f"[Changes from primary forward]({path}/changes.csv)"))
+    return table
+
+
+def update_readme(readme, comparisons, run_id, sensitivity_section):
     columns = ("id", "metric", "paper", "ours", "comparison", "reason")
     table = [f"Run `{run_id}`. [Comparison CSV](results/{run_id}/paper_vs_us_complete.csv).", "",
              "| ID | Measure | Bates | This study | Comparison | Explanation |",
              "|---|---|---|---|---|---|"]
     table.extend("| " + " | ".join(markdown_cell(row.get(column)) for column in columns) + " |"
                  for row in comparisons)
+    table.extend(sensitivity_section)
     if readme.count(COMPARISON_BEGIN) != 1 or readme.count(COMPARISON_END) != 1:
         raise ValueError("README comparison markers are missing or repeated")
     prefix, _, tail = readme.partition(COMPARISON_BEGIN)
@@ -594,18 +677,21 @@ def build(run_id):
     config = load_yaml(ROOT / "config.yaml")
     comparisons = read_comparisons(directory)
     merge_upgrade_comparisons(directory, comparisons)
+    primary = primary_sensitivity_metrics(directory)
+    report_primary_joint(primary, values, raw, comparisons, config)
     values.update(merge_btc_returns(directory, comparisons))
     for generated in (simulation_values(directory, config), timeseries_values(directory)):
         for key, value in generated.items():
             values.setdefault(key, value)
-    jump_reporting(directory, config, values, comparisons)
+    jump_reporting(directory, config, values, comparisons, primary)
     values.update(paper_values())
     variant = speech_variant(values, raw, config)
     speech = render_speech(SPEECH_TEMPLATE.read_text(encoding="utf-8"), values, variant, run_id)
     timing, total_words, duration = timing_table(speech)
     values.update(archive_iv_values(directory, config))
     values.update(forward_audit_values(directory, config))
-    values["iv.variants"] = forward_variants(directory)
+    variants = forward_variants(directory)
+    values["iv.variants"] = forward_variant_sentence(variants)
     values.update(read_metadata())
     values.update({"run.id": run_id, "run.path": run_id, "speech.variant": variant})
     values.update(figure_paths(directory))
@@ -613,7 +699,8 @@ def build(run_id):
     missing_values(re.findall(r"\\V\{([\w.]+)\}", deck), values)
     readme = ROOT / "README.md"
     outputs = {
-        readme: update_readme(readme.read_text(encoding="utf-8"), comparisons, run_id),
+        readme: update_readme(readme.read_text(encoding="utf-8"), comparisons, run_id,
+                              forward_section(directory, run_id, variants)),
         directory / "paper_vs_us_complete.csv": comparison_csv(comparisons),
         ROOT / "slides/SPEECH.md": speech,
         ROOT / "slides/gen/values.tex": latex_macros(values),

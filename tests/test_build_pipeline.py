@@ -199,3 +199,38 @@ def test_sv_false_jump_interval_is_reported_below_target(tmp_path):
     values = build_docs.simulation_values(tmp_path, config)
     assert values["us.sims.SV.false_jump"] == "5.0%"
     assert values["us.sims.SV.false_jump_ci"] == "0.1% to 24.9% (n = 20, preliminary)"
+
+
+def test_jump_share_profile_preserves_separate_grid_regions():
+    result = build_docs.profile_summary({
+        "profile_confidence_level": 0.95,
+        "profile_accepted_grid_regions": [
+            {"first_accepted": 0, "last_accepted": 0.15},
+            {"first_accepted": 0.3, "last_accepted": 0.3},
+        ],
+    })
+    assert result == "The 95% jump-share profile accepts 0.0% to 15.0%, 30.0% on the evaluated grid."
+
+
+def test_primary_joint_uses_own_support_and_unrounded_p(tmp_path):
+    sensitivity = tmp_path / "forward_sensitivity"
+    sensitivity.mkdir()
+    (sensitivity / "r3_r9.csv").write_text(
+        "id,currency,method,support,status,metric,value\n"
+        "R7,BTC,primary_index_times_basis,method_specific,ok,svc_lr,12.4\n"
+        "R7,BTC,primary_index_times_basis,method_specific,ok,svc_p,0.00999993\n"
+        "R7,BTC,primary_index_times_basis,common,ok,svc_p,0.83\n"
+        "R8,BTC,primary_index_times_basis,method_specific,constrained_size_recovery_unconfirmed,svjdc_lam,\n"
+        "R9,BTC,primary_index_times_basis,method_specific,ok,jumps_lr,14.2\n"
+        "R9,BTC,primary_index_times_basis,method_specific,ok,jumps_p,0.0025\n"
+    )
+    values, raw = {}, {}
+    comparisons = [{"id": id_} for id_ in ("R7", "R8", "R9")]
+    measures = build_docs.primary_sensitivity_metrics(tmp_path)
+    config = {"speech": {"variant_a": {"p_max_exclusive": 0.01}}}
+    build_docs.report_primary_joint(measures, values, raw, comparisons, config)
+    assert raw["us.lr.svc.p"] == "0.00999993"
+    assert values["us.lr.svc.p"] == "0.00999993"
+    assert comparisons[0]["ours"].startswith("LR = 12.4")
+    assert comparisons[1] == {"id": "R8"}
+    assert comparisons[2]["ours"].endswith("p = 0.0025")
