@@ -125,9 +125,9 @@ def test_original_iv_audit_does_not_replace_archive_denominator(tmp_path):
         "population,forward,convention,matches,venue_iv_available,total_trades,match_fraction_given_inversion\n"
         "all_inverse,nearest_future,black,80,100,125,1.0\n"
         "all_inverse,daily_basis,black,70,100,125,0.7\n"
-        "BTC_primary,synchronized,black,10,10,10,1.0\n"
+        "BTC_primary_design,synchronized,black,10,12,15,1.0\n"
     )
-    config = {"sample": {"iv_audit": {"min_matching_fraction_inclusive": 0.95,
+    config = {"sample": {"primary_currency": "BTC", "iv_audit": {"min_matching_fraction_inclusive": 0.95,
               "max_abs_error_percentage_points_exclusive": 0.05}}}
     values = build_docs.archive_iv_values(tmp_path, config)
     assert values["iv.original.rate"] == "80.00%"
@@ -135,6 +135,8 @@ def test_original_iv_audit_does_not_replace_archive_denominator(tmp_path):
     assert values["iv.original.all_rate"] == "64.00%"
     assert values["iv.original.all"] == "125"
     assert values["iv.original.method"] == "nearest future"
+    assert values["iv.primary.all_fills"] == "66.67% (10/15)"
+    assert values["iv.primary.with_iv"] == "83.33% (10/12)"
 
 
 def test_make_fetch_normalizes_after_downloading(tmp_path):

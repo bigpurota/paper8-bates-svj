@@ -202,29 +202,35 @@ def paper_values():
 
 
 def archive_iv_values(directory, config):
-    audit = config["sample"]["iv_audit"]
+    sample = config["sample"]
+    audit = sample["iv_audit"]
     path = directory / "forward_audit/data_audit.csv"
     if not path.is_file():
         path = directory / "data_audit/iv_conventions.csv"
     rows = read_csv(path, {"population", "forward", "convention", "matches", "venue_iv_available", "total_trades"})
-    original = [row for row in rows if row["population"] == "all_inverse" and int(row["venue_iv_available"]) > 0]
-    if not original:
-        raise ValueError(f"{path} has no archive-wide observations with venue IV")
-    best = max(original, key=lambda row: Decimal(row["matches"]) / Decimal(row["venue_iv_available"]))
-    matches, denominator, total = (int(best[name]) for name in ("matches", "venue_iv_available", "total_trades"))
-    threshold = audit["min_matching_fraction_inclusive"]
-    if not 0 <= matches <= denominator <= total:
-        raise ValueError(f"Invalid IV reconstruction counts in {path}")
-    return {
-        "iv.original.matches": f"{matches:,}",
-        "iv.original.eligible": f"{denominator:,}",
-        "iv.original.all": f"{total:,}",
-        "iv.original.all_rate": f"{matches / total:.2%}",
-        "iv.original.rate": f"{matches / denominator:.2%}",
-        "iv.original.required": f"{threshold:.0%}",
+    values = {
+        "iv.original.required": f"{audit['min_matching_fraction_inclusive']:.0%}",
         "iv.original.error_pp": audit["max_abs_error_percentage_points_exclusive"],
-        "iv.original.method": best["forward"].replace("_", " "),
     }
+    for label, population in (("original", "all_inverse"), ("primary", f"{sample['primary_currency']}_primary_design")):
+        candidates = [row for row in rows if row["population"] == population and int(row["venue_iv_available"]) > 0]
+        if not candidates:
+            if label == "original":
+                raise ValueError(f"{path} has no archive-wide observations with venue IV")
+            values.update({f"iv.{label}.{key}": "Unavailable" for key in ("with_iv", "all_fills")})
+            continue
+        best = max(candidates, key=lambda row: Decimal(row["matches"]) / Decimal(row["venue_iv_available"]))
+        matches, denominator, total = (int(best[name]) for name in ("matches", "venue_iv_available", "total_trades"))
+        if not 0 <= matches <= denominator <= total:
+            raise ValueError(f"Invalid IV reconstruction counts for {population} in {path}")
+        values.update({f"iv.{label}.{key}": value for key, value in {
+            "matches": f"{matches:,}", "eligible": f"{denominator:,}", "all": f"{total:,}",
+            "rate": f"{matches / denominator:.2%}", "all_rate": f"{matches / total:.2%}",
+            "with_iv": f"{matches / denominator:.2%} ({matches:,}/{denominator:,})",
+            "all_fills": f"{matches / total:.2%} ({matches:,}/{total:,})",
+            "method": best["forward"].replace("_", " "),
+        }.items()})
+    return values
 
 
 def forward_audit_values(directory, config):
@@ -244,7 +250,7 @@ def forward_audit_values(directory, config):
     subgroup = {row["check"]: row for row in rows if row["currency"] == sample["primary_currency"]
                 and row["window"] == window and row["convention"] == amendment["primary_convention"]}
     archive_windows, expected_windows = (manifest.get(key) for key in ("archived_windows", "expected_windows"))
-    archive_scope = (f"{archive_windows:,}/{expected_windows:,} archive windows available."
+    archive_scope = (f"{archive_windows:,}/{expected_windows:,} scheduled windows archived."
                      if archive_windows is not None and expected_windows is not None else "")
     native_dates = manifest.get("native_required_dates", [])
     native_design = ROOT / "docs/preregistration/native_evidence.yaml"

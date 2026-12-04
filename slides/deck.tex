@@ -229,9 +229,18 @@ Maximum absolute error \textbf{\V{us.table1.maxdiff}} cents.
 \end{frame}
 
 \begin{frame}{B3. Data and conventions}
-{\small
-\textbf{Original archive-wide audit} \enspace \V{iv.original.archive_scope} \V{iv.original.rate} (\V{iv.original.matches}/\V{iv.original.eligible}) among fills with reported IV, against \V{iv.original.required}. Across all fills, \V{iv.original.all_rate} (\V{iv.original.matches}/\V{iv.original.all}). Both counts keep unavailable forward proxies. A match requires error below \V{iv.original.error_pp} IV percentage points.\par\medskip
-\textbf{Amended checks} \enspace \V{iv.corrected.sample}. Decision \V{iv.corrected.decision}.\par\medskip
+{\small\renewcommand{\arraystretch}{1.05}
+\textbf{Original IV audit} \enspace \V{iv.original.archive_scope} Target \V{iv.original.required}. Match error $<$\V{iv.original.error_pp} IV pp.\par\smallskip
+\begin{tabular}{@{}lll@{}}
+\toprule
+Audit population & All fills & Fills with reported IV \\
+\midrule
+BTC primary design, 14--17 UTC & \V{iv.primary.all_fills} & \V{iv.primary.with_iv} \\
+All archived BTC/ETH inverse fills & \V{iv.original.all_fills} & \V{iv.original.with_iv} \\
+\bottomrule
+\end{tabular}\par\smallskip
+{\scriptsize Both denominators include fills without a forward proxy. The primary-design audit precedes the final estimation filters.}\par\smallskip
+\textbf{Amended checks} \enspace \V{iv.corrected.sample}. Decision \V{iv.corrected.decision}.\par\smallskip
 \begin{tabular}{@{}llrl@{}}
 \toprule
 Test & Agreement on covered sample & Coverage & Status \\
@@ -244,7 +253,7 @@ Exact native forward & \V{iv.native.agreement} & \V{iv.native.coverage} & \V{iv.
 \end{tabular}
 \par\smallskip{\scriptsize The call--put row counts minutes with both sides of one expiry. Other rows count trades.}\par\smallskip\V{iv.native.rule}\par\smallskip\V{iv.variants}
 }
-\source{Run \V{run.id}, forward audit. The primary panel uses the index and window-median basis. IV discrepancies do not exclude trades.}
+\source{Run \V{run.id}. The primary panel uses index and median basis. IV discrepancies do not exclude trades.}
 \end{frame}
 
 \begin{frame}{Simulations with known truth}
