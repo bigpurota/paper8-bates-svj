@@ -6,6 +6,7 @@ import argparse
 import bisect
 import csv
 import fcntl
+import gzip
 import json
 import shutil
 from collections import Counter, defaultdict
@@ -19,16 +20,18 @@ import pyarrow.dataset as ds
 import pyarrow.parquet as pq
 import yaml
 
-from .data_deribit import cache_file, milliseconds, trade_schema
+from .data_deribit import TRADE_METHOD, cache_file, milliseconds, trade_schema
 from .data_tardis import SLICE_MINUTES
-from .history_coverage import TARDIS_START
+from .history_coverage import SOURCES, TARDIS_START
+from .history_uwa import CORE_FIELDS, UWA, UWA_DEPOSIT_RANGE, UWA_DOI, read_uwa
 from .historical_design import (AVAILABILITY_FILE, COVERAGE_FILE, HISTORICAL_CONFIG, WINDOW_FIELDS,
                                 archive_coverage, expected_windows, historical)
 
 OFFICIAL = "deribit_history_api"
 REPLAY = "tardis_public_replay"
 SOURCE_FIELDS = ("source", "source_state", "probe_status", "official_rows", "replay_rows",
-                 "replay_noninverse_rows", "shared_trade_ids", "official_only_trade_ids", "replay_only_trade_ids")
+                 "replay_noninverse_rows", "shared_trade_ids", "official_only_trade_ids", "replay_only_trade_ids",
+                 "uwa_rows", "uwa_match_basis", "uwa_matching_rows", "uwa_only_rows")
 TRADE_IDENTITY = ("timestamp", "instrument_name", "price", "iv", "index_price", "direction", "amount", "trade_seq")
 
 
@@ -184,6 +187,33 @@ def combine_window(window, official, replay, official_meta, replay_meta, probe_s
         rows_without_trade_seq=missing_seq, **counts, **overlap)
 
 
+def add_uwa(selected: pa.Table, info: dict, uwa: pa.Table, *, native_ids: bool):
+    info["uwa_rows"] = uwa.num_rows
+    if not uwa.num_rows:
+        return selected
+    if len(uwa["trade_id"].unique()) != uwa.num_rows:
+        raise ValueError(f"Duplicated UWA identifiers in {key(info)}")
+    if selected.num_rows:
+        if native_ids:
+            compared = id_comparison(selected, uwa, key(info))
+            basis, overlap = "native_id", compared["shared_trade_ids"]
+        else:
+            def execution_counts(table):
+                columns = table.select(CORE_FIELDS).to_pydict()
+                return Counter(zip(*(columns[name] for name in CORE_FIELDS)))
+
+            basis = "execution_fields_and_multiplicity"
+            overlap = sum((execution_counts(selected) & execution_counts(uwa)).values())
+        info.update(uwa_match_basis=basis, uwa_matching_rows=overlap, uwa_only_rows=uwa.num_rows - overlap)
+        return selected
+    missing, gaps = replay_sequence_stats(uwa)
+    verified = native_ids and not (missing or gaps)
+    state = "uwa_original_observed" if verified else "uwa_observed_completeness_unverified"
+    info.update(source=UWA, source_state=state, archived=verified, rows=uwa.num_rows,
+                rows_without_trade_seq=missing, missing_seq_in_observed_ranges=gaps)
+    return uwa
+
+
 def read_replay(path, raw, day, plan):
     meta_path = path.with_suffix(".json")
     if not meta_path.is_file():
@@ -273,8 +303,49 @@ def load_probe(path: Path) -> tuple[dict, dict]:
             window = tuple(row["window"].split("/"))
             if window in statuses or row["status"] not in {"observed_trade", "empty_unverified", "request_error"}:
                 raise ValueError(f"Invalid or duplicate exact-window probe {window}")
-            statuses[window] = row["status"]
+            statuses[window] = row
     return statuses, dict(metadata=cache_file(path), series=report["series"], source_docs=report["source_docs"])
+
+
+def source_limits(states, exact, replay_dates, uwa_metadata):
+    """Record tested source access gaps. Positive, invalid and untested windows stay outstanding."""
+    missing = []
+    for row in states:
+        window = key(row)
+        probe = exact.get(window)
+        if row["archived"] or not probe or probe["status"] != "empty_unverified":
+            continue
+        day, currency, kind, hours = window
+        lower, upper = [milliseconds(date.fromisoformat(day), int(hour)) for hour in hours.split("-")]
+        if (probe["start_timestamp"], probe["end_timestamp"], probe["method"]) != (lower, upper - 1, TRADE_METHOD):
+            raise ValueError(f"Exact availability request bounds differ from {window}")
+        if day >= str(TARDIS_START) and day.endswith("-01") and day not in replay_dates:
+            continue  # The eligible public capture has not been checked yet.
+        if not uwa_metadata and (currency, kind) == ("BTC", "option") and UWA_DEPOSIT_RANGE[0] <= day <= UWA_DEPOSIT_RANGE[1]:
+            continue  # A published deposit covers this market/date and still needs to be examined.
+        raw = Path(probe["raw"])
+        if not raw.is_file():
+            continue
+        with gzip.open(raw, "rb") as handle:
+            response = json.load(handle)["result"]
+        if response["trades"] or response["has_more"] is not False:
+            raise ValueError(f"Availability request is not an empty archive response: {raw}")
+        if day < str(TARDIS_START):
+            tardis = "Tardis's documented collection starts on 2019-03-30."
+        elif not day.endswith("-01"):
+            tardis = "The public Tardis entitlement covers the first day of each UTC calendar month."
+        else:
+            tardis = "The checked Tardis replay did not establish full window coverage."
+        if (uwa_metadata and (currency, kind) == ("BTC", "option") and
+                uwa_metadata["first_date"] <= day <= uwa_metadata["last_date"]):
+            uwa = f"The UWA research archive supplied {row['uwa_rows']} saved options fills for this window."
+        else:
+            uwa = "The available UWA archive is for BTC options in its deposited 2016–2020 period."
+        missing.append(dict(zip(WINDOW_FIELDS, window)) | {
+            "reason": "Full coverage was unavailable from the checked public archive sources.",
+            "evidence": (f"Deribit exact-window response {raw} SHA-256 {cache_file(raw)['sha256']} was empty. "
+                         f"{tardis} {uwa} {UWA_DOI} {SOURCES['tardis_coverage']} {SOURCES['tardis_entitlement']}")})
+    return missing
 
 
 def write_tables(staged, states, windows):
@@ -303,7 +374,7 @@ def write_tables(staged, states, windows):
 
 
 def assemble(cache: Path, staged: Path, config_path: Path, probe_path: Path, unavailable_path: Path | None,
-             replay_dir: Path, replay_raw: Path) -> dict:
+             replay_dir: Path, replay_raw: Path, *, exact_path: Path | None = None, uwa_path: Path | None = None) -> dict:
     config = yaml.safe_load(config_path.read_bytes())
     config_hash = cache_file(config_path)["sha256"]
     if not historical(config) or config_hash != config_path.with_suffix(".sha256").read_text().split()[0]:
@@ -318,6 +389,8 @@ def assemble(cache: Path, staged: Path, config_path: Path, probe_path: Path, una
     comparison_path = config_path.parent / Path(config["historical"]["comparison_config"]).name
     comparison = yaml.safe_load(comparison_path.read_bytes())["sample"]
     probe, probe_metadata = load_probe(probe_path)
+    exact, exact_metadata = load_probe(exact_path) if exact_path else ({}, None)
+    uwa, uwa_metadata = read_uwa(uwa_path, expected) if uwa_path else ({}, None)
     original_manifest = cache / "deribit_coverage.json"
     archive = load_json(original_manifest)
     original_path = cache / "deribit_trades.parquet"
@@ -332,7 +405,7 @@ def assemble(cache: Path, staged: Path, config_path: Path, probe_path: Path, una
         official_by_day[window[0]][window] = record
     auxiliary = copy_auxiliary(cache, staged, archive, sample, set(calendar))
     source_inputs = dict(official=dict(manifest=cache_file(original_manifest), trade_file=cache_file(original_path)),
-                         probe=probe_metadata, replay={}, auxiliary=auxiliary,
+                         probe=probe_metadata, exact_probe=exact_metadata, uwa=uwa_metadata, replay={}, auxiliary=auxiliary,
                          comparison_config=cache_file(comparison_path))
     official = ds.dataset(original_path, format="parquet")
     output = staged / "deribit_trades.parquet"
@@ -350,8 +423,11 @@ def assemble(cache: Path, staged: Path, config_path: Path, probe_path: Path, una
             if replay_meta:
                 source_inputs["replay"][day] = replay_meta
             for window in sorted(slots):
+                tested = exact.get(window) or probe.get(window, {})
                 chosen, info = combine_window(window, left.get(window, empty), right.get(window, empty),
-                                              declared.get(window, {}), replay.get(window), probe.get(window))
+                                              declared.get(window, {}), replay.get(window), tested.get("status"))
+                if uwa_metadata:
+                    chosen = add_uwa(chosen, info, uwa.get(window, empty), native_ids=uwa_metadata["venue_trade_ids"])
                 info["comparison_window"] = comparison["start_date"] <= day <= comparison["end_date"]
                 states.append(info)
                 if chosen.num_rows:
@@ -371,10 +447,12 @@ def assemble(cache: Path, staged: Path, config_path: Path, probe_path: Path, una
     dump_json(combined_path, combined)
     archive_hash = cache_file(combined_path)["sha256"]
     availability = dict(schema_version=1, config_sha256=config_hash, deribit_coverage_sha256=archive_hash,
-                        unavailable_windows=[])
+                        unavailable_windows=source_limits(states, exact, source_inputs["replay"], uwa_metadata))
     if unavailable_path is not None:
         supplied = load_json(unavailable_path)
-        availability["unavailable_windows"] = supplied["unavailable_windows"]
+        supplied_windows = {key(row) for row in supplied["unavailable_windows"]}
+        derived = [row for row in availability["unavailable_windows"] if key(row) not in supplied_windows]
+        availability["unavailable_windows"] = supplied["unavailable_windows"] + derived
         availability["evidence_file"] = cache_file(unavailable_path)
     status, counts, rows = archive_coverage(sample, combined, availability, config_sha256=config_hash,
                                             deribit_coverage_sha256=archive_hash)
@@ -386,7 +464,7 @@ def assemble(cache: Path, staged: Path, config_path: Path, probe_path: Path, una
 
 
 def build_cache(data_dir: Path, config: Path, probe: Path, unavailable: Path | None = None,
-                *, target: Path | None = None) -> dict:
+                *, target: Path | None = None, exact: Path | None = None, uwa: Path | None = None) -> dict:
     cache = data_dir / "cache"
     output = target or cache / "historical"
     if output.resolve() == cache.resolve():
@@ -401,7 +479,8 @@ def build_cache(data_dir: Path, config: Path, probe: Path, unavailable: Path | N
             fcntl.flock(original_lock, fcntl.LOCK_SH)
             staged = Path(temp)
             availability = assemble(cache, staged, config, probe, unavailable,
-                                    cache / "replay_history", data_dir / "raw" / "tardis_history")
+                                    cache / "replay_history", data_dir / "raw" / "tardis_history",
+                                    exact_path=exact, uwa_path=uwa)
             if output.exists():
                 # Publish coverage last so readers can reject a concurrent mixed snapshot by hash.
                 for path in sorted(staged.iterdir(), key=lambda p: p.name == "deribit_coverage.json"):
@@ -418,9 +497,13 @@ def main() -> None:
     parser.add_argument("--probe-report", type=Path, default=Path("results/data_audit/history_probe.json"))
     parser.add_argument("--unavailable-evidence", type=Path,
                         help="Source-supported window records with reason and evidence for the frozen calendar")
+    parser.add_argument("--early-exact-probe", type=Path,
+                        help="Separate historical exact-window probe with the archived raw responses")
+    parser.add_argument("--uwa", type=Path, help="Original Hoang–Baur RDS or CSV and sibling SHA-256 file")
     parser.add_argument("--output", type=Path)
     args = parser.parse_args()
-    result = build_cache(args.data_dir, args.config, args.probe_report, args.unavailable_evidence, target=args.output)
+    result = build_cache(args.data_dir, args.config, args.probe_report, args.unavailable_evidence,
+                         target=args.output, exact=args.early_exact_probe, uwa=args.uwa)
     print(json.dumps(dict(status=result["status"], **result["counts"], source_counts=result["source_counts"]), indent=2))
 
 

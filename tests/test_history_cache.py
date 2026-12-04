@@ -139,3 +139,28 @@ def test_assemble_rejects_changed_raw_replay(dataset):
     path.write_bytes(b"corrupt")
     with pytest.raises(ValueError, match="does not match archived metadata"):
         build_cache(data, config, probe)
+
+
+def test_uwa_csv_fallback_has_no_venue_iv_and_records_source_limit(dataset):
+    data, config, probe = dataset
+    uwa = data / "Deribit_w_IV.csv"
+    stamp = milliseconds(RECENT, 8) + 60_000
+    uwa.write_text("timestamp,price,instrument_name,index_price,direction,amount,iv_Tbill\n"
+                   f"{stamp},0.01,BTC-28JUN19-5000-C,6000,buy,0.2,57.5\n")
+    uwa.with_suffix(".csv.sha256").write_text(cache_file(uwa)["sha256"] + "  Deribit_w_IV.csv\n")
+    raw = data / "exact.json.gz"
+    raw.write_bytes(gzip.compress(b'{"result":{"trades":[],"has_more":false}}', mtime=0))
+    exact = data / "early_exact_windows.json"
+    windows = [(RECENT, "BTC", "option"), (RECENT, "BTC", "future")]
+    dump_json(exact, dict(series={}, source_docs={}, trade_checks=[
+        dict(window=f"{day}/{currency}/{kind}/08-11", status="empty_unverified", raw=str(raw),
+             method="get_last_trades_by_currency_and_time", start_timestamp=milliseconds(day, 8),
+             end_timestamp=milliseconds(day, 11) - 1) for day, currency, kind in windows]))
+    report = build_cache(data, config, probe, exact=exact, uwa=uwa)
+    assert report["counts"]["documented_unavailable_windows"] == 2
+    assert report["counts"]["documented_partial_windows_with_rows"] == 1
+    target = data / "cache" / "historical"
+    observed = next(row for row in pq.read_table(target / "deribit_trades.parquet").to_pylist()
+                    if row["trade_id"].startswith("uwa:"))
+    assert observed["trade_id"] == "uwa:1" and observed["iv"] is None and observed["trade_seq"] is None
+    assert not load_json(target / "deribit_coverage.json")["source_inputs"]["uwa"]["venue_trade_ids"]
