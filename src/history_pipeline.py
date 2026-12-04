@@ -17,7 +17,8 @@ from .historical_design import AVAILABILITY_FILE, HISTORICAL_CONFIG, HISTORICAL_
 
 
 EMPIRICAL_STAGES = ("analysis", "jump", "sensitivity")
-CUDA_TARGETS = {"analysis": "analysis", "jump": "btc-jump-inference", "sensitivity": "forward-sensitivity"}
+CUDA_TARGETS = {"analysis": "analysis", "jump": "btc-jump-inference", "jump-null": "btc-jump-inference",
+                "sensitivity": "forward-sensitivity"}
 
 
 def now():
@@ -60,6 +61,12 @@ def process_alive(pid):
         os.kill(pid, 0)
     except ProcessLookupError:
         return False
+    process_status = Path(f"/proc/{pid}/stat")
+    if process_status.is_file():
+        try:
+            return process_status.read_text().rsplit(")", 1)[1].split()[0] != "Z"
+        except FileNotFoundError:
+            return False
     return True
 
 
@@ -186,24 +193,35 @@ def run_queue(pipeline, args):
         pipeline.record["cuda"] = {"validation": str(args.cuda_validation), "validation_sha256": digest(args.cuda_validation),
                                    "benchmark_speedup": {name: speedup[name] for name in ("SV", "SVJD")},
                                    "jobs": jobs, "memory_per_process_mib": args.cuda_memory_mib}
+    failures = []
     for stage in args.stages:
         if stage == "audit":
             continue
         if stage == "analysis" and current_analysis(out):
             pipeline.record["stages"].append({"stage": stage, "status": "reused"})
             pipeline.save()
-        elif args.cuda_validation:
-            pipeline.stage(stage, "cuda_cli", "--run-id", out.name, "--validation", args.cuda_validation,
-                           "--device", args.cuda_device, "--memory-per-process-mib", args.cuda_memory_mib,
-                           CUDA_TARGETS[stage], *market_arguments)
-        elif stage == "analysis":
-            pipeline.stage(stage, "run_analysis", *market_arguments, "--out-dir", out)
-        elif stage == "jump":
-            pipeline.stage(stage, "btc_jump_inference", *market_arguments, "--analysis-dir", out,
-                           "--out-dir", out / "btc_jump_inference")
-        elif stage == "sensitivity":
-            pipeline.stage(stage, "forward_sensitivity", *market_arguments, "--analysis-dir", out,
-                           "--out-dir", out / "forward_sensitivity")
+            continue
+        stage_arguments = (*market_arguments, "--null-only") if stage == "jump-null" else market_arguments
+        try:
+            if args.cuda_validation:
+                pipeline.stage(stage, "cuda_cli", "--run-id", out.name, "--validation", args.cuda_validation,
+                               "--device", args.cuda_device, "--memory-per-process-mib", args.cuda_memory_mib,
+                               CUDA_TARGETS[stage], *stage_arguments)
+            elif stage == "analysis":
+                pipeline.stage(stage, "run_analysis", *stage_arguments, "--out-dir", out)
+            elif stage in ("jump", "jump-null"):
+                pipeline.stage(stage, "btc_jump_inference", *stage_arguments, "--analysis-dir", out,
+                               "--out-dir", out / "btc_jump_inference")
+            elif stage == "sensitivity":
+                pipeline.stage(stage, "forward_sensitivity", *stage_arguments, "--analysis-dir", out,
+                               "--out-dir", out / "forward_sensitivity")
+        except TimeoutError:
+            raise
+        except (OSError, ValueError) as error:
+            failures.append(str(error))
+    if failures:
+        pipeline.record["status"] = "partial"
+        raise ValueError("Some empirical stages failed. " + " | ".join(failures))
 
 
 def main(argv=None):
@@ -227,7 +245,7 @@ def main(argv=None):
     parser.add_argument("--cuda-jobs", type=int, default=4)
     parser.add_argument("--cuda-device", type=int, default=0)
     parser.add_argument("--cuda-memory-mib", type=int, default=4096, help="CuPy memory pool cap per fit process")
-    parser.add_argument("--stages", nargs="+", choices=("audit", *EMPIRICAL_STAGES), default=EMPIRICAL_STAGES,
+    parser.add_argument("--stages", nargs="+", choices=("audit", "jump-null", *EMPIRICAL_STAGES), default=EMPIRICAL_STAGES,
                         help="Selected stages in execution order. Choose only audit to stop before empirical stages")
     args = parser.parse_args(argv)
     if not re.fullmatch(r"[a-zA-Z0-9][a-zA-Z0-9_.-]*", args.run_id):

@@ -139,6 +139,11 @@ def test_synthetic_profile_and_both_bootstrap_refits(toy, monkeypatch, tmp_path)
     out = tmp_path / "btc_jump_inference"
     arguments = ["--config", str(config_path), "--analysis-dir", str(tmp_path), "--out-dir", str(out)]
     bootstrap = inference._bootstrap
+    assert inference.main([*arguments, "--null-only"]) is None
+    null_only = json.loads((out / "jump_inference.json").read_text())
+    assert null_only["profile_status"] == "not_requested"
+    assert null_only["bootstrap_completed"] == 3
+    assert not (out / "share_profile.csv").exists()
 
     def interrupt_after_null(panel, share, *args):
         if share > 0:
@@ -151,6 +156,8 @@ def test_synthetic_profile_and_both_bootstrap_refits(toy, monkeypatch, tmp_path)
     partial = json.loads((out / "jump_inference.json").read_text())
     assert partial["profile_status"] == "in_progress"
     assert partial["bootstrap_completed"] == 3
+    assert partial["p_value"] == null_only["p_value"]
+    assert partial["null_checkpoint_reused"] is True
     assert len(pd.read_csv(out / "share_profile.csv")) == 1
     calls.clear()
     monkeypatch.setattr(inference, "_bootstrap", bootstrap)

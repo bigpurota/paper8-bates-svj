@@ -464,8 +464,8 @@ def analyze_panel(frame, config, *, profile=True, jobs=1, share_grid=SHARE_GRID,
                   progress=None, checkpoint=None, publish_null=None):
     """Fit and bootstrap a primary or sensitivity option panel on fixed support.
 
-    Override the grid or optimizer budget for synthetic checks. The CLI
-    always uses the registered null replication count and full default grid.
+    Override the grid or optimizer budget for synthetic checks. The CLI uses
+    the registered null replication count and prioritizes the null when requested.
     """
     from .run_analysis import option_panel
 
@@ -573,7 +573,7 @@ def analyze_panel(frame, config, *, profile=True, jobs=1, share_grid=SHARE_GRID,
     return summary, tables
 
 
-def run_market(config_path, analysis_dir, out, *, jobs=1, cache=None, simulations=None):
+def run_market(config_path, analysis_dir, out, *, jobs=1, cache=None, simulations=None, null_only=False):
     from .analysis_panel import load_analysis_panel
     from .historical_design import KNOWN_SIMULATION_DESIGN, historical, market_cache, require_separate_result
     from .pricing_checks import table1_checks
@@ -611,10 +611,15 @@ def run_market(config_path, analysis_dir, out, *, jobs=1, cache=None, simulation
         require_separate_result(manifest_path, config)
         try:
             previous = json.loads(manifest_path.read_text(encoding="utf-8"))
-            if (previous["profile_status"] == "completed" and previous["input_sha256"] == manifest_hashes
-                    and {"jump_inference.json", "null_draws.csv", "share_profile.csv"} <= previous["outputs"].keys()
+            required_outputs = {"jump_inference.json", "null_draws.csv"}
+            accepted_statuses = {"completed", "not_requested", "in_progress"} if null_only else {"completed"}
+            if not null_only:
+                required_outputs.add("share_profile.csv")
+            if (previous["profile_status"] in accepted_statuses and previous["input_sha256"] == manifest_hashes
+                    and required_outputs <= previous["outputs"].keys()
                     and all(sha256(out / name) == digest for name, digest in previous["outputs"].items())):
-                print("BTC jump inference: verified completed profile", file=sys.stderr, flush=True)
+                status = "null calibration" if null_only else "completed profile"
+                print(f"BTC jump inference: verified {status}", file=sys.stderr, flush=True)
                 return
         except (OSError, KeyError, ValueError):
             pass
@@ -652,7 +657,7 @@ def run_market(config_path, analysis_dir, out, *, jobs=1, cache=None, simulation
         directory = out / ".checkpoints" / key
         directory.mkdir(parents=True, exist_ok=True)
         print(f"BTC jump inference: fitting {len(panel):,} trades", file=sys.stderr, flush=True)
-        summary, tables = analyze_panel(panel, config, jobs=jobs,
+        summary, tables = analyze_panel(panel, config, profile=not null_only, jobs=jobs,
                                         progress=lambda message: print(message, file=sys.stderr, flush=True),
                                         checkpoint=partial(_checkpoint_draws, directory, sha256),
                                         publish_null=publish)
@@ -667,10 +672,11 @@ def main(argv=None):
     parser.add_argument("--cache", type=Path, help="normalized Deribit and FRED cache directory")
     parser.add_argument("--simulations-dir", type=Path, help="known-design WP2 simulation results")
     parser.add_argument("--jobs", default=1, type=int)
+    parser.add_argument("--null-only", action="store_true", help="Calibrate the null and defer bootstrap intervals for nonzero jump shares")
     args = parser.parse_args(argv)
     try:
         run_market(args.config.resolve(), args.analysis_dir.resolve(), args.out_dir.resolve(), jobs=args.jobs,
-                   cache=args.cache, simulations=args.simulations_dir)
+                   cache=args.cache, simulations=args.simulations_dir, null_only=args.null_only)
     except (OSError, ValueError, KeyError) as error:
         parser.exit(1, f"BTC jump inference: {error}\n")
 
