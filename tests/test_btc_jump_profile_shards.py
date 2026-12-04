@@ -154,3 +154,14 @@ def test_parallel_observed_prepare_has_same_point_keys(toy, monkeypatch, tmp_pat
     assert pending["frozen_generator_available"].all()
     assert not pending["bootstrap_timing_available"].any()
     assert shards.read_checked(progress / "initial_observed_lr.json")["source"] == "full_frozen_observed_plan"
+
+    from src.btc_jump_profile_points import prepare_points
+
+    points = tmp_path / "early-positive"
+    early_bundle = shards._check_bundle(early, None)
+    results = prepare_points(early_bundle, progress / "initial_observed_lr.json", points, [.15, .25], 2)
+    assert all(result["fit_success"] for result in results)
+    for result, expected_point in zip(results, expected["points"][1:]):
+        packet = shards.read_checked(points / f"{result['share']:g}" / "plan.json")
+        assert result["point_sha256"] == shards._point_key(expected, expected_point)
+        assert result["point_sha256"] == shards._point_key(packet, packet["points"][0])
