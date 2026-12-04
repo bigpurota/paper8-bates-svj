@@ -139,6 +139,20 @@ def test_synthetic_profile_and_both_bootstrap_refits(toy, monkeypatch, tmp_path)
     out = tmp_path / "btc_jump_inference"
     arguments = ["--config", str(config_path), "--analysis-dir", str(tmp_path), "--out-dir", str(out)]
     bootstrap = inference._bootstrap
+
+    def verify_observed_before_null(panel, share, *args):
+        from src.fit_progress import read_checked
+
+        if share == 0:
+            observed = read_checked(out / "observed_fit_preliminary.json")
+            assert observed["status"] == "preliminary_unbootstrapped"
+            assert observed["observed_lr"] >= 0
+            assert [row["model"] for row in observed["fits"]] == ["SV", "SVJD"]
+            assert all(set(row) == {"model", "success", "sse", "loglik", "sigma_v"} for row in observed["fits"])
+            assert not ({"p_value", "q", "observed_free_svjd_share"} & observed.keys())
+        return bootstrap(panel, share, *args)
+
+    monkeypatch.setattr(inference, "_bootstrap", verify_observed_before_null)
     assert inference.main([*arguments, "--null-only"]) is None
     null_only = json.loads((out / "jump_inference.json").read_text())
     assert null_only["profile_status"] == "not_requested"

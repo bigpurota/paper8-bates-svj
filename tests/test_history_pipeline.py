@@ -22,7 +22,7 @@ def test_queue_respects_coverage_and_uses_history_cache_cli(tmp_path, monkeypatc
     (cache / launcher.AVAILABILITY_FILE).write_text(json.dumps({"status": coverage_status, "counts": {}}))
     invoked = []
 
-    def stage(name, module, *arguments):
+    def stage(name, module, *arguments, environment=None):
         invoked.append((name, module, arguments))
         if name == "forward-audit":
             path = Path(arguments[-1])
@@ -35,7 +35,7 @@ def test_queue_respects_coverage_and_uses_history_cache_cli(tmp_path, monkeypatc
     validation.write_text(json.dumps({"speedup": {"SV": 2.0, "SVJD": 2.1}}))
     args = SimpleNamespace(cache=cache, data_dir=tmp_path, probe_report=tmp_path / "probe.json",
                            unavailable_evidence=tmp_path / "source-evidence.json", reuse_cache=False,
-                           normalize_official=False, early_exact_probe=None, uwa=None, summary_dir=None, cuda_jobs=3,
+                           normalize_official=False, early_exact_probe=None, uwa=None, uwa_reader=None, summary_dir=None, cuda_jobs=3,
                            cuda_validation=validation if cuda else None, cuda_memory_mib=4096, cuda_device=0,
                            simulations=tmp_path / "simulations", jobs=4, stages=("jump", "analysis", "sensitivity"))
     if coverage_status == "preliminary":

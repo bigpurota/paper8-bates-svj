@@ -8,8 +8,9 @@ import argparse
 import fcntl
 import hashlib
 import json
-from concurrent.futures import ProcessPoolExecutor
+from concurrent.futures import ProcessPoolExecutor, as_completed
 from contextlib import ExitStack
+from dataclasses import asdict
 from functools import partial
 from itertools import batched
 from datetime import datetime, timezone
@@ -29,6 +30,7 @@ from .analysis_tables import (
     ACTIVE, CIR_PARAMETERS, cir_rows, figure3, format_number, option_row,
     paper_comparison, read_figure3, residual_cells, return_comparison, variance_intervals,
 )
+from .fit_progress import fit_row, json_digest, read_checked, write_checked, write_fit_progress
 from .historical_design import (
     AVAILABILITY_FILE, COMPARISON_CONFIG, COVERAGE_FILE, FIELDS_BY_YEAR_FILE, HISTORICAL_CONFIG, HISTORICAL_READY,
     KNOWN_SIMULATION_DESIGN, archive_coverage, check_historical_snapshot, expected_windows, historical, market_cache,
@@ -354,7 +356,7 @@ def _bootstrap_draw(sample, *, starts, cir_models, first, block_length, year_day
     return results
 
 
-def bootstrap_parameters(panel, fitted, fit, resample, fit_cir, config, year_days, cir, *, jobs=1):
+def bootstrap_parameters(panel, fitted, fit, resample, fit_cir, config, year_days, cir, *, jobs=1, checkpoint=None):
     """Refit each whole-week draw once, preserving draw order and block seams."""
     bootstrap = config["estimation"]["bootstrap"]
     repetitions = bootstrap["repetitions"]
@@ -366,15 +368,53 @@ def bootstrap_parameters(panel, fitted, fit, resample, fit_cir, config, year_day
         samples = resample(panel, repetitions=repetitions, block_length_weeks=block, seed=config["seed"])
         worker = partial(_bootstrap_draw, starts=starts, cir_models={m for m in cir if cir[m] is not None},
                          first=panel.day.min(), block_length=block, year_days=year_days, fit=fit, fit_cir=fit_cir)
+        bank = None
+        if checkpoint is not None:
+            folder, inputs_key = checkpoint
+            key = json_digest({"fit_inputs": inputs_key, "starts": {name: asdict(value) for name, value in starts.items()},
+                               "cir_models": sorted(worker.keywords["cir_models"])})
+            bank = folder / key
+            bank.mkdir(parents=True, exist_ok=True)
+
+        def persist(index, result):
+            if bank is not None:
+                serializable = {model: [list(map(float, values)), None if gap is None else list(map(float, gap))]
+                                for model, (values, gap) in result.items()}
+                write_checked(bank / f"draw-{index:04d}.json", {"key": key, "draw": index, "result": serializable})
+
         with ExitStack() as stack:
-            dispatch = map if jobs == 1 else stack.enter_context(ProcessPoolExecutor(max_workers=jobs)).map
+            executor = None if jobs == 1 else stack.enter_context(ProcessPoolExecutor(max_workers=jobs))
             # Keep the full set of resampled trade panels out of the parent process's memory.
-            for batch in batched(samples, 2 * jobs):
-                for draw in dispatch(worker, batch):
+            for batch in batched(enumerate(samples), 2 * jobs):
+                completed, pending = {}, {}
+                for index, sample in batch:
+                    if bank is not None:
+                        try:
+                            saved = read_checked(bank / f"draw-{index:04d}.json")
+                            if saved["key"] == key and saved["draw"] == index:
+                                completed[index] = saved["result"]
+                                continue
+                        except (OSError, ValueError, KeyError, TypeError):
+                            pass
+                    if executor is None:
+                        result = worker(sample)
+                        persist(index, result)
+                        completed[index] = result
+                    else:
+                        pending[executor.submit(worker, sample)] = index
+                for future in as_completed(pending):
+                    index = pending[future]
+                    result = future.result()
+                    persist(index, result)
+                    completed[index] = result
+                for index, _ in batch:
+                    draw = completed[index]
                     for model, (values, gap) in draw.items():
                         estimates[model].append(values)
                         if gap is not None:
                             gaps[model].append(gap)
+                    if bank is not None and ((index + 1) % 20 == 0 or index + 1 == repetitions):
+                        print(f"WP4 weekly bootstrap: {index + 1}/{repetitions} draws saved or restored", flush=True)
     return estimates, gaps, repetitions
 
 
@@ -461,7 +501,8 @@ def write_markdown(path, comparison, n_trades, dates):
 
 
 def analyze(panel_result, config, reference, out, *, factory, fit, fit_cir, resample,
-            digitized=None, longer_series=None, table1_maxdiff=None, panel_simulations=None, return_tables=(None, None), jobs=1):
+            digitized=None, longer_series=None, table1_maxdiff=None, panel_simulations=None, return_tables=(None, None),
+            jobs=1, fit_progress=None, bootstrap_checkpoint=None):
     """Write WP4 outputs for an already materialized primary option panel."""
     start = perf_counter()
     frame = panel_result.panel.reset_index(drop=True)
@@ -482,7 +523,15 @@ def analyze(panel_result, config, reference, out, *, factory, fit, fit_cir, resa
         start = finish
 
     panel = option_panel(frame, factory)
-    fitted = {model: fit(panel, model) for model in models}
+    dates = np.unique(panel.day)
+    fitted, preliminary = {}, []
+    for model in models:
+        result = fit(panel, model)
+        fitted[model] = result
+        if fit_progress is not None:
+            preliminary.append(fit_row(model, result, result.sse, with_sigma_v="sigma_v" in ACTIVE[model]))
+            fit_progress(preliminary, dates=dates, n_trades=len(frame))
+            print(f"WP4 preliminary market fit: {model}, success={result.success}", flush=True)
     rows = [option_row(model, result, len(frame)) for model, result in fitted.items()]
     for model, result in fitted.items():
         check(f"fit_{model}", result.success, result.message)
@@ -518,7 +567,8 @@ def analyze(panel_result, config, reference, out, *, factory, fit, fit_cir, resa
         # WP3 estimates the physical mean-reversion rate, starting at its CIR fit.
         params["beta"] = float(svjd_cir.beta)
         (out / "option_params_svjd.yaml").write_text(yaml.safe_dump(params), encoding="utf-8")
-    boot, gaps, repetitions = bootstrap_parameters(panel, fitted, fit, resample, fit_cir, config, year_days, cir, jobs=jobs)
+    boot, gaps, repetitions = bootstrap_parameters(panel, fitted, fit, resample, fit_cir, config, year_days, cir,
+                                                  jobs=jobs, checkpoint=bootstrap_checkpoint)
     for row in rows:
         model = row["model"]
         if model in boot:
@@ -639,6 +689,9 @@ def run_market(config_path, out, simulations, forward_audit, returns_directory, 
                 verified_stage_file(out, ("timeseries",), f"timeseries/{name}", [config_path]))
         return_paths.append(path if path is not None and path.is_file() else None)
     inputs.update(path for path in return_paths if path is not None)
+    cuda_provenance = out / "cuda_provenance.json"
+    if cuda_provenance.is_file():
+        inputs.add(cuda_provenance)
     initial_hashes = {path: sha256(path) for path in sorted(inputs)}
     input_hashes = {str(path.relative_to(ROOT) if path.is_relative_to(ROOT) else path): digest
                     for path, digest in initial_hashes.items()}
@@ -651,10 +704,18 @@ def run_market(config_path, out, simulations, forward_audit, returns_directory, 
         fcntl.flock(lock, fcntl.LOCK_EX)
         analysis_manifest = out / "analysis_manifest.json"
         require_separate_result(analysis_manifest, config)
+        preliminary = out / "point_fit_preliminary.json"
+        require_separate_result(preliminary, config)
+        provenance = {"run_id": out.name, "sample_design": config.get("historical", {}).get("design"),
+                      "config_sha256": initial_hashes[config_path], "input_sha256": input_hashes}
+        if historical_run:
+            provenance.update(archive_status=forward_report["run_status"], archive_coverage=forward_report["archive_coverage"])
         stage = Path(stage)
         timings = analyze(panel, config, reference, stage, factory=OptionPanel, fit=fit, fit_cir=fit_cir,
                           resample=wednesday_bootstrap_panels, digitized=digitized, longer_series=series,
-                          table1_maxdiff=maxdiff, panel_simulations=panel_simulations, return_tables=return_tables, jobs=jobs)
+                          table1_maxdiff=maxdiff, panel_simulations=panel_simulations, return_tables=return_tables, jobs=jobs,
+                          fit_progress=partial(write_fit_progress, preliminary, provenance),
+                          bootstrap_checkpoint=(out / ".checkpoints/wp4", json_digest(provenance)))
         arbitration.to_csv(stage / "analysis_iv_conventions.csv", index=False)
         if any(sha256(path) != digest for path, digest in initial_hashes.items()):
             raise ValueError("WP4 inputs changed during the analysis; staged outputs were discarded")

@@ -29,6 +29,7 @@ from .estimate import (
     OptionPanel, _BOUNDS, _MODELS, _PreparedPanel, _decode, _encode,
     _fit_prepared, _gaussian_loglik, _parameter_bounds, _project_jacobian,
 )
+from .fit_progress import fit_row, write_fit_progress
 from .pricing import BatesParams, jump_variance
 
 # Dense near zero and at the edge where diffusion accounts for little variance.
@@ -461,7 +462,7 @@ def _jump_summary(frame, prepared, free, null, null_draws, alpha, started):
 
 
 def analyze_panel(frame, config, *, profile=True, jobs=1, share_grid=SHARE_GRID, max_nfev=150,
-                  progress=None, checkpoint=None, publish_null=None):
+                  progress=None, checkpoint=None, publish_null=None, fit_progress=None):
     """Fit and bootstrap a primary or sensitivity option panel on fixed support.
 
     Override the grid or optimizer budget for synthetic checks. The CLI uses
@@ -483,11 +484,27 @@ def analyze_panel(frame, config, *, profile=True, jobs=1, share_grid=SHARE_GRID,
     prepared = _PreparedPanel(panel)
     if prepared.ndays < 2 or prepared.nquotes - prepared.ndays <= len(_FREE_NAMES):
         raise InferenceUnavailable("insufficient Wednesday clusters or residual degrees of freedom for SVJD")
+
+    def publish_observed(sv, free=None, *, include_lr=False):
+        if fit_progress is None:
+            return
+        fits = [("SV", sv)]
+        if free is not None:
+            fits.append(("SVJD", free))
+        rows = []
+        for model, result in fits:
+            residuals = panel.premium_over_forward - result.fitted
+            rows.append(fit_row(model, result, residuals @ residuals))
+        fit_progress(rows, dates=prepared.days, n_trades=prepared.nquotes,
+                     observed_lr=_sum_lr(sv, free) if include_lr else None)
+
     sv = _fit_at_zero(prepared, None, max_nfev)
+    publish_observed(sv)
     if not sv.success:
         raise InferenceUnavailable("observed SV fit did not converge")
     rare, dense = _jump_starts(sv.params, prepared.scale)
     free = _fit_jump(prepared, None, (rare, dense), sv, max_nfev)
+    publish_observed(sv, free)
     if not free.success:
         raise InferenceUnavailable("observed SVJD fit did not converge")
     observed = [sv]
@@ -502,6 +519,7 @@ def analyze_panel(frame, config, *, profile=True, jobs=1, share_grid=SHARE_GRID,
             raise InferenceUnavailable("observed SVJD fit did not converge after a profile warm start")
     elif best.loglik > free.loglik:
         free = best
+    publish_observed(sv, free, include_lr=True)
 
     seeds = np.random.SeedSequence([config["seed"], 883]).spawn(repetitions)
     if not profile:
@@ -594,8 +612,11 @@ def run_market(config_path, analysis_dir, out, *, jobs=1, cache=None, simulation
     simulation_files, _ = verify_simulations(simulations or analysis_dir / "simulations", config, config_path, ROOT)
     inputs |= set(simulation_files) | {ROOT / name for name in (
         "requirements.txt", "src/btc_jump_inference.py", "src/estimate.py", "src/pricing.py", "src/analysis_panel.py",
-        "src/run_analysis.py", "src/pricing_checks.py", "src/paper_numbers.yaml",
+        "src/run_analysis.py", "src/pricing_checks.py", "src/paper_numbers.yaml", "src/fit_progress.py",
     )}
+    cuda_provenance = analysis_dir / "cuda_provenance.json"
+    if cuda_provenance.is_file():
+        inputs.add(cuda_provenance)
     input_hashes = {path: sha256(path) for path in sorted(inputs)}
     manifest_hashes = {str(path.relative_to(ROOT) if path.is_relative_to(ROOT) else path): digest
                        for path, digest in input_hashes.items()}
@@ -609,6 +630,12 @@ def run_market(config_path, analysis_dir, out, *, jobs=1, cache=None, simulation
         stage = Path(stage_dir)
         manifest_path = out / "manifest.json"
         require_separate_result(manifest_path, config)
+        preliminary = out / "observed_fit_preliminary.json"
+        require_separate_result(preliminary, config)
+        provenance = {"run_id": analysis_dir.name, "sample_design": config.get("historical", {}).get("design"),
+                      "config_sha256": input_hashes[config_path], "input_sha256": manifest_hashes}
+        if historical_run:
+            provenance.update(archive_status=archive_record["run_status"], archive_coverage=archive_record["archive_coverage"])
         try:
             previous = json.loads(manifest_path.read_text(encoding="utf-8"))
             required_outputs = {"jump_inference.json", "null_draws.csv"}
@@ -660,7 +687,7 @@ def run_market(config_path, analysis_dir, out, *, jobs=1, cache=None, simulation
         summary, tables = analyze_panel(panel, config, profile=not null_only, jobs=jobs,
                                         progress=lambda message: print(message, file=sys.stderr, flush=True),
                                         checkpoint=partial(_checkpoint_draws, directory, sha256),
-                                        publish_null=publish)
+                                        publish_null=publish, fit_progress=partial(write_fit_progress, preliminary, provenance))
         publish(summary, tables)
 
 

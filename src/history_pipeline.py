@@ -137,7 +137,7 @@ class Pipeline:
                 print(f"Waiting for archive inputs: {details}", flush=True)
             sleep(min(20, max(0, (self.cutoff - now()).total_seconds())))
 
-    def stage(self, name, module, *arguments):
+    def stage(self, name, module, *arguments, environment=None):
         if now() >= self.cutoff:
             raise TimeoutError("The stop reserve has begun")
         log = self.out / "logs" / f"{name}-{self.started:%Y%m%dT%H%M%S%f}Z.log"
@@ -148,7 +148,7 @@ class Pipeline:
         print(f"{name} → {log}", flush=True)
         try:
             with log.open("xb") as output, subprocess.Popen(command, cwd=ROOT, stdout=output, stderr=subprocess.STDOUT,
-                                                            start_new_session=True) as process:
+                                                            start_new_session=True, env=environment) as process:
                 try:
                     code = process.wait(timeout=max(0, (self.cutoff - now()).total_seconds()))
                 except subprocess.TimeoutExpired as error:
@@ -181,8 +181,12 @@ def run_queue(pipeline, args):
                              ("--early-exact-probe", args.early_exact_probe), ("--uwa", args.uwa)):
             if path is not None:
                 evidence.extend((option, path))
+        scoped_environment = None
+        if args.uwa_reader:
+            search_path = [str(args.uwa_reader.resolve()), *filter(None, [os.environ.get("PYTHONPATH")])]
+            scoped_environment = dict(os.environ) | {"PYTHONPATH": os.pathsep.join(search_path)}
         pipeline.stage("cache", "history_cache", "--data-dir", args.data_dir, "--config", config,
-                       "--probe-report", args.probe_report, "--output", cache, *evidence)
+                       "--probe-report", args.probe_report, "--output", cache, *evidence, environment=scoped_environment)
     coverage = read_json(cache / AVAILABILITY_FILE)
     pipeline.record.update(archive_status=coverage["status"], archive_counts=coverage["counts"])
     audit_arguments = ("--config", config, "--cache", cache)
@@ -282,6 +286,7 @@ def main(argv=None):
     parser.add_argument("--unavailable-evidence", type=Path)
     parser.add_argument("--early-exact-probe", type=Path)
     parser.add_argument("--uwa", type=Path)
+    parser.add_argument("--uwa-reader", type=Path, help="Optional Python package directory used only by the archive reader")
     parser.add_argument("--summary-dir", type=Path, help="Write the final source summary and request receipt here")
     parser.add_argument("--wait-file", type=Path, action="append", default=[])
     parser.add_argument("--wait-pid", type=int, action="append", default=[])

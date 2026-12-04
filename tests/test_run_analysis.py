@@ -1,4 +1,5 @@
 import json
+from functools import partial
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -10,6 +11,7 @@ import yaml
 
 from src.analysis_tables import return_comparison
 from src.estimate import OptionPanel, fit
+from src.fit_progress import read_checked, write_fit_progress
 from src.pricing import BatesParams, price
 from src.run_analysis import (
     ACTIVE, analyze, main, option_panel, original_iv_summary, sha256, stability_wald,
@@ -60,9 +62,16 @@ def test_known_panel_through_wp4_tables_and_bates_figure(tmp_path):
     dates = np.array(["2025-03-05", "2025-03-12", "2025-03-19", "2025-03-26", "2025-04-02",
                       "2025-04-09", "2025-04-23", "2025-04-30", "2025-05-07"], dtype="datetime64[D]")
     calls = []
+    preview = tmp_path / "point_fit_preliminary.json"
 
     def resample(data, **options):
         assert options == {"repetitions": 2, "block_length_weeks": 4, "seed": config["seed"]}
+        summary = read_checked(preview)
+        assert summary["status"] == "preliminary_unbootstrapped"
+        assert summary["n_wednesdays"] == 12
+        assert summary["n_trades"] == 48
+        assert [row["model"] for row in summary["fits"]] == config["estimation"]["models"]
+        assert all(set(row) <= {"model", "success", "sse", "loglik", "sigma_v"} for row in summary["fits"])
         sample = data.take(np.arange(4 * len(dates)), day=np.repeat(dates, 4))
         yield sample
         yield sample
@@ -74,7 +83,7 @@ def test_known_panel_through_wp4_tables_and_bates_figure(tmp_path):
 
     analyze(panel, config, reference, tmp_path, factory=OptionPanel, fit=artificial_fit,
             fit_cir=fit_cir, resample=resample, digitized=ROOT / "data/paper_digitized/figure3.csv",
-            table1_maxdiff=.0004956798)
+            table1_maxdiff=.0004956798, fit_progress=partial(write_fit_progress, preview, {"run_id": "fixture"}))
     np.testing.assert_array_equal(calls[0][0][:2], np.array([7, 14]) / 365)
     assert calls[0][1] is None
     assert calls[2][1].tolist() == [True, True, True, False, True, False, False, True]
@@ -289,3 +298,41 @@ def test_parallel_week_bootstrap_preserves_draw_order():
     config = {"estimation": {"bootstrap": {"repetitions": 3, "block_length_weeks": 2}}, "seed": 12}
     arguments = (panel, fitted, artificial_fit, wednesday_bootstrap_panels, fit_cir, config, 365, {})
     assert bootstrap_parameters(*arguments, jobs=2) == bootstrap_parameters(*arguments)
+
+
+def test_bootstrap_resumes_completed_draws_and_recomputes_corruption(tmp_path):
+    from src.estimate import wednesday_bootstrap_panels
+    from src.run_analysis import bootstrap_parameters
+    from src.vol_timeseries import fit_cir
+
+    panel = option_panel(known_panel().panel, OptionPanel)
+    fitted = {"SV": artificial_fit(panel, "SV")}
+    config = {"estimation": {"bootstrap": {"repetitions": 3, "block_length_weeks": 2}}, "seed": 12}
+    counts = []
+
+    def interrupt(panel, model, **kwargs):
+        counts.append(len(panel.day))
+        if len(counts) == 2:
+            raise KeyboardInterrupt
+        return artificial_fit(panel, model, **kwargs)
+
+    def counted(panel, model, **kwargs):
+        counts.append(len(panel.day))
+        return artificial_fit(panel, model, **kwargs)
+
+    def run(fit, key="frozen"):
+        return bootstrap_parameters(panel, fitted, fit, wednesday_bootstrap_panels, fit_cir, config, 365, {},
+                                    checkpoint=(tmp_path, key))
+
+    with pytest.raises(KeyboardInterrupt):
+        run(interrupt)
+    complete, = tmp_path.glob("*/draw-*.json")
+    assert complete.name == "draw-0000.json"
+    counts.clear()
+    expected = run(counted)
+    assert len(counts) == 2
+    complete.write_text('{"result": {}}\n')
+    counts.clear()
+    assert run(counted) == expected and len(counts) == 1
+    counts.clear()
+    assert run(counted, "changed input") == expected and len(counts) == 3

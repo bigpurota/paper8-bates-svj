@@ -32,3 +32,12 @@ python -m pytest -q tests/test_pricing.py
 The market archive, public trade inputs, and compute checkpoints are handled on the server. An uploaded source archive contains the scientific runtime and the small tracked simulation artifacts.
 
 For GPU runs, pass a same-device FP64 benchmark JSON as `--cuda-validation` and use a `cuda-` run ID. The launcher checks SV and SVJD speedups. `--cuda-jobs` bounds the worker count and `--cuda-memory-mib` caps each CuPy memory pool. The CUDA CLI checks available VRAM before fitting. The run writes its validation digest and hardware in `cuda_provenance.json` and writes live CPU/GPU dispatch counts by process under `cuda_dispatch/`. These counts measure the actual market fits. Benchmark speedups are measured on synthetic input.
+
+Install the optional packages needed by the selected server stages. The verified CUDA runtime uses `cupy-cuda12x` 14.2.0. The Hoang–Baur RDS reader uses `rdata` 1.1.0 in a separate package directory. Pass `--uwa-reader .uwa-reader` to expose it to the cache builder only.
+
+```sh
+uv pip install --python .venv/bin/python -c requirements.txt 'cupy-cuda12x==14.2.0'
+uv pip install --python .venv/bin/python -c requirements.txt --target .uwa-reader 'rdata==1.1.0'
+```
+
+`point_fit_preliminary.json` records each primary market fit as it completes. `btc_jump_inference/observed_fit_preliminary.json` records the observed SV and SVJD fits and the uncalibrated LR before the null bootstrap. Both are marked preliminary and carry the run ID, source hashes and a checkpoint checksum. WP4 resumes saved whole-week draws for identical inputs from `.checkpoints/wp4/`. The full market tables and `analysis_manifest.json` are published when the complete analysis finishes.
