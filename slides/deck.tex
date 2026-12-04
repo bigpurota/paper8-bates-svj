@@ -47,8 +47,13 @@ David S. Bates, \emph{Review of Financial Studies}, 1996\par\vfill
 \speaker{2}
 \begin{frame}{One volatility cannot fit every strike}
 \plot{smile}
+\ifdefined\historicalcontext
+\V{history.smile.scope}. Option-implied excess kurtosis \textbf{\V{us.smile.kurt_example}}.
+\source{Deribit archived trades. The benchmark uses the same implied volatility at every strike.}
+\else
 Example BTC smile implied excess kurtosis \textbf{\V{us.smile.kurt_example}}.
 \source{Run \V{run.id}, smile example. The horizontal benchmark uses the same volatility at every strike.}
+\fi
 \end{frame}
 
 \speaker{3}
@@ -95,7 +100,11 @@ SVJD & Stochastic variance and jumps \\
 Can the estimated variance series move as much as the volatility-of-variance parameter required by the smile predicts?
 \end{block}
 \begin{block}{Independent checks}
+\ifdefined\historicalcontext
+All \V{history.table1.n} published prices reproduced within \V{us.table1.maxdiff} cents. BTC uses weekly nonlinear least squares. Bates uses nonlinear generalized least squares.
+\else
 Maximum Table 1 error \V{us.table1.maxdiff} cents. In simulated data, SVC rejection rates were \V{us.sims.J.reject_svc} with jumps and \V{us.sims.SV.size} under stochastic volatility alone.
+\fi
 \end{block}
 \end{frame}
 
@@ -118,16 +127,27 @@ Free SVJD assigns \V{paper.free_jump_share} of long-run variance to jumps, with 
 \speaker{7}
 \begin{frame}{The variance distribution in the paper and in bitcoin}
 \plot[0.43]{variance}
+\ifdefined\historicalcontext
+{\small \V{history.panel}.\par
+Option-to-series volatility-of-variance ratio \textbf{\V{us.sv.ratio}}. Joint SVC test \V{us.lr.svc.p}.\par
+\V{us.jump.test_sentence}\par}
+\source{\V{history.archive} Variance divided by its sample mean. Bates, Figure 3, digitized from the scan.}
+\else
 {\small BTC option to variance-series volatility-of-variance ratio \textbf{\V{us.sv.ratio}}. Constraint test $p$ = \V{us.lr.svc.p}.\par
 \V{us.jump.test_sentence}\par
 \V{us.jump.size_sentence}\par}
 \source{Bates, Figure 3 digitized from the scan, and run \V{run.id}. Variance divided by its sample mean.}
+\fi
 \end{frame}
 
 \speaker{8}
 \begin{frame}{Evidence side by side}
 \noindent{\small\input{gen/replication_table.tex}}
+\ifdefined\historicalcontext
+\source{Bates, Tables 2 and 5. BTC panel pseudo-likelihood ranks in-sample fit. See B5 for the two-year control.}
+\else
 \source{Run \V{run.id}, paper\_vs\_us\_complete.csv.}
+\fi
 \end{frame}
 
 \speaker{9}
@@ -138,6 +158,9 @@ Free SVJD assigns \V{paper.free_jump_share} of long-run variance to jumps, with 
 DM \V{paper.t7.kurt_all} to \V{paper.t7.kurt_ex}\par
 BTC \V{us.t7.kurt_all} to \V{us.t7.kurt_ex}\par\medskip
 Each pair shows the full sample and the sample without the largest week.
+\ifdefined\historicalcontext
+\par\medskip Power under simulated Bates-scale jumps is \V{history.power.104} at 104 weeks and \V{history.power.385} at 385 weeks.
+\fi
 \column{0.65\textwidth}
 \plot{power}
 \end{columns}
@@ -146,16 +169,29 @@ Each pair shows the full sample and the sample without the largest week.
 
 \speaker{10}
 \begin{frame}{Which maturity profile does bitcoin show?}
+\ifdefined\historicalcontext
+\plot[0.59]{maturity}
+On identical strike support, \textbf{\V{history.u1.short_result}}.\par
+\V{history.u1.long_result}
+\source{\V{history.u1.coverage}. Strike truncation and convexity affect the shortest maturities.}
+\else
 \plot{maturity}
 Closest fitted model \textbf{\V{us.u1.closer_model}}. Profile errors \V{us.u1.err_best} and \V{us.u1.err_other}.
 \source{Run \V{run.id}, maturity profile. Risk-neutral excess kurtosis from option prices.}
+\fi
 \end{frame}
 
 \speaker{11}
 \begin{frame}{Which model prices best and which hedges best?}
+\ifdefined\historicalcontext
+\plot[0.53]{hedge}
+\textbf{\V{us.u2.best_price_model}} has the lowest conditional price RMSE. \textbf{\V{us.u2.best_hedge_model}} has the lowest gross hedge P\&L SD.\par
+\source{\V{history.u2.coverage}. Forecasts condition on the next forward. Hedge uses archived trades before costs.}
+\else
 \plot{hedge}
 Best pricing model \textbf{\V{us.u2.best_price_model}}. Smallest hedge error \textbf{\V{us.u2.best_hedge_model}}.
 \source{Run \V{run.id}, weekly out-of-sample pricing and delta hedge with futures.}
+\fi
 \end{frame}
 
 \speaker{12}
@@ -178,7 +214,11 @@ Two maturity bins limit the comparison across horizons. One scheduled Plaza week
 
 \speaker{13}
 \begin{frame}{Could this be overfitted?}
+\ifdefined\historicalcontext
+Panels generated with zero jumps under the original 104-Wednesday design.\par\medskip
+\else
 Panels generated with stochastic volatility and zero jumps.\par\medskip
+\fi
 \begin{tabularx}{\linewidth}{@{}Xl@{}}
 \toprule
 Diagnostic & Result \\
@@ -257,6 +297,10 @@ Exact native forward & \V{iv.native.agreement} & \V{iv.native.coverage} & \V{iv.
 \end{frame}
 
 \begin{frame}{Simulations with known truth}
+\ifdefined\historicalcontext
+\frametitle{B4. Known-design simulation diagnostics}
+The two variance-restriction results below use 20 panels per world in the original 104-Wednesday design.\par\medskip
+\fi
 \begin{tabular}{@{}ll@{}}
 \toprule
 Data-generating world & Diagnostic \\
@@ -274,14 +318,29 @@ Average free-model jump share under the synthetic SV null \V{us.sims.SV.free_sha
 \end{frame}
 
 \begin{frame}{Reading the comparison table}
+\ifdefined\historicalcontext
+\frametitle{B5. Historical panel and original two-year control}
+{\small\input{gen/history_comparison.tex}}
+\par\medskip{\small Historical fit dates \V{us.period}. Control dates \V{history.control.period}. Both use the same pricing-loss convention.}
+\source{The calendar and initial ATM scale both affect which trades pass the fixed filters.}
+\else
 The replication table tracks fit ordering, option-to-series volatility of variance, parameter stability, and the behavior of weekly returns. It pairs each comparison with the relevant methodological or market difference.
 \source{Run \V{run.id}, paper\_vs\_us\_complete.csv and the generated comparison in README.}
+\fi
 \end{frame}
 
 \begin{frame}{Parameter instability}
+\ifdefined\historicalcontext
+\frametitle{B6. Model diagnostics and archive sensitivity}
+\V{history.stability}.\par\medskip
+BTC residual volatility \V{history.residual_sd}. Bates reports about 2--8 ticks using different weights.\par\medskip
+\V{iv.variants}
+\source{The disjoint-half-year Wald test requires all half-years to be estimable.}
+\else
 Stability test across half-years $p$ = \V{us.stability.p}.\par\medskip
 Estimated structural parameters can shift while the full-sample smile remains well fitted.
 \source{Bates, Table 4, and run \V{run.id}.}
+\fi
 \end{frame}
 
 \begin{frame}{Does the estimator matter?}
@@ -311,7 +370,12 @@ Comparing futures returns and option-implied variance also requires matching the
 \end{frame}
 
 \begin{frame}{ETH robustness}
+\ifdefined\historicalcontext
+\frametitle{B11. Planned ETH robustness}
+The BTC conclusions on these slides use the primary BTC panel. The ETH replication would keep the window, expiry rule and moneyness groups and estimate its own initial ATM scale.
+\else
 Apply the fixed window, expiry rule and moneyness groups to ETH. Recalibrate only the initial ATM moneyness scale for that asset.
+\fi
 \end{frame}
 
 \end{document}

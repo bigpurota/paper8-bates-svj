@@ -1,0 +1,463 @@
+"""Build the English defense from verified historical aggregates without market downloads."""
+
+import argparse
+from decimal import Decimal
+import json
+import math
+from pathlib import Path
+import shutil
+import subprocess
+from tempfile import TemporaryDirectory
+
+from src.build_docs import (
+    PLACEHOLDER, archive_iv_values, decision_p_text, format_latex, forward_audit_values,
+    forward_variant_sentence, forward_variants, latex_macros, load_yaml, missing_values,
+    null_simulation_values, numeric, paper_values, pricing_table, primary_constrained_values,
+    primary_sensitivity_metrics, read_comparisons, read_csv, read_metadata, speech_variant,
+    timeseries_values,
+)
+from src.historical_design import COMPARISON_CONFIG, HISTORICAL_CONFIG, HISTORICAL_LABEL
+from src.fit_progress import read_checked
+from src.run_analysis import verify_preregistration
+from src.run_manifest import ROOT, run_dir, sha256
+
+
+SPEECH = ROOT / "docs/presentation/history_speech.md"
+DESIGN = ROOT / HISTORICAL_CONFIG
+COMPARISON = ROOT / COMPARISON_CONFIG
+RESULTS = ROOT / "results"
+
+
+class Evidence:
+    def __init__(self):
+        self.hashes = {}
+
+    def record(self, path, expected=None):
+        digest = sha256(path)
+        if expected is not None and digest != expected:
+            raise ValueError(f"{path} differs from its manifest")
+        if self.hashes.setdefault(path, digest) != digest:
+            raise ValueError(f"{path} changed while building the defense")
+        return path
+
+    def json(self, path):
+        return json.loads(self.record(path).read_text(encoding="utf-8"))
+
+    def outputs(self, directory, manifest, *names, key="outputs"):
+        for name in names:
+            self.record(directory / name, manifest[key][name])
+
+    def recorded_inputs(self):
+        return {str(path.relative_to(ROOT) if path.is_relative_to(ROOT) else path): digest
+                for path, digest in sorted(self.hashes.items())}
+
+
+def bound_to(manifest, path):
+    return manifest["input_sha256"].get(path.relative_to(ROOT).as_posix()) == sha256(path)
+
+
+def rows(path, key, required, **kwargs):
+    records = read_csv(path, {key, *required}, **kwargs)
+    by_key = {row[key]: row for row in records}
+    if len(records) != len(by_key):
+        raise ValueError(f"Duplicated {key} in {path}")
+    return by_key
+
+
+def market(evidence, directory, design):
+    path = directory / "analysis_manifest.json"
+    manifest = evidence.json(path)
+    audit = directory / "forward_audit/manifest.json"
+    if (manifest["run_id"] != directory.name or not bound_to(manifest, design)
+            or not bound_to(manifest, audit)):
+        raise ValueError(f"{path} does not match the requested run, configuration or audit")
+    evidence.record(audit)
+    evidence.outputs(directory, manifest, "table2.csv", "table5.csv", "table4.csv", "table4_stability.csv",
+                     "panel_calibration.csv", "speech_values.csv", "figure3_comparison.pdf", "paper_vs_us.csv")
+    fits = rows(directory / "table2.csv", "model", {"n_trades", "n_wednesdays", "lnL", "sse", "status"})
+    if set(fits) != {"BS", "DV", "DVJD", "SV", "SVJD"} or any(row["status"] != "ok" for row in fits.values()):
+        raise ValueError(f"{path} does not contain all five completed market fits")
+    panel_dims = {(int(row["n_trades"]), int(row["n_wednesdays"])) for row in fits.values()}
+    (n, weeks), = panel_dims
+    entries = rows(directory / "speech_values.csv", "key", {"value", "raw"}, allow_empty={"raw"})
+    values = {key: row["value"] for key, row in entries.items()}
+    raw = {key: row["raw"] or values[key] for key, row in entries.items()}
+    table5 = read_csv(directory / "table5.csv", {"model", "parameter", "options", "series"},
+                      allow_empty={"options", "series"})
+    sv = {row["parameter"]: row for row in table5 if row["model"] == "SV"}
+    atm, = read_csv(directory / "panel_calibration.csv", {"sigma_atm", "n_calibration_trades"})
+    ratio = numeric(sv["sigma_v"], "options") / numeric(sv["sigma_v"], "series")
+    if n != numeric(raw, "us.n_trades") or weeks != numeric(raw, "us.n_wednesdays"):
+        raise ValueError(f"{path} and speech values report different panel sizes")
+    return manifest, fits, sv, atm, ratio, values, raw
+
+
+def table(title, data):
+    lines = [r"\begin{tabularx}{\linewidth}{@{}lXX@{}}", r"\toprule",
+             " & ".join(map(format_latex, title)) + r" \\", r"\midrule"]
+    lines.extend(" & ".join(map(format_latex, row)) + r" \\" for row in data)
+    return "\n".join([*lines, r"\bottomrule", r"\end{tabularx}", ""])
+
+
+def conditional_jump_bound(evidence, root, repetitions, fitted_sv, n_weeks):
+    """Verify the portable bound alongside its source checkpoint and recompute its count."""
+    bound_path = root / "null_p_upper_bound.json"
+    snapshot_path = root / "null_snapshot.json"
+    bound, snapshot = (read_checked(evidence.record(path)) for path in (bound_path, snapshot_path))
+    for key in ("panel_sha256", "stock_key"):
+        if bound["initial"][key] != snapshot[key]:
+            raise ValueError(f"{bound_path} does not match the null snapshot")
+    if (bound["status"] != "conditional_upper_bound" or snapshot["status"] != "draw_checkpoint_only"
+            or bound["checkpoint"] != snapshot["checkpoint"]
+            or bound["initial"]["q0_point_sha256"] != snapshot["point_sha256"]
+            or bound["initial"]["stock_source_sha256"] != snapshot["source_sha256"]["src/btc_jump_inference.py"]):
+        raise ValueError(f"{bound_path} has mismatching checkpoint identities")
+    evidence.outputs(root, snapshot, "null_draws.csv", "observed_null_fit.csv", "null_variance.csv")
+    fit, = read_csv(root / "observed_null_fit.csv", {"loglik", "share_fixed"})
+    if (numeric(fit, "share_fixed") != 0
+            or not math.isclose(float(fit["loglik"]), fitted_sv, rel_tol=0, abs_tol=0.005)
+            or len(read_csv(root / "null_variance.csv", {"date", "variance"})) != n_weeks
+            or sha256(root / "null_draws.csv") != snapshot["checkpoint"]["sha256"]):
+        raise ValueError(f"{bound_path} does not match the historical SV panel")
+    draws = read_csv(root / "null_draws.csv", {"replication", "share_fixed", "lr"}, allow_empty={"lr"})
+    observed_lr = float(bound["initial"]["observed_initial_lr"])
+    tolerance = float(bound["threshold_tolerance"])
+    valid = [float(row["lr"]) for row in draws if row["lr"] and math.isfinite(float(row["lr"]))]
+    failures = repetitions - len(valid)
+    larger = sum(lr >= observed_lr - tolerance for lr in valid)
+    numerator, denominator = 1 + failures + larger, 1 + repetitions
+    expected = {"repetitions": repetitions, "completed": len(valid), "failures": failures,
+                "exceedances_at_initial_lr": larger, "p_upper_bound": numerator / denominator}
+    if (len(draws) != repetitions or [int(row["replication"]) for row in draws] != list(range(1, denominator))
+            or any(float(row["share_fixed"]) != 0 for row in draws)
+            or not math.isfinite(observed_lr) or observed_lr < 0 or tolerance != 1e-8
+            or any(bound[key] != value for key, value in expected.items())):
+        raise ValueError(f"{bound_path} does not reproduce from the archived draws")
+    if bound["minimum_completion_met"] is not True:
+        return None
+    return numerator, denominator
+
+
+def inference(evidence, directory, config, values, raw, recovery, bound_dir, fitted_sv):
+    status = {"svc": "pending", "btc_jump": "pending", "speech_variant": None}
+    values.update({
+        "us.lr.svc.p": "pending",
+        "us.jump.test_sentence": "The separate BTC jump-presence test is pending.",
+        "us.jump.size_sentence": (
+            "Constrained BTC jump size remains unidentified because simulation recovery failed."
+            if recovery.get("size_identification_status") == "failed"
+            else "The constrained BTC jump size awaits both identification gates."
+        ),
+        "us.jump.profile_sentence": "The BTC jump-share profile is pending.",
+        "us.jump.free_share_sentence": "The observed BTC jump-share comparison is pending.",
+        "us.answer_sentence": "Option-implied variance is more volatile than its weekly series suggests. The joint restriction test is pending.",
+    })
+    sensitivity = directory / "forward_sensitivity"
+    stage = sensitivity / "manifest.json"
+    primary = {}
+    if stage.is_file():
+        record = evidence.json(stage)
+        if record.get("sample_design") != HISTORICAL_LABEL or not all(
+                bound_to(record, path) for path in (DESIGN, directory / "forward_audit/manifest.json")):
+            raise ValueError(f"{stage} belongs to another panel")
+        evidence.outputs(sensitivity, record, "r3_r9.csv", "variants.csv")
+        primary = primary_sensitivity_metrics(directory)
+        p = primary.get(("R7", "svc_p"))
+        if p is not None:
+            threshold = Decimal(str(config["speech"]["variant_a"]["p_max_exclusive"]))
+            text = decision_p_text(p, threshold)
+            values["us.lr.svc.p"], raw["us.lr.svc.p"] = f"p = {text}", str(p)
+            variant = speech_variant(values, raw, config)
+            status.update(svc="calibrated", speech_variant=variant, svc_p=str(p))
+            values["us.answer_sentence"] = (
+                "The joint SVC test rejects equality. Option-implied volatility of variance exceeds the weekly-series estimate."
+                if variant == "A" else "The historical panel does not meet the two preset criteria for the Bates SVC result."
+            )
+    values["iv.variants"] = forward_variant_sentence(forward_variants(directory)) if stage.is_file() else (
+        "Calibrated sensitivity across forward definitions is pending."
+    )
+    jump_dir = directory / "btc_jump_inference"
+    stage = jump_dir / "manifest.json"
+    if stage.is_file():
+        record = evidence.json(stage)
+        if (record.get("sample_design") != HISTORICAL_LABEL or record["run_id"] != directory.name
+                or not all(bound_to(record, path) for path in (DESIGN, directory / "forward_audit/manifest.json"))):
+            raise ValueError(f"{stage} belongs to another panel")
+        evidence.outputs(jump_dir, record, "jump_inference.json")
+        jump = evidence.json(jump_dir / "jump_inference.json")
+        if jump.get("status") == "ok" and jump.get("calibration_source") == "observed_btc_panel":
+            if jump["config_sha256"] != sha256(DESIGN):
+                raise ValueError(f"{stage} has a different historical design")
+            p_value = numeric({"p": str(jump["p_value"])}, "p")
+            cutoff = Decimal(str(config["reporting"]["jump_test_alpha"]))
+            reject = p_value < cutoff
+            if not 0 <= p_value <= 1 or jump.get("jump_test_rejects") is not reject:
+                raise ValueError(f"{stage} reports an inconsistent jump test")
+            status.update(btc_jump="calibrated", btc_jump_p=str(p_value))
+            action = "rejects" if reject else "does not reject"
+            values["us.jump.test_sentence"] = (
+                f"The separate BTC bootstrap {action} zero jump intensity (p = {decision_p_text(p_value, cutoff)})."
+            )
+            if recovery.get("size_identification_status") == "passes":
+                constrained = primary_constrained_values(primary)
+                values["us.jump.size_sentence"] = "The constrained BTC jump size remains unreported."
+                if reject and recovery.get("constrained_size_recovery_passes") is True and {
+                        "us.svjdc.lam", "us.svjdc.delta"} <= constrained.keys():
+                    values["us.jump.size_sentence"] = (
+                        f"The constrained model estimates {constrained['us.svjdc.lam']} jumps per year "
+                        f"with {constrained['us.svjdc.delta']} dispersion."
+                    )
+    if status["btc_jump"] == "pending" and bound_dir is not None:
+        repetitions = config["reporting"]["calibration"]["repetitions"]
+        bound = conditional_jump_bound(evidence, bound_dir, repetitions, fitted_sv, int(raw["us.n_wednesdays"]))
+        if bound is not None:
+            numerator, denominator = bound
+            values["us.jump.test_sentence"] = (
+                f"The BTC bootstrap has a conditional upper bound p ≤ {numerator}/{denominator}, "
+                "assuming successful final inference on the frozen CPU panel."
+            )
+            status.update(btc_jump="conditional_upper_bound", btc_jump_p_upper=f"{numerator}/{denominator}")
+    values["us.jump.presence_sentence"] = values["us.jump.test_sentence"]
+    return status
+
+
+def upgrade_values(evidence, directory, history, values):
+    u1 = RESULTS / "wp5-u1-historical"
+    manifest = evidence.json(u1 / "u1_manifest.json")
+    if (manifest["wp4_run_id"] != directory.name
+            or manifest["inputs"]["analysis_manifest.json"] != sha256(directory / "analysis_manifest.json")):
+        raise ValueError("The U1 maturity result refers to another historical fit")
+    evidence.outputs(u1, manifest, "maturity_profile.csv", "maturity_excess_kurtosis.pdf")
+    profiles = rows(u1 / "maturity_profile.csv", "maturity_band", {
+        "common_strips", "wide_common_strips", "common_market_excess_kurtosis",
+        "common_flat_iv_excess_kurtosis", "sv_excess_kurtosis_mae", "svjd_excess_kurtosis_mae"})
+    paired = sum(int(row["common_strips"]) for row in profiles.values())
+    wide = sum(int(row["wide_common_strips"]) for row in profiles.values())
+    better = {band: min(("sv", "svjd"), key=lambda model: numeric(row, f"{model}_excess_kurtosis_mae")).upper()
+              for band, row in profiles.items()}
+    later = [model for band, model in better.items() if int(band.split("–")[0]) >= 7]
+    later_wins = sum(model == "SVJD" for model in later)
+    short = profiles["0–2"]
+    values.update({
+        "history.u1.short_result": f"{better['0–2']} is closer at 0–2 days",
+        "history.u1.long_result": f"SVJD has lower absolute kurtosis error in {later_wins} of {len(later)} bands from seven days onward.",
+        "history.u1.levels": (f"Market excess kurtosis {numeric(short, 'common_market_excess_kurtosis'):.2f} at 0–2 days "
+                              f"and {numeric(profiles['183–365'], 'common_market_excess_kurtosis'):.2f} at 183–365 days."),
+        "history.u1.coverage": f"{paired:,} common expiry-date strips; {wide} pass the wide-strike rule",
+        "history.u1.short_market": f"{numeric(short, 'common_market_excess_kurtosis'):.2f}",
+        "history.u1.short_flat": f"{numeric(short, 'common_flat_iv_excess_kurtosis'):.2f}",
+        "history.u1.wide": wide,
+    })
+    smile_dir = RESULTS / "wp5-u1-smile"
+    smile_manifest = evidence.json(smile_dir / "smile_manifest.json")
+    if smile_manifest["inputs"]["deribit_trades.parquet"] != manifest["inputs"]["deribit_trades.parquet"]:
+        raise ValueError("The smile example refers to another historical cache")
+    evidence.outputs(smile_dir, smile_manifest, "smile_example_summary.csv", "smile_example.pdf")
+    smile, = read_csv(smile_dir / "smile_example_summary.csv", {
+        "symbol_chain", "trade_date_utc", "n_trades", "n_distinct_strikes", "market_strip_excess_kurtosis"})
+    values.update({
+        "history.smile.scope": f"{smile['symbol_chain']}, {smile['trade_date_utc']}, {int(smile['n_distinct_strikes'])} strikes",
+        "history.smile.trades": f"{int(smile['n_trades']):,}",
+        "us.smile.kurt_example": f"{numeric(smile, 'market_strip_excess_kurtosis'):.2f}",
+    })
+    u2 = directory / "upgrades/u2"
+    manifest = evidence.json(u2 / "manifest.json")
+    if (manifest["status"] != "complete" or manifest["conditional_on_target_forward"] is not True
+            or manifest["sample_design"] != HISTORICAL_LABEL
+            or history["input_sha256"][f"results/{directory.name}/forward_audit/manifest.json"] not in
+            (digest for name, digest in manifest["input_sha256"].items()
+             if name.endswith(f"/{directory.name}/forward_audit/manifest.json"))):
+        raise ValueError("The U2 pricing and hedge results refer to another historical design")
+    evidence.outputs(u2, manifest, "oos_pricing.csv", "oos_hedge.csv", "oos_hedge.pdf")
+    prices = rows(u2 / "oos_pricing.csv", "model", {"quotes", "wednesdays", "rmse_ticks", "rmse_iv_pp"})
+    hedges = rows(u2 / "oos_hedge.csv", "model", {"pairs", "wednesdays", "sd_btc"})
+    winner = min(prices, key=lambda model: numeric(prices[model], "rmse_ticks"))
+    hedge_winner = min(prices, key=lambda model: numeric(hedges[model], "sd_btc"))
+    price = prices[winner]
+    hedge = hedges[hedge_winner]
+    values.update({
+        "us.u2.best_price_model": winner, "us.u2.best_hedge_model": hedge_winner,
+        "history.u2.coverage": (f"{int(price['quotes']):,} forecast quotes across {price['wednesdays']} weeks; "
+                                f"{int(hedge['pairs']):,} hedge pairs across {hedge['wednesdays']} weeks"),
+        "history.u2.prices": " / ".join(f"{numeric(prices[model], 'rmse_ticks'):.2f}" for model in ("BS", "SV", "SVJD")),
+        "history.u2.iv": " / ".join(f"{numeric(prices[model], 'rmse_iv_pp'):.2f}" for model in ("BS", "SV", "SVJD")),
+        "history.u2.hedges": " / ".join(f"{numeric(hedges[model], 'sd_btc'):.6f}" for model in ("BS", "SV", "SVJD")),
+        "history.u2.unhedged": f"{numeric(hedges['unhedged'], 'sd_btc'):.6f}",
+    })
+    return {"smile": smile_dir / "smile_example.pdf", "maturity": u1 / "maturity_excess_kurtosis.pdf",
+            "hedge": u2 / "oos_hedge.pdf"}
+
+
+def build(main_id, control_id, output, bound_dir=None):
+    history_dir, control_dir = run_dir(main_id), run_dir(control_id)
+    evidence = Evidence()
+    for path in verify_preregistration(DESIGN, ROOT):
+        evidence.record(path)
+    config, comparison_config = map(load_yaml, (DESIGN, COMPARISON))
+    history, fits, sv, atm, ratio, values, raw = market(evidence, history_dir, DESIGN)
+    _, control_fits, control_sv, control_atm, control_ratio, control, _ = market(evidence, control_dir, COMPARISON)
+    if history["sample_design"] != HISTORICAL_LABEL:
+        raise ValueError(f"{history_dir} is not the historical design")
+    audit = evidence.json(history_dir / "forward_audit/manifest.json")
+    if audit["decision"] != "supported":
+        raise ValueError("The historical convention audit is not supported")
+    evidence.outputs(history_dir / "forward_audit", audit, "data_audit.csv", "checks.csv", key="output_sha256")
+    archive = history["archive_coverage"]
+    values.update(paper_values())
+    values.update(read_metadata())
+    values.update(archive_iv_values(history_dir, config))
+    values.update(forward_audit_values(history_dir, config))
+    values.update({
+        "run.id": history_dir.name, "run.path": "history",
+        "history.panel": f"{values['us.n_trades']} trades on {values['us.n_wednesdays']} Wednesdays, {values['us.period']}",
+        "history.archive": (f"{archive['archived_windows']:,}/{archive['expected_windows']:,} scheduled windows archived. "
+                            f"{archive['documented_unavailable_windows']:,} documented unavailable."),
+        "history.control.period": control["us.period"],
+        "history.schedule.start": config["sample"]["start_date"],
+        "history.atm": f"{numeric(atm, 'sigma_atm'):.2%}",
+        "history.atm.n": f"{int(atm['n_calibration_trades']):,}",
+        "history.control.atm": f"{numeric(control_atm, 'sigma_atm'):.3%}",
+        "history.control.atm.n": f"{int(control_atm['n_calibration_trades']):,}",
+        "history.control.panel": f"{control['us.n_trades']} trades on {control['us.n_wednesdays']} Wednesdays",
+        "history.control.ratio": f"{control_ratio:.2f}",
+        "history.sv.halflives": f"{numeric(sv['half_life_months'], 'options'):.2f} and {numeric(sv['half_life_months'], 'series'):.2f}",
+        "history.paper.halflives": f"{values['paper.sv.options_half_life']} and {values['paper.sv.series_half_life']}",
+        "us.cv1.p": "Pending",
+    })
+    fits_diff = (numeric(fits["SV"], "lnL") - numeric(fits["DVJD"], "lnL"))
+    reduction = 1 - numeric(fits["SVJD"], "sse") / numeric(fits["SV"], "sse")
+    control_reduction = 1 - numeric(control_fits["SVJD"], "sse") / numeric(control_fits["SV"], "sse")
+    values["history.sv.fitgap"] = f"{fits_diff:,.1f}"
+    values["history.sv.sse_gain"] = f"{reduction:.1%}"
+    half_years = [row for row in read_csv(history_dir / "table4.csv", {"period", "model", "status"})
+                  if row["period"] != "full_sample" and row["model"] == "SV"]
+    small = sum(row["status"] == "insufficient_sample" for row in half_years)
+    statuses = rows(history_dir / "table4_stability.csv", "model", {"status"})
+    if statuses["SV"]["status"] == "incomplete_halves":
+        values["history.stability"] = (f"Historical half-year stability tests are incomplete. "
+                                       f"{small} of {len(half_years)} SV subperiods are too sparse")
+    else:
+        values["history.stability"] = f"Historical half-year stability test status is {statuses['SV']['status']}"
+    paper = {row["id"]: row for row in read_comparisons(history_dir)}
+    values["history.residual_sd"] = paper["R10"]["ours"].split(";")[0].replace("тиков", "ticks")
+
+    recovery_dir = RESULTS / "constrained_recovery"
+    record = evidence.json(recovery_dir / "run_manifest.json")
+    evidence.outputs(recovery_dir, record, "identification.json", "frequency_size.csv", key="output_sha256")
+    recovery = evidence.json(recovery_dir / "identification.json")
+    if recovery["config_sha256"] != sha256(COMPARISON) or record["config_sha256"] != sha256(COMPARISON):
+        raise ValueError("Known-design recovery must refer to the original two-year configuration")
+    values.update(null_simulation_values(RESULTS, comparison_config, recovery))
+    status = inference(evidence, history_dir, config, values, raw, recovery, bound_dir, float(fits["SV"]["lnL"]))
+
+    sources = upgrade_values(evidence, history_dir, history, values)
+    power = RESULTS / "timeseries"
+    for name in ("power.csv", "power_design.csv", "power.png"):
+        evidence.record(power / name)
+    values.update({key: value for key, value in timeseries_values(RESULTS).items() if key.startswith("us.power.")})
+    returns = evidence.record(RESULTS / "historical_sources/weekly_futures/table7.csv")
+    moments = {row["sample"]: row for row in read_csv(returns, {"series", "sample", "excess_kurtosis", "n"})
+               if row["series"] == "BTC_futures"}
+    for sample, tag in (("all", "all"), ("without_largest_week", "ex")):
+        values[f"us.t7.kurt_{tag}"] = f"{numeric(moments[sample], 'excess_kurtosis'):.2f}"
+    values["history.returns.n"] = moments["all"]["n"]
+    values["history.returns.outlier"] = moments["without_largest_week"]["excluded_date_end"].split()[0]
+    for weeks in ("104", "385"):
+        values[f"history.power.{weeks}"] = values[f"us.power.T{weeks}"]
+    sources.update(variance=history_dir / "figure3_comparison.pdf", power=power / "power.png")
+    pricing = RESULTS / "pricing/table1_fourier.csv"
+    evidence.record(pricing)
+    prices = read_csv(pricing, {"within_tolerance"})
+    if len(prices) != 25 or any(row["within_tolerance"].lower() != "true" for row in prices):
+        raise ValueError("The Table 1 Fourier benchmark must pass all 25 prices")
+    values["history.table1.n"] = len(prices)
+    benchmark, values["us.table1.maxdiff"] = pricing_table(pricing.parent)
+
+    comparison_table = table(("Measure", "Bates DM options", "Historical BTC"), [
+        ("Pseudo-likelihood ranking", paper["R3"]["paper"], values["us.lnL.ranking_text"]),
+        ("SV volatility of variance", "0.285 options / 0.140 series",
+         f"{values['us.sv.sigma_v_options']} options / {values['us.sv.sigma_v_series']} series"),
+        ("Option-to-series ratio", f"{values['paper.sv.ratio']:.2f}×", f"{ratio:.2f}×"),
+        ("SV half-lives (months)", values["history.paper.halflives"], values["history.sv.halflives"]),
+        ("Joint SVC restriction", f"p {values['paper.svc.p']}", values["us.lr.svc.p"]),
+        ("Separate BTC presence test", "See Bates's joint test", {
+            "pending": "Pending", "calibrated": f"p = {status.get('btc_jump_p')}",
+            "conditional_upper_bound": f"Conditional p ≤ {status.get('btc_jump_p_upper')}",
+        }[status["btc_jump"]]),
+    ])
+    control_table = table(("Measure", "Historical BTC", "Original two-year BTC"), [
+        ("Market fit", values["history.panel"].split(", " + values["us.period"])[0], values["history.control.panel"]),
+        ("Initial ATM scale", f"{values['history.atm']} from {values['history.atm.n']} trades",
+         f"{values['history.control.atm']} from {values['history.control.atm.n']} trades"),
+        ("Model fit order", values["us.lnL.ranking_text"], control["us.lnL.ranking_text"]),
+        ("SV volatility-of-variance ratio", f"{ratio:.2f}×", f"{control_ratio:.2f}×"),
+        ("SV half-lives (months)", values["history.sv.halflives"],
+         f"{numeric(control_sv['half_life_months'], 'options'):.2f} and {numeric(control_sv['half_life_months'], 'series'):.2f}"),
+        ("SVJD SSE improvement over SV", f"{reduction:.2%}", f"{control_reduction:.2%}"),
+    ])
+
+    template = evidence.record(ROOT / "slides/deck.tex")
+    speech = evidence.record(SPEECH).read_text(encoding="utf-8")
+    missing_values(PLACEHOLDER.findall(speech), values)
+    speech = PLACEHOLDER.sub(lambda match: str(values[match[1]]), speech).replace(" · \n", "\n")
+    for path in (Path(__file__), ROOT / "src/build_docs.py", ROOT / "src/paper_numbers.yaml",
+                 ROOT / "slides/meta.yaml"):
+        evidence.record(path)
+
+    output.mkdir(parents=True, exist_ok=True)
+    with TemporaryDirectory(prefix=".history-defense-", dir=output) as name:
+        work = Path(name)
+        slides = work / "slides"
+        gen = slides / "gen"
+        gen.mkdir(parents=True)
+        figures = work / "results/history"
+        figures.mkdir(parents=True)
+        for key, path in sources.items():
+            filename = key + path.suffix
+            values[f"figure.{key}"] = filename
+            shutil.copyfile(path, figures / filename)
+        (gen / "values.tex").write_text("\\def\\historicalcontext{1}\n" + latex_macros(values), encoding="utf-8")
+        for filename, content in (("table1", benchmark), ("replication_table", comparison_table),
+                                  ("history_comparison", control_table)):
+            (gen / f"{filename}.tex").write_text(content, encoding="utf-8")
+        shutil.copyfile(template, slides / "deck.tex")
+        pdf = slides / "Paper8_Defense.pdf"
+        for _ in range(2):
+            result = subprocess.run(
+                ["xelatex", "-interaction=nonstopmode", "-halt-on-error", "-jobname=Paper8_Defense", "deck.tex"],
+                cwd=slides, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, check=False,
+            )
+            if result.returncode:
+                raise RuntimeError(result.stdout)
+        for path, digest in list(evidence.hashes.items()):
+            evidence.record(path, digest)
+        log = pdf.with_suffix(".log").read_text(encoding="utf-8")
+        warnings = [line for line in log.splitlines() if "Overfull" in line or "Missing character" in line]
+        if warnings:
+            raise ValueError("Check slide layout and fonts: " + "\n".join(warnings))
+        (slides / "SPEECH_EN.md").write_text(speech, encoding="utf-8")
+        manifest = {
+            "history_run": main_id, "original_control_run": control_id, "inference": status,
+            "input_sha256": evidence.recorded_inputs(),
+            "output_sha256": {name: sha256(slides / name) for name in (pdf.name, "SPEECH_EN.md")},
+        }
+        (slides / "manifest.json").write_text(json.dumps(manifest, indent=2, sort_keys=True) + "\n", encoding="utf-8")
+        for name in (pdf.name, "SPEECH_EN.md", "manifest.json"):
+            (slides / name).replace(output / name)
+    return status
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--historical-run", default="cuda-btc-historical-20261204")
+    parser.add_argument("--original-control", default="cuda-btc-comparison-20261204")
+    parser.add_argument("--output", type=Path)
+    parser.add_argument("--null-bound-dir", type=Path, help="Verified conditional CPU bound and null snapshot")
+    args = parser.parse_args()
+    output = args.output or run_dir(args.historical_run) / "defense"
+    state = build(args.historical_run, args.original_control, output, args.null_bound_dir)
+    print(f"Built {output} (SVC {state['svc']}, BTC jump test {state['btc_jump']})")
+
+
+if __name__ == "__main__":
+    main()
