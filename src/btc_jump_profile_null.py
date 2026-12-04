@@ -14,7 +14,7 @@ import pandas as pd
 from . import btc_jump_inference as inference
 from . import btc_jump_profile_shards as shards
 from .btc_jump_profile_worker import _portable_runtime
-from .fit_progress import write_checked
+from .fit_progress import read_checked, write_checked
 
 
 def _null_point(plan):
@@ -84,14 +84,46 @@ def reduce_null(bundle, part, run, out):
     write_checked(out / "null_calibration_identity.json", receipt)
 
 
+def bound(bundle, part, initial, out):
+    """Bound the eventual stock MC p-value conditional on successful final inference."""
+    _, plan = bundle
+    point = _null_point(plan)
+    draws, checkpoint = shards._checkpoint(part, plan, point)
+    initial = read_checked(initial)
+    if (initial["panel_sha256"] != plan["panel_sha256"] or initial["stock_key"] != plan["stock_key"]
+            or initial["q0_point_sha256"] != shards._point_key(plan, point)
+            or initial["stock_source_sha256"] != plan["sources"]["src/btc_jump_inference.py"]):
+        raise ValueError("Initial free-fit identity differs from the frozen null")
+    observed_lr = initial["observed_initial_lr"]
+    if not np.isfinite(observed_lr) or observed_lr < 0:
+        raise ValueError("Initial observed LR must be finite and nonnegative")
+    llr = draws["lr"].to_numpy(dtype=float)
+    good = np.isfinite(llr)
+    failures = int(np.count_nonzero(~good))
+    exceedances = int(np.count_nonzero(good & (llr >= observed_lr - inference.LR_TOLERANCE)))
+    out.mkdir(parents=True, exist_ok=True)
+    write_checked(out / "null_p_upper_bound.json", dict(
+        status="conditional_upper_bound", initial=initial, checkpoint=checkpoint,
+        repetitions=len(llr), completed=len(llr) - failures, failures=failures,
+        minimum_completion_met=bool(np.count_nonzero(good) >= np.ceil(inference.MIN_COMPLETION * len(llr))),
+        exceedances_at_initial_lr=exceedances, threshold_tolerance=inference.LR_TOLERANCE,
+        p_upper_bound=(1 + failures + exceedances) / (1 + len(llr)),
+        exceedance_rank_invariant=exceedances == 0,
+        condition="Successful stock final inference on the same frozen CPU panel and SV. The free fit either stays "
+                  "at the initial fit or is updated to an observed candidate at least as good as the initial fit."
+    ))
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     commands = parser.add_subparsers(dest="command", required=True)
-    for name in ("snapshot", "reduce"):
+    for name in ("snapshot", "reduce", "bound"):
         command = commands.add_parser(name)
         command.add_argument("--bundle", type=Path, required=True)
         command.add_argument("--part", type=Path, required=True)
         command.add_argument("--out-dir", type=Path, required=True)
+        if name == "bound":
+            command.add_argument("--initial-observed", type=Path, required=True)
         if name == "reduce":
             command.add_argument("--config", type=Path, required=True)
             command.add_argument("--analysis-dir", type=Path, required=True)
@@ -108,6 +140,8 @@ def main(argv=None):
             raise ValueError("The registered 200 draws are required")
         if args.command == "snapshot":
             snapshot(bundle, args.part, args.out_dir)
+        elif args.command == "bound":
+            bound(bundle, args.part, args.initial_observed, args.out_dir)
         else:
             run = partial(inference.run_market, args.config.resolve(), args.analysis_dir.resolve(),
                           cache=args.cache, simulations=args.simulations_dir, null_only=True)

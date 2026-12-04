@@ -13,6 +13,7 @@ from src import analysis_panel, pricing_checks, run_analysis
 from src import btc_jump_inference as inference
 from src import btc_jump_profile_shards as shards
 from src import btc_jump_profile_null as null_release
+from src import btc_jump_profile_progress as profile_progress
 from test_btc_jump_inference import toy  # noqa: F401
 
 
@@ -93,6 +94,12 @@ def test_early_shard_and_reducer_match_stock(toy, monkeypatch, tmp_path):
     for key in ("lr", "p_value", "critical_lr", "bootstrap_completed", "jump_test_rejects"):
         assert summary[key] == reference[key]
     assert shards.read_checked(calibrated / "null_calibration_identity.json")["pending_positive_q"] == [.25]
+    initial = profile_progress._initial_lr(tmp_path, early_bundle, "", plan, [])
+    start_path = tmp_path / "initial.json"
+    shards.write_checked(start_path, initial)
+    bounded = tmp_path / "bounded"
+    null_release.bound(bundle, null, start_path, bounded)
+    assert summary["p_value"] <= shards.read_checked(bounded / "null_p_upper_bound.json")["p_upper_bound"]
 
 
 def test_v1_cpu_portability_ignores_only_unselected_crypto_instructions(monkeypatch):
@@ -129,7 +136,7 @@ def test_parallel_observed_prepare_has_same_point_keys(toy, monkeypatch, tmp_pat
     monkeypatch.setattr(pricing_checks, "table1_checks", lambda: [{"within_tolerance": True}] * 25)
     monkeypatch.setattr(analysis_panel, "load_analysis_panel", lambda *args: SimpleNamespace(panel=frame))
     run = partial(inference.run_market, config_file, tmp_path)
-    serial, early, parallel = (tmp_path / name for name in ("serial", "early", "parallel"))
+    serial, early, parallel = (tmp_path / name for name in ("serial", "q0", "full-plan-parallel"))
     expected = shards._freeze(serial, None, run, early_null=early)
     main(["--observed-jobs", "2", "--reuse-null", str(early), "--bundle", str(parallel), "--cpu",
           "--config", str(config_file), "--analysis-dir", str(tmp_path)])
@@ -138,3 +145,12 @@ def test_parallel_observed_prepare_has_same_point_keys(toy, monkeypatch, tmp_pat
     assert actual["points"] == expected["points"]
     assert [shards._point_key(actual, point) for point in actual["points"]] == [
         shards._point_key(expected, point) for point in expected["points"]]
+
+    (tmp_path / "prepare-parallel.log").write_text("Observed q=0.15: converged in 1.0 s\n")
+    progress = tmp_path / "progress"
+    profile_progress.record(tmp_path, progress)
+    pending = pd.read_csv(progress / "positive_q_plan.csv")
+    assert pending["q"].tolist() == [.15, .25]
+    assert pending["frozen_generator_available"].all()
+    assert not pending["bootstrap_timing_available"].any()
+    assert shards.read_checked(progress / "initial_observed_lr.json")["source"] == "full_frozen_observed_plan"
