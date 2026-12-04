@@ -1,0 +1,11 @@
+# Additional independent benchmark, after the Jan 1 pilot; proxy rules remain frozen.
+source: archived_exchange_native_option_ticker
+eligible_dates: ['2025-01-01', '2025-10-01', '2026-04-01', '2026-07-01']
+date_rule: all_first_of_month_wednesdays_in_original_design
+decision_population: BTC_primary_design
+exact_match: same_instrument_same_exchange_timestamp_same_index_unambiguous_forward
+iv_error_pp_exclusive: 0.05
+min_match_fraction_each_date: 0.95
+min_covered_each_date: 30
+report_coverage_by: [date, call_put, maturity, moneyness, lag_direction]
+scope: conditional_on_native_matches_for_the_four_public_replay_dates
