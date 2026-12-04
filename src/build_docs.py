@@ -243,11 +243,23 @@ def forward_audit_values(directory, config):
                                         "matches", "covered", "eligible"})
     subgroup = {row["check"]: row for row in rows if row["currency"] == sample["primary_currency"]
                 and row["window"] == window and row["convention"] == amendment["primary_convention"]}
+    archive_windows, expected_windows = (manifest.get(key) for key in ("archived_windows", "expected_windows"))
+    archive_scope = (f"{archive_windows:,}/{expected_windows:,} archive windows available."
+                     if archive_windows is not None and expected_windows is not None else "")
+    native_dates = manifest.get("native_required_dates", [])
+    native_design = ROOT / "docs/preregistration/native_evidence.yaml"
+    native_rule = ""
+    if native_dates and native_design.is_file():
+        native = load_yaml(native_design)
+        native_rule = (f"Native pass requires at least {native['min_covered_each_date']} exact matches to a ticker "
+                       f"and {native['min_match_fraction_each_date']:.0%} IV agreement on each of {len(native_dates)} dates.")
     values = {
+        "iv.original.archive_scope": archive_scope,
         "iv.corrected.decision": manifest["decision"].replace("_", " "),
         "iv.corrected.sample": f"{sample['primary_currency']}, {'–'.join(sample['primary_window'])} UTC",
         "iv.corrected.seconds": amendment["synchronous"]["max_abs_seconds"],
         "iv.corrected.gap_bp": amendment["call_put"]["max_side_median_gap_bp"],
+        "iv.native.rule": native_rule,
     }
     for check, key in tests.items():
         row = subgroup[check]

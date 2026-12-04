@@ -221,7 +221,7 @@ Maximum absolute error \textbf{\V{us.table1.maxdiff}} cents.
 
 \begin{frame}{Data and conventions}
 {\small
-\textbf{Original archive-wide audit} \enspace \V{iv.original.rate} (\V{iv.original.matches}/\V{iv.original.eligible}) among fills with reported IV, against \V{iv.original.required}. Across all fills, \V{iv.original.all_rate} (\V{iv.original.matches}/\V{iv.original.all}). Both counts keep unavailable forward proxies. A match requires error below \V{iv.original.error_pp} IV percentage points.\par\medskip
+\textbf{Original archive-wide audit} \enspace \V{iv.original.archive_scope} \V{iv.original.rate} (\V{iv.original.matches}/\V{iv.original.eligible}) among fills with reported IV, against \V{iv.original.required}. Across all fills, \V{iv.original.all_rate} (\V{iv.original.matches}/\V{iv.original.all}). Both counts keep unavailable forward proxies. A match requires error below \V{iv.original.error_pp} IV percentage points.\par\medskip
 \textbf{Amended checks} \enspace \V{iv.corrected.sample}. Decision \V{iv.corrected.decision}.\par\medskip
 \begin{tabular}{@{}llrl@{}}
 \toprule
@@ -233,7 +233,7 @@ Call--put agreement within \V{iv.corrected.gap_bp} bp & \V{iv.callput.agreement}
 Exact native forward & \V{iv.native.agreement} & \V{iv.native.coverage} & \V{iv.native.status} \\
 \bottomrule
 \end{tabular}
-\par\medskip\V{iv.variants}
+\par\medskip\V{iv.native.rule}\par\smallskip\V{iv.variants}
 }
 \source{Run \V{run.id}, forward audit. The primary panel uses the index and window-median basis. IV discrepancies do not exclude trades.}
 \end{frame}
