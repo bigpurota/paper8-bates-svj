@@ -1,0 +1,64 @@
+"""Package historical research code, reported results and source receipts."""
+
+import argparse
+import hashlib
+import json
+from pathlib import Path
+from tempfile import NamedTemporaryFile
+from zipfile import ZIP_DEFLATED, ZipFile
+
+ROOT = Path(__file__).resolve().parents[1]
+SCOPE = ("src/*.py", "src/*.yaml", "tests/*.py", "docs/preregistration/*", "docs/presentation/*.md",
+         "docs/RUNTIME.md", "slides/*.tex", "slides/*.yaml", "slides/ROLES.md", "README.md",
+         "requirements.txt", "Makefile", "config.yaml", "DEVIATIONS.md", "data/paper_digitized/*.csv",
+         "results/historical_sources/**/*", "results/gpu/*.json", "results/pricing/*.csv",
+         "results/constrained_recovery/*.json", "results/constrained_recovery/*.csv",
+         "results/btc_20261204/simulations/*.csv", "results/btc_20261204/simulations/*.json",
+         "results/btc_20261204/*.pdf")
+OUTPUT_SUFFIXES = {".csv", ".json", ".png", ".pdf", ".yaml", ".md"}
+
+
+def build(out):
+    results = ROOT / "results"
+    if not (results / "historical_sources/download_requests.jsonl.gz").is_file():
+        raise ValueError("The historical download registry is missing.")
+    files = {path for pattern in SCOPE for path in ROOT.glob(pattern)
+             if path.is_file() and not path.name.startswith(".")}
+    stages = {}
+    for folder in sorted(results.glob("cuda-btc-*")):
+        for path in folder.rglob("*"):
+            parts = path.relative_to(folder).parts
+            if (path.is_file() and path.suffix in OUTPUT_SUFFIXES and not any(p.startswith(".") for p in parts)
+                    and not {"logs", "temp", "snapshot"}.intersection(parts)):
+                files.add(path)
+        report = folder / "history_pipeline.json"
+        if report.exists():
+            stages[folder.name] = json.loads(report.read_bytes()).get("status")
+    hashes = {}
+    out.parent.mkdir(parents=True, exist_ok=True)
+    with NamedTemporaryFile(dir=out.parent, suffix=".zip", delete=False) as scratch:
+        temporary = Path(scratch.name)
+    try:
+        with ZipFile(temporary, "w", ZIP_DEFLATED) as archive:
+            for path in sorted(files):
+                if path.resolve() != path:
+                    raise ValueError(f"Unexpected symlink in research output: {path}")
+                name = path.relative_to(ROOT).as_posix()
+                content = path.read_bytes()
+                hashes[name] = hashlib.sha256(content).hexdigest()
+                archive.writestr(name, content)
+            summary = dict(purpose="Historical research results and redownload registry",
+                           server_stage_status=stages, sha256=hashes)
+            archive.writestr("CONTENTS.json", json.dumps(summary, indent=2, sort_keys=True))
+        with ZipFile(temporary) as archive:
+            if archive.testzip() is not None:
+                raise ValueError("ZIP integrity check failed")
+        temporary.replace(out)
+    finally:
+        temporary.unlink(missing_ok=True)
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--out", type=Path, default=ROOT / "dist/paper8-historical-results.zip")
+    build(parser.parse_args().out)
