@@ -358,6 +358,34 @@ def _bootstrap(panel, share, generator, noise, max_nfev, seeds, jobs):
     return pd.DataFrame(rows).assign(replication=np.arange(1, len(seeds) + 1), share_fixed=share)
 
 
+def _checkpoint_draws(directory, sha256, panel, share, generator, noise, max_nfev, seeds, jobs):
+    filename = directory / f"{share:g}.csv"
+    record = filename.with_suffix(".json")
+    signature = hashlib.sha256(json.dumps(asdict(generator.params)).encode())
+    for array in (generator.fitted, noise.trade_variance, noise.shock_variance,
+                  noise.ar1, noise.innovation_correlation):
+        signature.update(array.tobytes())
+    generation = signature.hexdigest()
+    try:
+        saved = json.loads(record.read_text(encoding="utf-8"))
+        if (saved["generation"] == generation and saved["sha256"] == sha256(filename)
+                and saved["repetitions"] == len(seeds) and saved["max_nfev"] == max_nfev):
+            cached = pd.read_csv(filename)
+            return cached, saved["elapsed_seconds"], True
+    except (OSError, KeyError, ValueError):
+        pass
+    start = perf_counter()
+    draws = _bootstrap(panel, share, generator, noise, max_nfev, seeds, jobs)
+    elapsed = perf_counter() - start
+    temporary = filename.with_suffix(".tmp")
+    draws.to_csv(temporary, index=False)
+    temporary.replace(filename)
+    temporary.write_text(json.dumps(dict(generation=generation, sha256=sha256(filename), repetitions=len(seeds),
+                                         max_nfev=max_nfev, elapsed_seconds=elapsed)), encoding="utf-8")
+    temporary.replace(record)
+    return draws, elapsed, False
+
+
 def _calibrate(lr, draws, alpha):
     draws = np.asarray(draws, dtype=float)
     valid = np.sort(draws[np.isfinite(draws)])
@@ -409,7 +437,31 @@ def _panel_digest(panel, groups):
     return digest.hexdigest()
 
 
-def analyze_panel(frame, config, *, profile=True, jobs=1, share_grid=SHARE_GRID, max_nfev=150, progress=None):
+def _jump_summary(frame, prepared, free, null, null_draws, alpha, started):
+    valid_shares = null_draws["free_share"].dropna()
+    summary = {k: null[k] for k in ("lr", "bootstrap_requested", "bootstrap_completed", "exceedances",
+                                  "p_value", "critical_lr", "mc_p_lower", "mc_p_upper", "minimum_p_value", "status")}
+    summary.update(null_model="SV", alternative_model="SVJD", statistic="twice_gaussian_working_loglik_gain",
+                   jump_test_rejects=null["rejects"], alpha=alpha, n_trades=prepared.nquotes,
+                   null_bootstrap_seconds=null["bootstrap_seconds"], null_checkpoint_reused=null["checkpoint_reused"],
+                   n_wednesdays=prepared.ndays, panel_sha256=_panel_digest(prepared.panel, frame["group_id"]),
+                   observed_free_svjd_share=jump_share(free.params), free_svjd_params_diagnostic=asdict(free.params),
+                   null_free_share_quantiles={str(p): float(valid_shares.quantile(p)) for p in (.05, .5, .95)}
+                   if len(valid_shares) else None,
+                   quote_noise="zero-mean additive Gaussian trade and group errors in premium/forward units; "
+                               "group-specific trade noise plus correlated weekly group AR(1) shocks; "
+                               "pairwise innovation correlations shrunk by n/(n+20) and made positive definite; "
+                               "simulated premiums are left unclipped and the panel is never re-filtered",
+                   bootstrap_rule="plus-one upper-tail rank p; failed fits count as exceedances, "
+                                  "at least 90% must converge; Monte Carlo bounds use Clopper-Pearson",
+                   conditional_design="original trades and fitted Wednesday V_t held fixed in generation; "
+                                      "all V_t and structural pricing parameters refit in each replicate",
+                   elapsed_seconds=perf_counter() - started)
+    return summary
+
+
+def analyze_panel(frame, config, *, profile=True, jobs=1, share_grid=SHARE_GRID, max_nfev=150,
+                  progress=None, checkpoint=None, publish_null=None):
     """Fit and bootstrap a primary or sensitivity option panel on fixed support.
 
     Override the grid or optimizer budget for synthetic checks. The CLI
@@ -465,8 +517,15 @@ def analyze_panel(frame, config, *, profile=True, jobs=1, share_grid=SHARE_GRID,
                    lr=None, p_value=None, rejects=None, status="profile_fit_failed")
         if restricted.success:
             noise = fit_quote_noise(panel, frame["group_id"], panel.premium_over_forward - restricted.fitted)
-            draws = _bootstrap(panel, q, restricted, noise, max_nfev, seeds, jobs)
+            args = panel, q, restricted, noise, max_nfev, seeds, jobs
+            if checkpoint is None:
+                started = perf_counter()
+                draws = _bootstrap(*args)
+                elapsed, reused = perf_counter() - started, False
+            else:
+                draws, elapsed, reused = checkpoint(*args)
             row.update(_calibrate(_sum_lr(restricted, free), draws["lr"].to_numpy(), alpha))
+            row.update(bootstrap_seconds=elapsed, checkpoint_reused=reused)
             if q == 0:
                 null_draws = draws
             else:
@@ -477,12 +536,17 @@ def analyze_panel(frame, config, *, profile=True, jobs=1, share_grid=SHARE_GRID,
             paths.append(pd.DataFrame(dict(model="fixed_share", share_fixed=q, date=prepared.days,
                                            variance=restricted.variance)))
         rows.append(row)
+        if q == 0 and profile and publish_null is not None:
+            summary = _jump_summary(frame, prepared, free, row, draws, alpha, start)
+            summary.update(profile_requested=True, profile_status="in_progress", profile_grid=list(grid),
+                           profile_points_calibrated=int(row["status"] == "ok"))
+            publish_null(summary, {"null_draws.csv": draws, "share_profile.csv": pd.DataFrame(rows),
+                                   "profile_draws.csv": draws.iloc[:0], "noise_components.csv": components[0],
+                                   "noise_correlations.csv": correlations[0], "residual_cells.csv": cells[0],
+                                   "variance_paths.csv": paths[0]})
     paths.append(pd.DataFrame(dict(model="free_svjd", share_fixed=np.nan, date=prepared.days,
                                    variance=free.variance)))
-    null = rows[0]
-    valid_shares = null_draws["free_share"].dropna()
-    summary = {k: null[k] for k in ("lr", "bootstrap_requested", "bootstrap_completed", "exceedances",
-                                  "p_value", "critical_lr", "mc_p_lower", "mc_p_upper", "minimum_p_value", "status")}
+    summary = _jump_summary(frame, prepared, free, rows[0], null_draws, alpha, start)
     mle_share = jump_share(free.params)
     # Its LR is identically zero by construction. Include the MLE in the
     # interval even if it falls beyond the tested grid or between grid points.
@@ -490,27 +554,14 @@ def analyze_panel(frame, config, *, profile=True, jobs=1, share_grid=SHARE_GRID,
     if profile and all(abs(row["share_fixed"] - mle_share) > 1e-12 for row in rows):
         interval_rows.append(dict(share_fixed=mle_share, rejects=False))
         interval_rows.sort(key=lambda row: row["share_fixed"])
-    summary.update(null_model="SV", alternative_model="SVJD", statistic="twice_gaussian_working_loglik_gain",
-                   jump_test_rejects=null["rejects"], alpha=alpha, n_trades=prepared.nquotes,
-                   n_wednesdays=prepared.ndays, panel_sha256=_panel_digest(panel, frame["group_id"]),
-                   observed_free_svjd_share=mle_share,
-                   free_svjd_params_diagnostic=asdict(free.params),
-                   null_free_share_quantiles={str(p): float(valid_shares.quantile(p)) for p in (.05, .5, .95)}
-                   if len(valid_shares) else None,
-                   profile_requested=profile, profile_confidence_level=1 - alpha if profile else None,
+    summary.update(profile_requested=profile, profile_confidence_level=1 - alpha if profile else None,
                    profile_grid=list(grid) if profile else None,
+                   profile_status="completed" if profile else "not_requested",
+                   profile_points_calibrated=sum(row["status"] == "ok" for row in rows) if profile else None,
+                   bootstrap_seconds_total=sum(row.get("bootstrap_seconds", 0.) for row in rows),
                    profile_accepted_grid_regions=_grid_interval(interval_rows) if profile else None,
                    profile_method="pointwise plug-in bootstrap inversion on the supplied grid plus the MLE; "
-                                  "endpoints between tested points or outside the grid are unresolved",
-                   quote_noise="zero-mean additive Gaussian trade and group errors in premium/forward units; "
-                               "group-specific trade noise plus correlated weekly group AR(1) shocks; "
-                               "pairwise innovation correlations shrunk by n/(n+20) and made positive definite; "
-                               "simulated premiums are left unclipped and the panel is never re-filtered",
-                   bootstrap_rule="plus-one upper-tail rank p; failed fits count as exceedances, "
-                                  "at least 90% must converge; Monte Carlo bounds use Clopper-Pearson",
-                   conditional_design="original trades and fitted Wednesday V_t held fixed in generation; "
-                                      "all V_t and structural pricing parameters refit in each replicate",
-                   elapsed_seconds=perf_counter() - start)
+                                  "endpoints between tested points or outside the grid are unresolved")
     tables = {"null_draws.csv": null_draws,
               "noise_components.csv": pd.concat(components, ignore_index=True),
               "noise_correlations.csv": pd.concat(correlations, ignore_index=True),
@@ -536,8 +587,13 @@ def run_market(config_path, analysis_dir, out, *, jobs=1):
     inputs = verify_archive(cache, config["sample"]) | verify_preregistration(config_path, ROOT)
     inputs |= verify_forward_audit(analysis_dir / "forward_audit", cache, ROOT)
     simulation_files, _ = verify_simulations(analysis_dir / "simulations", config, config_path, ROOT)
-    inputs |= set(simulation_files) | set((ROOT / "src").glob("*.py"))
+    inputs |= set(simulation_files) | {ROOT / name for name in (
+        "requirements.txt", "src/btc_jump_inference.py", "src/estimate.py", "src/pricing.py", "src/analysis_panel.py",
+        "src/run_analysis.py", "src/pricing_checks.py", "src/paper_numbers.yaml",
+    )}
     input_hashes = {path: sha256(path) for path in sorted(inputs)}
+    manifest_hashes = {str(path.relative_to(ROOT) if path.is_relative_to(ROOT) else path): digest
+                       for path, digest in input_hashes.items()}
     audit = table1_checks()
     if len(audit) != 25 or not all(row["within_tolerance"] for row in audit):
         raise ValueError("WP1 Table 1 price check did not pass")
@@ -546,30 +602,49 @@ def run_market(config_path, analysis_dir, out, *, jobs=1):
     with (out / ".lock").open("a") as lock, TemporaryDirectory(prefix=".btc-jump-", dir=out) as stage_dir:
         fcntl.flock(lock, fcntl.LOCK_EX)
         stage = Path(stage_dir)
+        manifest_path = out / "manifest.json"
+        try:
+            previous = json.loads(manifest_path.read_text(encoding="utf-8"))
+            if (previous["profile_status"] == "completed" and previous["input_sha256"] == manifest_hashes
+                    and {"jump_inference.json", "null_draws.csv", "share_profile.csv"} <= previous["outputs"].keys()
+                    and all(sha256(out / name) == digest for name, digest in previous["outputs"].items())):
+                print("BTC jump inference: verified completed profile", file=sys.stderr, flush=True)
+                return
+        except (OSError, KeyError, ValueError):
+            pass
+
+        def publish(summary, tables):
+            summary.update(currency="BTC", design="primary", calibration_source="observed_btc_panel",
+                           config_sha256=input_hashes[config_path])
+            for name, table in tables.items():
+                table.to_csv(stage / name, index=False)
+            (stage / "jump_inference.json").write_text(json.dumps(summary, indent=2, allow_nan=False) + "\n",
+                                                      encoding="utf-8")
+            if any(sha256(path) != digest for path, digest in input_hashes.items()):
+                raise ValueError("BTC jump-inference inputs changed during fitting; staged outputs were discarded")
+            names = (*tables, "jump_inference.json")
+            manifest = {
+                "run_id": analysis_dir.name,
+                "seed": config["seed"],
+                "seed_stream": 883,
+                "jobs": jobs,
+                "profile_status": summary["profile_status"],
+                "input_sha256": manifest_hashes,
+                "outputs": {name: sha256(stage / name) for name in names},
+            }
+            (stage / "manifest.json").write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf-8")
+            for name in (*names, "manifest.json"):
+                (stage / name).replace(out / name)
+
+        key = hashlib.sha256(json.dumps(manifest_hashes, sort_keys=True).encode()).hexdigest()
+        directory = out / ".checkpoints" / key
+        directory.mkdir(parents=True, exist_ok=True)
         print(f"BTC jump inference: fitting {len(panel):,} trades", file=sys.stderr, flush=True)
         summary, tables = analyze_panel(panel, config, jobs=jobs,
-                                        progress=lambda message: print(message, file=sys.stderr, flush=True))
-        summary.update(currency="BTC", design="primary", calibration_source="observed_btc_panel",
-                       config_sha256=input_hashes[config_path])
-        for name, table in tables.items():
-            table.to_csv(stage / name, index=False)
-        (stage / "jump_inference.json").write_text(json.dumps(summary, indent=2, allow_nan=False) + "\n",
-                                                  encoding="utf-8")
-        if any(sha256(path) != digest for path, digest in input_hashes.items()):
-            raise ValueError("BTC jump-inference inputs changed during fitting; staged outputs were discarded")
-        names = (*tables, "jump_inference.json")
-        manifest = {
-            "run_id": analysis_dir.name,
-            "seed": config["seed"],
-            "seed_stream": 883,
-            "jobs": jobs,
-            "input_sha256": {str(path.relative_to(ROOT) if path.is_relative_to(ROOT) else path): digest
-                             for path, digest in input_hashes.items()},
-            "outputs": {name: sha256(stage / name) for name in names},
-        }
-        (stage / "manifest.json").write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf-8")
-        for name in (*names, "manifest.json"):
-            (stage / name).replace(out / name)
+                                        progress=lambda message: print(message, file=sys.stderr, flush=True),
+                                        checkpoint=partial(_checkpoint_draws, directory, sha256),
+                                        publish_null=publish)
+        publish(summary, tables)
 
 
 def main(argv=None):

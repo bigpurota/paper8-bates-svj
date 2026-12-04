@@ -137,24 +137,46 @@ def test_synthetic_profile_and_both_bootstrap_refits(toy, monkeypatch, tmp_path)
     monkeypatch.setattr(pricing_checks, "table1_checks", lambda: [{"within_tolerance": True}] * 25)
     monkeypatch.setattr(analysis_panel, "load_analysis_panel", lambda *args: SimpleNamespace(panel=frame))
     out = tmp_path / "btc_jump_inference"
-    assert inference.main(["--config", str(config_path), "--analysis-dir", str(tmp_path),
-                           "--out-dir", str(out)]) is None
+    arguments = ["--config", str(config_path), "--analysis-dir", str(tmp_path), "--out-dir", str(out)]
+    bootstrap = inference._bootstrap
+
+    def interrupt_after_null(panel, share, *args):
+        if share > 0:
+            raise KeyboardInterrupt
+        return bootstrap(panel, share, *args)
+
+    monkeypatch.setattr(inference, "_bootstrap", interrupt_after_null)
+    with pytest.raises(KeyboardInterrupt):
+        inference.main(arguments)
+    partial = json.loads((out / "jump_inference.json").read_text())
+    assert partial["profile_status"] == "in_progress"
+    assert partial["bootstrap_completed"] == 3
+    assert len(pd.read_csv(out / "share_profile.csv")) == 1
+    calls.clear()
+    monkeypatch.setattr(inference, "_bootstrap", bootstrap)
+    assert inference.main(arguments) is None
     summary = json.loads((out / "jump_inference.json").read_text())
     manifest = json.loads((out / "manifest.json").read_text())
     assert manifest["outputs"]["jump_inference.json"] == run_analysis.sha256(out / "jump_inference.json")
     assert manifest["outputs"]["null_draws.csv"] == run_analysis.sha256(out / "null_draws.csv")
     assert summary["bootstrap_completed"] == 3
+    assert summary["p_value"] == partial["p_value"]
+    assert summary["profile_status"] == "completed"
     assert summary["status"] == "ok"
     assert 0 <= summary["observed_free_svjd_share"] < 1
-    assert calls.count(None) >= 1 + 2 * 3
+    assert 1 + 3 <= calls.count(None) < 1 + 2 * 3
     assert calls.count(.25) == 1 + 3
     profile = pd.read_csv(out / "share_profile.csv")
     assert profile["share_fixed"].tolist() == [0., .25]
     assert profile.loc[0, "lr"] == summary["lr"]
     assert profile.loc[0, "p_value"] == summary["p_value"]
     assert profile["bootstrap_completed"].tolist() == [3, 3]
+    assert profile["checkpoint_reused"].tolist() == [True, False]
     null_draws = pd.read_csv(out / "null_draws.csv")
     assert (null_draws["lr"] >= 0).all()
     assert null_draws["free_share"].between(0., 1.).all()
     assert len(pd.read_csv(out / "profile_draws.csv")) == 3
     assert len(pd.read_csv(out / "variance_paths.csv")) == 3 * frame.date.nunique()
+    calls.clear()
+    assert inference.main(arguments) is None
+    assert not calls
