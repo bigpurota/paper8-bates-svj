@@ -59,8 +59,9 @@ def archive_write(path: Path, payload: bytes) -> None:
 
 
 class Deribit:
-    def __init__(self, min_interval: float = 0.15):
+    def __init__(self, min_interval: float = 0.15, *, max_response_bytes: int = 8 * 1024 * 1024):
         self.min_interval = min_interval
+        self.max_response_bytes = max_response_bytes
         self.last_request = 0.0
 
     def get(self, base: str, method: str, params: dict, archive: Path) -> dict:
@@ -79,10 +80,10 @@ class Deribit:
                 with urlopen(request, timeout=30) as response:
                     if response.headers.get("Content-Encoding") == "gzip":
                         with gzip.GzipFile(fileobj=response) as decoded:
-                            payload = decoded.read(8 * 1024 * 1024 + 1)
+                            payload = decoded.read(self.max_response_bytes + 1)
                     else:
-                        payload = response.read(8 * 1024 * 1024 + 1)
-                if len(payload) > 8 * 1024 * 1024:
+                        payload = response.read(self.max_response_bytes + 1)
+                if len(payload) > self.max_response_bytes:
                     raise ValueError(f"Oversized response for {method}")
                 document = json.loads(payload)
                 if "result" not in document:
