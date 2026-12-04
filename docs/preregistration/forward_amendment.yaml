@@ -1,0 +1,37 @@
+# Amendment requested after the first partial trade/IV audit, before this diagnostic.
+# Applies to BTC primary decisions. Report ETH and other partitions separately.
+version: 1
+original_audit_threshold: 0.95
+iv_error_pp_exclusive: 0.05
+primary_convention: inverse_premium_undiscounted_black76_over_forward
+primary_window_utc: ['14:00', '17:00']
+sample: preregistered_wednesdays_quarterly_7_to_183_days
+bucket: [currency, date, expiry, utc_minute]
+implied_forward: solve_from_trade_premium_and_reported_iv
+crossfit:
+  statistic: median_other_independent_trade_implied_forwards
+  exclude: [own_trade_id, same_combo_or_block_event]
+  min_peer_count: 2
+  report: [eligible, covered, matches, coverage, match_rate, wednesday_cluster_interval]
+  required_match_fraction: 0.95
+call_put:
+  method: median_call_and_median_put_implied_forward_in_same_minute
+  max_side_median_gap_bp: 2.0
+  required_fraction_of_paired_minutes: 0.95
+synchronous:
+  contract: same_currency_same_quarterly_expiry_dated_future
+  max_abs_seconds: 3
+  independent_reference: contemporaneous_mark_price_on_matched_futures_trade
+  also_report: [actual_futures_trade_price, native_underlying_price_if_available]
+  required_match_fraction: 0.95
+  scale_index_between_timestamps: false
+sufficiency:
+  min_distinct_wednesdays_per_check: 5
+  min_observations_per_check: 30
+decision: report_full_archive_original_metric_unchanged_and_use_three_new_checks_for_convention
+forward_sensitivity:
+  methods: [primary_index_times_basis, nearest_futures_trade_5min, call_put_parity, crossfit_iv_implied]
+  rows: [R3, R4, R5, R6, R7, R8, R9]
+  report: [method_specific_coverage, common_support, estimates, variant_A_B, changes]
+  dependent_variable: observed_trade_premium_times_index_divided_by_chosen_forward
+  filter_on_iv_agreement: false
