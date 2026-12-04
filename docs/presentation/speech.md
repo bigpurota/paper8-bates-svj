@@ -58,9 +58,9 @@ subtitle: "Bates (1996), Jumps and Stochastic Volatility · RFS 9(1) · 15 ми�
 
 **Говорить:** This is the paper’s key figure next to ours, on the same axes. The horizontal axis is variance relative to its mean. The line is the distribution of variance that the option parameters imply; the bars are what the variance series actually did. In Bates’ data, the option parameters imply variance piling up near zero, which never happens. On bitcoin, {{us.n_wednesdays}} Wednesdays and {{us.n_trades}} option trades from {{us.period}}, the stochastic-volatility model needs a volatility of variance of {{us.sv.sigma_v_options}}, while the series shows {{us.sv.sigma_v_series}}, a ratio of {{us.sv.ratio}}.
 
-**Вариант A** (правило: ratio > 1.5 и p_SVC < 0.01) — **Говорить:** So the same story holds on bitcoin: volatile volatility alone cannot draw the smile without contradicting the time series, and the constraint is rejected with p = {{us.lr.svc.p}}. With jumps, the constrained model needs jumps of {{us.svjdc.delta}} about {{us.svjdc.lam}} times a year.
+**Вариант A** (ratio > 1.5 и p_SVC < 0.01) — **Говорить:** Bitcoin meets our criterion for the variance inconsistency Bates found in the mark. The constraint test gives p = {{us.lr.svc.p}}. {{us.jump.test_sentence}} {{us.jump.size_sentence}}
 
-**Вариант B** (иначе) — **Говорить:** For bitcoin, the ratio and the constraint test do not jointly meet our criterion for carrying over Bates’ result. The constraint test gives p = {{us.lr.svc.p}}.
+**Вариант B** (иначе) — **Говорить:** The variance ratio and the constraint test fall short of our joint criterion for carrying over Bates’ result. The constraint test gives p = {{us.lr.svc.p}}. {{us.jump.test_sentence}} {{us.jump.size_sentence}}
 
 *Смысл:* Рисунок 3 статьи и наш. Отношение σ_v опционы/ряд. Вариант A — тот же вывод; вариант B — на BTC SV правдоподобна.
 *Показать:* Где гамма-линия расходится с гистограммой у нуля.
@@ -95,16 +95,16 @@ subtitle: "Bates (1996), Jumps and Stochastic Volatility · RFS 9(1) · 15 ми�
 
 ## Слайд 12 · Critique (1:00)
 
-**Говорить:** Four weaknesses. First, two maturities are a thin basis for telling volatility from jumps; our profile tests that. Second, options give the risk-neutral jump frequency. One observed jump cannot separate a jump risk premium from a peso problem, and the Plaza jump was a scheduled meeting, not a random surprise. Third, the p-values below ten to the minus sixteen come from nearly twenty thousand correlated trades, and the no-jump hypothesis sits on the boundary of the parameter space, where the usual chi-squared test is wrong. Fourth, the parameters are unstable across subsamples, which the author himself calls the main issue. And as the lecture warns, this is a currency: the conclusion needs other papers before it is carried to an equity index.
+**Говорить:** Bates’ unrestricted model puts {{paper.free_jump_frequency}} jumps a year into mark option prices, with a jump standard deviation of {{paper.free_jump_size}}. That accounts for about {{paper.free_jump_share}} of stationary variance. Many small jumps can look like diffusion at these maturities. When the variance time series constrains the fit, Bates finds rarer, larger jumps. His OLS results also give jumps less economic weight. Our likelihood profile asks how precisely bitcoin option prices pin down that share. The inferred frequency is risk-neutral, and the historical futures sample contains only one Plaza week.
 
-*Смысл:* Две срочности; λ* ≠ λ и Плаза — запланированное событие; p-value переоценены, тест на границе; нестабильность; валюта ≠ индекс.
+*Смысл:* Сопоставить свободную и ограниченную модели Bates, затем показать профиль доли на BTC и его интервал.
 *Показать:* —
 
 ## Слайд 13 · Could this be overfitted? (1:00)
 
-**Говорить:** Nested models always fit better in sample, so a better log-likelihood alone proves little. Bates guards against this with the time-series test and with subsamples. We added four checks. Simulations with known truth: on data without jumps, our pipeline finds significant jumps in {{us.sims.SV.false_jump}} of runs. Out of sample, the gain of the jump model over stochastic volatility {{us.u2.oos_gain_sentence}}. The specification — window, maturities, moneyness bins, estimator — was fixed and committed before we touched the bitcoin data. And for the jump test we use the correct boundary distribution and bootstrap p-values.
+**Говорить:** We generated panels with zero jumps. Even there the free model assigned {{us.sims.SV.free_share}} of stationary variance to jumps on average. The jump test rejected in {{us.sims.SV.false_jump}} of runs, with an exact 95 percent interval of {{us.sims.SV.false_jump_ci}}. For bitcoin we calibrate the likelihood-ratio test under the fitted stochastic-volatility model, keeping the observed Wednesday design and group noise. The null distribution gives the reference for the free jump share. The constrained recovery experiment determines whether we can report jump sizes. Out of sample, {{us.u2.oos_gain_sentence}}.
 
-*Смысл:* Вложенные модели всегда лучше in-sample. Наши проверки: симуляции, вне выборки, предрегистрация, правильные p-value на границе.
+*Смысл:* Сколько дисперсии получает свободная SVJD, когда истинная доля равна нулю? Какова неопределённость частоты ложных отвержений? Как это изменило правила отчёта до BTC?
 *Показать:* Четыре пункта «us».
 
 ## Слайд 14 · Next steps and the answer (1:30)
@@ -118,7 +118,7 @@ subtitle: "Bates (1996), Jumps and Stochastic Volatility · RFS 9(1) · 15 ми�
 
 ## Правило выбора ответа для слайда 14 (`us.answer_sentence`)
 
-- **Вариант A:** «On bitcoin, as on the mark, volatile volatility alone cannot draw the smile without contradicting the time series; rare large jumps can, while the power analysis shows how much evidence a short price history can provide.»
+- **Вариант A:** «On bitcoin, the option-implied volatility of variance exceeds the time-series estimate, and the constraint test rejects equality. The jump test and the recovery experiment determine what we can say about the source of the smile.»
 - **Вариант B:** «For bitcoin, the ratio and constraint test do not jointly support Bates’ time-series argument for jumps under our preregistered criterion.»
 
 Правило (фиксируется в `config.yaml` до прогона): A, если `sv.ratio > 1.5` и `p_SVC < 0.01`; иначе B.
