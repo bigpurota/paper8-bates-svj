@@ -1,0 +1,2 @@
+years_to_80,lower_years,upper_years,method,alpha,beta,sigma_v,rho,lam,kbar,delta,c0,cv,cv0,cv1,cir_substeps,seed,seed_spawn_key,critical_values,known_nuisance,fitted_nuisance,elapsed_seconds
+5.001643835616439,1.9945205479452055,5.7534246575342465,linear_interpolation,0.002,0.17,0.122,0.126,0.55,-0.004,0.076,0.0,0.0,0.0,1.0,64,20261204,"(0,)",independent_parametric_null,CIR parameters and observed beginning-of-week variance,constant return drift,75.06
