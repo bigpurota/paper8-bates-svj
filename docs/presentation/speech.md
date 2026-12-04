@@ -119,7 +119,7 @@ subtitle: "Bates (1996), Jumps and Stochastic Volatility · RFS 9(1) · 15 ми�
 ## Правило выбора ответа для слайда 14 (`us.answer_sentence`)
 
 - **Вариант A:** «On bitcoin, the option-implied volatility of variance exceeds the time-series estimate, and the constraint test rejects equality. The jump test and the recovery experiment determine what we can say about the source of the smile.»
-- **Вариант B:** «For bitcoin, the ratio and constraint test do not jointly support Bates’ time-series argument for jumps under our preregistered criterion.»
+- **Вариант B:** «For bitcoin, the option-to-series ratio for volatility of variance and the constraint test fall short of our criterion for reproducing Bates’ variance inconsistency.»
 
 Правило (фиксируется в `config.yaml` до прогона): A, если `sv.ratio > 1.5` и `p_SVC < 0.01`; иначе B.
 
