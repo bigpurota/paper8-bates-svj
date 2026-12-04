@@ -95,17 +95,17 @@ subtitle: "Bates (1996), Jumps and Stochastic Volatility · RFS 9(1) · 15 ми�
 
 ## Слайд 12 · Critique (1:00)
 
-**Говорить:** Bates’ unrestricted model puts {{paper.free_jump_frequency}} jumps a year into mark option prices, with a jump standard deviation of {{paper.free_jump_size}}. That accounts for about {{paper.free_jump_share}} of stationary variance. Many small jumps can look like diffusion at these maturities. When the variance time series constrains the fit, Bates finds rarer, larger jumps. His OLS results also give jumps less economic weight. Our likelihood profile asks how precisely bitcoin option prices pin down that share. The inferred frequency is risk-neutral, and the historical futures sample contains only one Plaza week.
+**Говорить:** In Table 2, Bates’s options-only SVJD estimates {{paper.free_jump_frequency}} jumps a year, with a jump-size standard deviation of {{paper.free_jump_size}}. Those jumps account for about {{paper.free_jump_share}} of stationary variance. In Table 5, the joint restriction gives {{paper.jumps.frequency}} jumps a year and a standard deviation of {{paper.jumps.size}}. Frequent small jumps and rare large jumps can have similar effects on option prices. Two maturity bins provide limited evidence about how the tails change with maturity. The historical futures result also depends on the single week of the scheduled Plaza Agreement. These option estimates describe the jump frequencies implied by risk-neutral pricing.
 
-*Смысл:* Сопоставить свободную и ограниченную модели Bates, затем показать профиль доли на BTC и его интервал.
-*Показать:* —
+*Смысл:* Сопоставить две опубликованные пары λ* и δ. Объяснить ограничения двух срочностей и одной недели Плазы.
+*Показать:* Две строки таблицы и долю стационарной дисперсии свободной SVJD.
 
 ## Слайд 13 · Could this be overfitted? (1:00)
 
-**Говорить:** We generated panels with zero jumps. Even there the free model assigned {{us.sims.SV.free_share}} of stationary variance to jumps on average. The jump test rejected in {{us.sims.SV.false_jump}} of runs, with an exact 95 percent interval of {{us.sims.SV.false_jump_ci}}. For bitcoin we calibrate the likelihood-ratio test under the fitted stochastic-volatility model, keeping the observed Wednesday design and group noise. The null distribution gives the reference for the free jump share. The constrained recovery experiment determines whether we can report jump sizes. Out of sample, {{us.u2.oos_gain_sentence}}.
+**Говорить:** We generated panels with stochastic volatility and zero jumps. {{us.sims.SV.free_share_sentence}} {{us.sims.SV.false_jump_sentence}} {{us.sims.SV.constrained_sentence}} {{us.sims.SV.recovery_sentence}} {{us.jump.presence_sentence}} The BTC test keeps the observed Wednesday design and calibrates the statistic using a fitted stochastic-volatility model and grouped quote noise.
 
-*Смысл:* Сколько дисперсии получает свободная SVJD, когда истинная доля равна нулю? Какова неопределённость частоты ложных отвержений? Как это изменило правила отчёта до BTC?
-*Показать:* Четыре пункта «us».
+*Смысл:* Различить ложное отвержение LR, среднюю долю скачков в свободной модели и превышение экономического порога в SVJDC. Отдельно назвать вывод по размеру и статус проверки наличия скачков на BTC.
+*Показать:* Все четыре строки таблицы и рамку с выводом для BTC.
 
 ## Слайд 14 · Next steps and the answer (1:30)
 

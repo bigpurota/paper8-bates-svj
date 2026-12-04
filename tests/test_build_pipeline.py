@@ -2,6 +2,7 @@
 
 import hashlib
 import json
+from decimal import Decimal
 from pathlib import Path
 import subprocess
 import sys
@@ -180,10 +181,11 @@ def test_jump_reporting_requires_independent_rejection_and_recovery(tmp_path, p_
     config = {"reporting": {"jump_test_alpha": 0.05}}
     values = {"us.svjdc.lam": "0.7", "us.svjdc.delta": "17%"}
     comparisons = [{"id": "R8", "ours": "Raw constrained numbers", "comparison": "pending verification"}]
-    build_docs.jump_reporting(tmp_path, config, values, comparisons)
+    build_docs.jump_reporting(tmp_path, config, values, comparisons, {("R8", "svjdc_jump_share"): Decimal("0.3125")})
     assert ("17%" in values["us.jump.size_sentence"]) is show_size
     assert ("17%" in comparisons[0]["ours"]) is show_size
     assert ("us.svjdc.delta" in values) is show_size
+    assert ("31.25% of stationary variance" in comparisons[0]["ours"]) is show_size
 
 
 def test_sv_false_jump_interval_is_reported_below_target(tmp_path):
@@ -199,6 +201,28 @@ def test_sv_false_jump_interval_is_reported_below_target(tmp_path):
     values = build_docs.simulation_values(tmp_path, config)
     assert values["us.sims.SV.false_jump"] == "5.0%"
     assert values["us.sims.SV.false_jump_ci"] == "0.1% to 24.9% (n = 20, preliminary)"
+
+
+def test_recovery_slide_reports_valid_and_planned_counts(tmp_path):
+    estimates = tmp_path / "constrained_recovery"
+    estimates.mkdir()
+    (estimates / "frequency_size.csv").write_text(
+        "model,success,jump_share\nfree,True,0.02\nfree,True,0.03\nfree,False,\nconstrained,True,0.5\n"
+    )
+    config = {"reporting": {"simulation_size_check": {"null_sqrt_vjump_diagnostic": 0.03,
+                                                      "max_null_economic_exceedance_fraction": 0.20}}}
+    recovery = {
+        "size_identification_status": "failed",
+        "size": {"sv_vs_svjd": {"events": 1, "n": 3, "requested": 5,
+                                "rate": 1 / 3, "ci_low": 0.0084, "ci_high": 0.9057}},
+        "sv_economic_exceedance": {"constrained": {"events": 3, "n": 4, "rate": 0.75}},
+    }
+    values = build_docs.null_simulation_values(tmp_path, config, recovery)
+    assert values["us.sims.SV.lr_count"] == "1/3 valid (5 planned)"
+    assert values["us.sims.SV.lr_ci"] == "0.84% to 90.57%"
+    assert values["us.sims.SV.free_share"] == "2.50%"
+    assert values["us.sims.SV.constrained_count"] == "3/4 (75.0%), limit 20%"
+    assert "excludes" in values["us.sims.SV.recovery_sentence"]
 
 
 def test_jump_share_profile_preserves_separate_grid_regions():

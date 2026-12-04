@@ -375,13 +375,44 @@ def load_evidence(path):
 
 def null_simulation_values(directory, config, recovery):
     summary = recovery.get("size", {}).get("sv_vs_svjd", {})
-    values = {}
+    rules = config.get("reporting", {}).get("simulation_size_check", {})
+    values = {
+        "us.sims.SV.lr_count": "Unavailable",
+        "us.sims.SV.lr_ci": "Unavailable",
+        "us.sims.SV.false_jump_sentence": "The calibrated simulation false-rejection count is unavailable.",
+        "us.sims.SV.free_share": "Unavailable",
+        "us.sims.SV.free_share_sentence": "The average free-model jump share is unavailable.",
+        "us.sims.SV.constrained_count": "Unavailable",
+        "us.sims.SV.constrained_cutoff": rules.get("null_sqrt_vjump_diagnostic", "unavailable"),
+        "us.sims.SV.constrained_sentence": "The constrained simulation exceedance rate is unavailable.",
+        "us.sims.SV.recovery_sentence": "Constrained BTC jump-size recovery is unresolved.",
+    }
     if summary.get("n", 0) > 0:
         n = summary["n"]
-        threshold = config["reporting"]["simulation_size_check"]["sv_repetitions"]
-        limit = ", preliminary" if n < threshold else ""
+        planned = summary.get("requested", rules.get("sv_repetitions", n))
+        ci = f"{summary['ci_low']:.2%} to {summary['ci_high']:.2%}"
         values["us.sims.SV.false_jump"] = f"{summary['rate']:.1%}"
-        values["us.sims.SV.false_jump_ci"] = f"{summary['ci_low']:.1%} to {summary['ci_high']:.1%} (n = {n}{limit})"
+        values["us.sims.SV.false_jump_ci"] = ci
+        values["us.sims.SV.lr_ci"] = ci
+        values["us.sims.SV.lr_count"] = f"{summary['events']}/{n} valid ({planned} planned)"
+        values["us.sims.SV.false_jump_sentence"] = (
+            f"The calibrated likelihood-ratio test rejected in {summary['events']} of {n} valid panels, "
+            f"out of {planned} planned. The exact 95 percent interval is {ci}."
+        )
+    economic = recovery.get("sv_economic_exceedance", {}).get("constrained", {})
+    if economic.get("n", 0) > 0:
+        maximum = f"{rules['max_null_economic_exceedance_fraction']:.0%}"
+        events, n, rate = economic["events"], economic["n"], f"{economic['rate']:.1%}"
+        values["us.sims.SV.constrained_count"] = f"{events}/{n} ({rate}), limit {maximum}"
+        values["us.sims.SV.constrained_sentence"] = (
+            f"The constrained model exceeded the {rules['null_sqrt_vjump_diagnostic']} cutoff for the square root "
+            f"of jump variance in {events} of {n} fits, or {rate}, against the allowed {maximum}."
+        )
+    status = recovery.get("size_identification_status")
+    if status == "failed":
+        values["us.sims.SV.recovery_sentence"] = "The recovery rule excludes a constrained BTC jump-size estimate."
+    elif status == "passes":
+        values["us.sims.SV.recovery_sentence"] = "A constrained BTC jump-size estimate also requires rejection in the BTC test."
     estimates = directory / "constrained_recovery/frequency_size.csv"
     if estimates.is_file():
         rows = read_csv(estimates, {"model", "success", "jump_share"}, allow_empty={"jump_share"})
@@ -390,7 +421,11 @@ def null_simulation_values(directory, config, recovery):
         if free:
             if not all(0 <= share <= 1 for share in free):
                 raise ValueError(f"Invalid stationary jump share in {estimates}")
-            values["us.sims.SV.free_share"] = f"{sum(free) / len(free):.1%}"
+            share = f"{sum(free) / len(free):.2%}"
+            values["us.sims.SV.free_share"] = share
+            values["us.sims.SV.free_share_sentence"] = (
+                f"The free SVJD fit assigned {share} of stationary variance to jumps on average."
+            )
     return values
 
 
@@ -426,8 +461,11 @@ def report_primary_joint(primary, values, raw, comparisons, config):
 
 
 def primary_constrained_values(primary):
+    share = primary.get(("R8", "svjdc_jump_share"))
+    if share is not None and not 0 <= share <= 1:
+        raise ValueError("Invalid constrained BTC jump share")
     fields = {"svjdc_lam": ("us.svjdc.lam", ".3g"), "svjdc_delta": ("us.svjdc.delta", ".1%"),
-              "svjdc_sqrt_vjump": ("us.svjdc.sqrt_vjump", ".3f")}
+              "svjdc_sqrt_vjump": ("us.svjdc.sqrt_vjump", ".3f"), "svjdc_jump_share": ("us.svjdc.share", ".2%")}
     return {key: format(primary["R8", field], spec) for field, (key, spec) in fields.items()
             if ("R8", field) in primary}
 
@@ -472,7 +510,9 @@ def profile_summary(inference):
 
 
 def jump_reporting(directory, config, values, comparisons, primary=None):
+    values["us.jump.presence_sentence"] = "Jump presence awaits the calibrated BTC test."
     if "reporting" not in config:
+        values.update(null_simulation_values(directory, config, {}))
         return
     recovery = load_evidence(directory / "constrained_recovery/identification.json")
     inference = load_evidence(directory / "btc_jump_inference/jump_inference.json")
@@ -496,10 +536,13 @@ def jump_reporting(directory, config, values, comparisons, primary=None):
     if test_calibrated:
         decision = "rejects zero jump intensity" if reject else "does not reject zero jump intensity"
         values["us.jump.test_sentence"] = f"The calibrated BTC bootstrap {decision} (p = {decision_p_text(p_value, cutoff)})."
+        values["us.jump.presence_sentence"] = values["us.jump.test_sentence"]
         if not reject:
             values["us.jump.test_sentence"] += " " + profile
     else:
         values["us.jump.test_sentence"] = "The calibrated BTC jump test is unavailable."
+        if inference:
+            values["us.jump.presence_sentence"] = values["us.jump.test_sentence"]
 
     values["us.jump.free_share_sentence"] = "The BTC free-model jump-share comparison is unavailable."
     quantiles = inference.get("null_free_share_quantiles")
@@ -525,6 +568,8 @@ def jump_reporting(directory, config, values, comparisons, primary=None):
                           comparison="BTC jump test rejects and constrained recovery passes.", reason=profile)
         if "us.svjdc.sqrt_vjump" in values:
             comparison["ours"] += f", √Vjump = {values['us.svjdc.sqrt_vjump']}"
+        if "us.svjdc.share" in values:
+            comparison["ours"] += f", {values['us.svjdc.share']} of stationary variance"
     else:
         for key in tuple(values):
             if key.startswith("us.svjdc."):

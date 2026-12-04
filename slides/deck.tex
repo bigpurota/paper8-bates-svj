@@ -160,31 +160,40 @@ Best pricing model \textbf{\V{us.u2.best_price_model}}. Smallest hedge error \te
 
 \speaker{12}
 \begin{frame}{What can move the conclusion?}
-\begin{itemize}
-\item Broad maturity bins obscure the shape of the excess-kurtosis term structure.
-\item Risk-neutral jump intensity reflects prices and risk premia.
-\item The Plaza Agreement was a scheduled meeting. Constant-intensity jumps treat event timing differently.
-\item A test for zero jump intensity sits on the boundary of the parameter space.
-\item Frequent small jumps and rare large jumps can have similar variance effects. The joint fit and recovery simulation test how well the data distinguish them.
-\item Parameter instability limits extrapolation across samples and asset classes.
-\end{itemize}
+\begin{tabularx}{\linewidth}{@{}Xrr@{}}
+\toprule
+Bates specification & Intensity $\lambda^*$ per year & Jump-size SD $\delta$ \\
+\midrule
+SVJD, options fit (Table 2) & \V{paper.free_jump_frequency} & \V{paper.free_jump_size} \\
+SVJDC, joint restriction (Table 5) & \V{paper.jumps.frequency} & \V{paper.jumps.size} \\
+\bottomrule
+\end{tabularx}
+\par\medskip
+\begin{block}{Jump frequency and size}
+Frequent small jumps and rare large jumps can have similar variance effects. The free SVJD assigns \V{paper.free_jump_share} of stationary variance to jumps.
+\end{block}
+Two maturity bins limit the comparison across horizons. One scheduled Plaza week drives the historical futures tails.
+\source{Bates, Tables 2, 5 and 7. The option estimates use risk-neutral jump intensities.}
 \end{frame}
 
 \speaker{13}
 \begin{frame}{Could this be overfitted?}
-\begin{columns}[T,onlytextwidth]
-\column{0.48\textwidth}
-\begin{block}{Bates}
-Nested restrictions, consistency with the variance series, subperiods, and an independent futures series.
+Panels generated with stochastic volatility and zero jumps.\par\medskip
+\begin{tabularx}{\linewidth}{@{}Xl@{}}
+\toprule
+Diagnostic & Result \\
+\midrule
+False rejections, calibrated SV versus SVJD LR & \V{us.sims.SV.lr_count} \\
+Exact 95\% interval for the false-rejection rate & \V{us.sims.SV.lr_ci} \\
+Mean jump share of stationary variance, free SVJD & \V{us.sims.SV.free_share} \\
+SVJDC fits with $\sqrt{V_{\mathrm{jump}}}>$ \V{us.sims.SV.constrained_cutoff} & \V{us.sims.SV.constrained_count} \\
+\bottomrule
+\end{tabularx}
+\par\medskip
+\begin{block}{Implication for BTC}
+\V{us.sims.SV.recovery_sentence} \V{us.jump.presence_sentence}
 \end{block}
-\column{0.48\textwidth}
-\begin{block}{Our checks}
-Preregistration, simulations, boundary-aware inference, and next-week pricing and hedging.
-\end{block}
-\end{columns}
-\vfill
-False jump detections under stochastic volatility \textbf{\V{us.sims.SV.false_jump}}. Exact 95\% interval \V{us.sims.SV.false_jump_ci}.\par\smallskip
-The free SVJD fit assigns an average share of \V{us.sims.SV.free_share} to jumps in those no-jump simulations.
+\source{Simulation outputs, constrained\_recovery/identification.json and frequency\_size.csv.}
 \end{frame}
 
 \speaker{14}
