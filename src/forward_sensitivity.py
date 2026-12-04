@@ -410,20 +410,26 @@ def _checkpoint_result(directory, provenance, method, support, compute):
     return result
 
 
-def run_market(config_path, analysis_dir, out, *, jobs=1):
+def run_market(config_path, analysis_dir, out, *, jobs=1, cache=None, simulations=None, recovery=None):
+    from .historical_design import COMPARISON_CONFIG, KNOWN_SIMULATION_DESIGN, historical, market_cache, require_separate_result
     from .pricing_checks import table1_checks
     from .run_analysis import verify_forward_audit, verify_simulations
 
     config_path = config_path.resolve()
     inputs = verify_preregistration(config_path, ROOT)
     config = yaml.safe_load(config_path.read_text(encoding="utf-8"))
-    cache = ROOT / "data/cache"
-    inputs |= verify_archive(cache, config["sample"])
-    simulation_files, _ = verify_simulations(analysis_dir / "simulations", config, config_path, ROOT)
-    inputs |= simulation_files | verify_forward_audit(analysis_dir / "forward_audit", cache, ROOT)
+    cache = market_cache(ROOT, config, cache)
+    historical_run = historical(config)
+    inputs |= verify_archive(cache, config["sample"], config_path if historical_run else None)
+    simulation_files, _ = verify_simulations(simulations or analysis_dir / "simulations", config, config_path, ROOT)
+    audit_dir = analysis_dir / "forward_audit"
+    inputs |= simulation_files | verify_forward_audit(audit_dir, cache, ROOT, config_path)
+    archive_record = json.loads((audit_dir / "manifest.json").read_text(encoding="utf-8")) if historical_run else {}
+    recovery_config = ROOT / COMPARISON_CONFIG if historical_run else config_path
+    recovery_path = ROOT / "results/constrained_recovery" if historical_run else analysis_dir / "constrained_recovery"
     recovery_error = None
     try:
-        recovery_passed, recovery_inputs = _verified_recovery(analysis_dir / "constrained_recovery", config_path)
+        recovery_passed, recovery_inputs = _verified_recovery(recovery or recovery_path, recovery_config)
         inputs |= recovery_inputs
     except (OSError, KeyError, ValueError) as error:
         recovery_passed, recovery_error = False, str(error)
@@ -447,6 +453,7 @@ def run_market(config_path, analysis_dir, out, *, jobs=1):
             fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
         except BlockingIOError as error:
             raise ValueError(f"Forward sensitivity is already running in {out}") from error
+        require_separate_result(out / "manifest.json", config)
         panels = build_panels(config, config_path, cache, amendment)
         if any(sha256(path) != digest for path, digest in input_hashes.items()):
             raise ValueError("Forward sensitivity inputs changed during panel construction")
@@ -469,6 +476,9 @@ def run_market(config_path, analysis_dir, out, *, jobs=1):
             "recovery_verification_error": recovery_error,
             "dependent_variable": design["dependent_variable"],
         }
+        if historical_run:
+            record.update(sample_design=config["historical"]["design"], archive_status=archive_record["run_status"],
+                          archive_coverage=archive_record["archive_coverage"], simulation_validation=KNOWN_SIMULATION_DESIGN)
         with TemporaryDirectory(prefix=".forward-sensitivity-", dir=out) as stage_dir:
             stage = Path(stage_dir)
             for name, table in tables.items():
@@ -486,12 +496,16 @@ def main(argv=None):
     parser.add_argument("--config", required=True, type=Path)
     parser.add_argument("--analysis-dir", required=True, type=Path, help="run directory with simulations and forward_audit")
     parser.add_argument("--out-dir", required=True, type=Path)
+    parser.add_argument("--cache", type=Path, help="normalized Deribit and FRED cache directory")
+    parser.add_argument("--simulations-dir", type=Path, help="known-design WP2 simulation results")
+    parser.add_argument("--recovery-dir", type=Path, help="known-design constrained size-recovery results")
     parser.add_argument("--jobs", type=int, default=1, help="parallel bootstrap workers per panel")
     args = parser.parse_args(argv)
     if args.jobs < 1:
         parser.error("--jobs must be positive")
     try:
-        run_market(args.config, args.analysis_dir.resolve(), args.out_dir.resolve(), jobs=args.jobs)
+        run_market(args.config, args.analysis_dir.resolve(), args.out_dir.resolve(), jobs=args.jobs,
+                   cache=args.cache, simulations=args.simulations_dir, recovery=args.recovery_dir)
     except (OSError, KeyError, ValueError) as error:
         parser.exit(1, f"Forward sensitivity: {error}\n")
     return 0

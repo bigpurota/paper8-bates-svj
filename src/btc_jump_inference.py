@@ -573,8 +573,9 @@ def analyze_panel(frame, config, *, profile=True, jobs=1, share_grid=SHARE_GRID,
     return summary, tables
 
 
-def run_market(config_path, analysis_dir, out, *, jobs=1):
+def run_market(config_path, analysis_dir, out, *, jobs=1, cache=None, simulations=None):
     from .analysis_panel import load_analysis_panel
+    from .historical_design import KNOWN_SIMULATION_DESIGN, historical, market_cache, require_separate_result
     from .pricing_checks import table1_checks
     from .run_analysis import ROOT, sha256, verify_archive, verify_forward_audit, verify_preregistration, verify_simulations
 
@@ -583,10 +584,14 @@ def run_market(config_path, analysis_dir, out, *, jobs=1):
     # PyYAML resolves the unquoted key 'null' in the frozen YAML as None.
     if config["sample"]["primary_currency"] != "BTC" or calibration.get("null", calibration.get(None)) != "BTC_fitted_SV":
         raise ValueError("the preregistered primary BTC/SV calibration is required")
-    cache = ROOT / "data/cache"
-    inputs = verify_archive(cache, config["sample"]) | verify_preregistration(config_path, ROOT)
-    inputs |= verify_forward_audit(analysis_dir / "forward_audit", cache, ROOT)
-    simulation_files, _ = verify_simulations(analysis_dir / "simulations", config, config_path, ROOT)
+    cache = market_cache(ROOT, config, cache)
+    historical_run = historical(config)
+    inputs = verify_preregistration(config_path, ROOT)
+    inputs |= verify_archive(cache, config["sample"], config_path if historical_run else None)
+    audit_dir = analysis_dir / "forward_audit"
+    inputs |= verify_forward_audit(audit_dir, cache, ROOT, config_path)
+    archive_record = json.loads((audit_dir / "manifest.json").read_text(encoding="utf-8")) if historical_run else {}
+    simulation_files, _ = verify_simulations(simulations or analysis_dir / "simulations", config, config_path, ROOT)
     inputs |= set(simulation_files) | {ROOT / name for name in (
         "requirements.txt", "src/btc_jump_inference.py", "src/estimate.py", "src/pricing.py", "src/analysis_panel.py",
         "src/run_analysis.py", "src/pricing_checks.py", "src/paper_numbers.yaml",
@@ -603,6 +608,7 @@ def run_market(config_path, analysis_dir, out, *, jobs=1):
         fcntl.flock(lock, fcntl.LOCK_EX)
         stage = Path(stage_dir)
         manifest_path = out / "manifest.json"
+        require_separate_result(manifest_path, config)
         try:
             previous = json.loads(manifest_path.read_text(encoding="utf-8"))
             if (previous["profile_status"] == "completed" and previous["input_sha256"] == manifest_hashes
@@ -616,6 +622,9 @@ def run_market(config_path, analysis_dir, out, *, jobs=1):
         def publish(summary, tables):
             summary.update(currency="BTC", design="primary", calibration_source="observed_btc_panel",
                            config_sha256=input_hashes[config_path])
+            if historical_run:
+                summary.update(sample_design=config["historical"]["design"], archive_status=archive_record["run_status"],
+                               archive_coverage=archive_record["archive_coverage"])
             for name, table in tables.items():
                 table.to_csv(stage / name, index=False)
             (stage / "jump_inference.json").write_text(json.dumps(summary, indent=2, allow_nan=False) + "\n",
@@ -632,6 +641,9 @@ def run_market(config_path, analysis_dir, out, *, jobs=1):
                 "input_sha256": manifest_hashes,
                 "outputs": {name: sha256(stage / name) for name in names},
             }
+            if historical_run:
+                manifest.update(sample_design=config["historical"]["design"], archive_status=archive_record["run_status"],
+                                archive_coverage=archive_record["archive_coverage"], simulation_validation=KNOWN_SIMULATION_DESIGN)
             (stage / "manifest.json").write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf-8")
             for name in (*names, "manifest.json"):
                 (stage / name).replace(out / name)
@@ -652,10 +664,13 @@ def main(argv=None):
     parser.add_argument("--config", type=Path, required=True)
     parser.add_argument("--analysis-dir", type=Path, required=True)
     parser.add_argument("--out-dir", type=Path, required=True)
+    parser.add_argument("--cache", type=Path, help="normalized Deribit and FRED cache directory")
+    parser.add_argument("--simulations-dir", type=Path, help="known-design WP2 simulation results")
     parser.add_argument("--jobs", default=1, type=int)
     args = parser.parse_args(argv)
     try:
-        run_market(args.config.resolve(), args.analysis_dir.resolve(), args.out_dir.resolve(), jobs=args.jobs)
+        run_market(args.config.resolve(), args.analysis_dir.resolve(), args.out_dir.resolve(), jobs=args.jobs,
+                   cache=args.cache, simulations=args.simulations_dir)
     except (OSError, ValueError, KeyError) as error:
         parser.exit(1, f"BTC jump inference: {error}\n")
 

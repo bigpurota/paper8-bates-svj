@@ -29,12 +29,16 @@ from .analysis_tables import (
     ACTIVE, CIR_PARAMETERS, cir_rows, figure3, format_number, option_row,
     paper_comparison, read_figure3, residual_cells, return_comparison, variance_intervals,
 )
+from .historical_design import (
+    AVAILABILITY_FILE, COMPARISON_CONFIG, COVERAGE_FILE, FIELDS_BY_YEAR_FILE, HISTORICAL_CONFIG, HISTORICAL_READY,
+    KNOWN_SIMULATION_DESIGN, archive_coverage, check_historical_snapshot, expected_windows, historical, market_cache,
+    require_separate_result,
+)
 
 
 ROOT = Path(__file__).resolve().parents[1]
 REFERENCE = Path("src/paper_numbers.yaml")
 DIGITIZED = Path("data/paper_digitized/figure3.csv")
-CACHE = Path("data/cache")
 FORWARD_AMENDMENT = Path("docs/preregistration/forward_amendment.yaml")
 
 
@@ -45,44 +49,70 @@ def sha256(path):
 
 def verify_preregistration(config, root):
     folder = root / "docs/preregistration"
-    tracked = {config, root / FORWARD_AMENDMENT, folder / "native_evidence.yaml"}
+    tracked = {root / FORWARD_AMENDMENT, folder / "native_evidence.yaml"}
+    runtime_digest = sha256(config)
     for stem in ("config", "config_pre_btc"):
         frozen = folder / f"{stem}.yaml"
         checksum = folder / f"{stem}.sha256"
         expected = checksum.read_text(encoding="utf-8").split()[0]
-        if sha256(frozen) != expected or (stem == "config_pre_btc" and sha256(config) != expected):
+        if sha256(frozen) != expected:
             raise ValueError("Market fit blocked because the config differs from the frozen preregistration")
+        tracked.update((frozen, checksum))
+    runtime_path = Path("config.yaml")
+    if runtime_digest != expected:
+        runtime_path = HISTORICAL_CONFIG
+        frozen = root / runtime_path
+        checksum = frozen.with_suffix(".sha256")
+        if (not frozen.is_file() or not checksum.is_file() or sha256(frozen) != runtime_digest
+                or checksum.read_text(encoding="utf-8").split()[:1] != [runtime_digest]):
+            raise ValueError("Market fit blocked because the config differs from the frozen preregistration")
+        new, base = (yaml.safe_load(path.read_text(encoding="utf-8")) for path in (frozen, root / COMPARISON_CONFIG))
+        check_historical_snapshot(new, base)
         tracked.update((frozen, checksum))
     # A release ZIP carries both immutable snapshots and their checksums.
     if (root / ".git").exists():
-        for path in tracked:
-            relative = "config.yaml" if path == config else path.relative_to(root).as_posix()
+        check_paths = [(path, path.relative_to(root)) for path in tracked] + [(config, runtime_path)]
+        for path, relative in check_paths:
             revision = subprocess.run(["git", "-C", root, "show", f"HEAD:{relative}"],
                                       capture_output=True, check=False)
             if revision.returncode or hashlib.sha256(revision.stdout).hexdigest() != sha256(path):
                 raise ValueError(f"Market fit blocked because {relative} is absent or different in HEAD")
-    return tracked
+    return tracked | {config}
 
 
-def verify_archive(cache, sample):
+def historical_archive(cache, sample, config_path, archive_bytes=None):
     deribit_path = cache / "deribit_coverage.json"
-    deribit = json.loads(deribit_path.read_text(encoding="utf-8"))
-    if deribit.get("complete") is not True:
+    if archive_bytes is None:
+        archive_bytes = deribit_path.read_bytes()
+    availability_path = cache / AVAILABILITY_FILE
+    availability = json.loads(availability_path.read_text(encoding="utf-8")) if availability_path.exists() else None
+    source_files = {availability_path} if availability is not None else set()
+    report = archive_coverage(sample, json.loads(archive_bytes), availability,
+                              config_sha256=sha256(config_path), deribit_coverage_sha256=hashlib.sha256(archive_bytes).hexdigest())
+    return *report, source_files
+
+
+def verify_archive(cache, sample, historical_config_path=None):
+    deribit_path = cache / "deribit_coverage.json"
+    archive_bytes = deribit_path.read_bytes()
+    deribit = json.loads(archive_bytes)
+    extra_inputs = set()
+    if historical_config_path is not None:
+        status, counts, _, extra_inputs = historical_archive(cache, sample, historical_config_path, archive_bytes)
+        if status not in HISTORICAL_READY:
+            raise ValueError("Historical archive has unresolved coverage "
+                             f"({counts['unverified_windows']} unverified windows; "
+                             f"{counts['archived_windows']}/{counts['expected_windows']} archived)")
+    elif deribit.get("complete") is not True:
         windows = deribit["trades"]
         raise ValueError("WP0 archive incomplete "
                          f"({windows['archived_windows']}/{windows['expected_windows']} archived windows)")
-    first, last = pd.to_datetime([sample["start_date"], sample["end_date"]])
-    schedule = pd.date_range(first, last, freq="W-WED").strftime("%Y-%m-%d")
-    currencies = (sample["primary_currency"], sample["robustness_currency"])
-    windows = ["-".join(clock.split(":")[0] for clock in sample[key])
-               for key in ("primary_window", "robustness_window")]
-    expected = {(date, c, k, w) for date in schedule for c in currencies
-                for k in ("option", "future") for w in windows}
-    received = {(r["date"], r["currency"], r["kind"], r["window"])
-                for r in deribit["trades"]["windows"] if r["archived"] is True}
-    missing = expected - received
-    if missing:
-        raise ValueError(f"WP0 archive is missing {len(missing)} preregistered trade windows")
+    if historical_config_path is None:
+        archived = {(row["date"], row["currency"], row["kind"], row["window"])
+                    for row in deribit["trades"]["windows"] if row["archived"] is True}
+        missing = expected_windows(sample) - archived
+        if missing:
+            raise ValueError(f"WP0 archive is missing {len(missing)} preregistered trade windows")
     fred_path = cache / "fred_coverage.json"
     fred = json.loads(fred_path.read_text(encoding="utf-8"))
     if fred.get("complete") is not True:
@@ -93,7 +123,7 @@ def verify_archive(cache, sample):
     for name, digest in files.items():
         if sha256(cache / name) != digest:
             raise ValueError(f"WP0 cache differs from audited archive: {name}")
-    return {deribit_path, fred_path, *(cache / name for name in files)}
+    return {deribit_path, fred_path, *(cache / name for name in files)} | extra_inputs
 
 
 def original_iv_summary(arbitration, sample):
@@ -110,7 +140,7 @@ def original_iv_summary(arbitration, sample):
             "original_cutoff": sample["iv_audit"]["min_matching_fraction_inclusive"]}
 
 
-def verify_forward_audit(directory, cache, root):
+def verify_forward_audit(directory, cache, root, config_path=None):
     """Require convention confirmation under the committed forward amendment."""
     amendment = root / FORWARD_AMENDMENT
     manifest_path = directory / "manifest.json"
@@ -118,12 +148,23 @@ def verify_forward_audit(directory, cache, root):
     if not manifest_path.is_file() or any(not path.is_file() for path in outputs):
         raise ValueError(f"WP0 convention confirmation unavailable at {directory}")
     manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
-    if manifest.get("run_status") != "complete":
+    config_path = config_path or root / "config.yaml"
+    config = yaml.safe_load(config_path.read_text(encoding="utf-8"))
+    sample = config["sample"]
+    input_paths = {amendment.name: amendment, "config.yaml": config_path}
+    if historical(config):
+        status, counts, _, evidence = historical_archive(cache, sample, config_path)
+        if status not in HISTORICAL_READY or manifest.get("run_status") != status or manifest.get("archive_coverage") != counts:
+            raise ValueError("WP0 historical convention confirmation requires matching documented archive coverage")
+        input_paths.update({path.name: path for path in evidence})
+        outputs.extend(directory / name for name in (COVERAGE_FILE, FIELDS_BY_YEAR_FILE))
+    elif manifest.get("run_status") != "complete":
         raise ValueError("WP0 convention confirmation requires a full-archive run")
-    input_paths = {amendment.name: amendment, "config.yaml": root / "config.yaml"}
     for name in ("deribit_trades.parquet", "deribit_coverage.json", "fred.parquet", "fred_coverage.json"):
         input_paths[name] = cache / name
     audit_code = {name: root / "src" / name for name in ("forward_audit.py", "panel.py")}
+    if historical(config):
+        audit_code["historical_design.py"] = root / "src/historical_design.py"
     for name, path in audit_code.items():
         if manifest.get("code_sha256", {}).get(name) != sha256(path):
             raise ValueError(f"WP0 convention confirmation uses a different {name}")
@@ -141,7 +182,6 @@ def verify_forward_audit(directory, cache, root):
         if manifest["output_sha256"].get(path.name) != sha256(path):
             raise ValueError(f"WP0 convention confirmation output changed: {path.name}")
     design = yaml.safe_load(amendment.read_text(encoding="utf-8"))
-    sample = yaml.safe_load(input_paths["config.yaml"].read_text(encoding="utf-8"))["sample"]
     window = "-".join(clock.split(":")[0] for clock in sample["primary_window"])
     decisions = pd.read_csv(outputs[0])
     decisions = decisions.loc[decisions["currency"].eq(sample["primary_currency"])
@@ -173,6 +213,9 @@ def verify_simulations(directory, config, config_path, root):
     if not manifest_path.is_file():
         raise ValueError(f"WP2 simulation results unavailable at {manifest_path}")
     manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+    if historical(config):
+        config_path = root / COMPARISON_CONFIG
+        config = yaml.safe_load(config_path.read_text(encoding="utf-8"))
     if manifest.get("config_sha256") != sha256(config_path):
         original = root / "docs/preregistration/config.yaml"
         if (manifest.get("config_sha256") != sha256(original)
@@ -551,16 +594,18 @@ def verified_stage_file(out, stages, relative, inputs):
     return None
 
 
-def run_market(config_path, out, simulations, forward_audit, returns_directory, *, jobs=1):
+def run_market(config_path, out, simulations, forward_audit, returns_directory, *, jobs=1, cache=None):
     start = perf_counter()
     config_path = config_path.resolve()
     if not config_path.is_file():
         raise ValueError(f"Missing config {config_path}")
     inputs = verify_preregistration(config_path, ROOT)
     config = yaml.safe_load(config_path.read_text(encoding="utf-8"))
-    cache = ROOT / CACHE
-    inputs |= verify_archive(cache, config["sample"])
-    inputs |= verify_forward_audit(forward_audit, cache, ROOT)
+    cache = market_cache(ROOT, config, cache)
+    historical_run = historical(config)
+    inputs |= verify_archive(cache, config["sample"], config_path if historical_run else None)
+    inputs |= verify_forward_audit(forward_audit, cache, ROOT, config_path)
+    forward_report = json.loads((forward_audit / "manifest.json").read_text(encoding="utf-8")) if historical_run else {}
     simulation_files, panel_simulations = verify_simulations(simulations, config, config_path, ROOT)
     inputs |= simulation_files
     from .analysis_panel import load_analysis_panel
@@ -591,7 +636,7 @@ def run_market(config_path, out, simulations, forward_audit, returns_directory, 
     return_paths = []
     for name in ("table6_tests.csv", "table7.csv"):
         path = (returns_directory / name if returns_directory is not None else
-                verified_stage_file(out, ("timeseries",), f"timeseries/{name}", [ROOT / "config.yaml"]))
+                verified_stage_file(out, ("timeseries",), f"timeseries/{name}", [config_path]))
         return_paths.append(path if path is not None and path.is_file() else None)
     inputs.update(path for path in return_paths if path is not None)
     initial_hashes = {path: sha256(path) for path in sorted(inputs)}
@@ -604,6 +649,8 @@ def run_market(config_path, out, simulations, forward_audit, returns_directory, 
     out.mkdir(parents=True, exist_ok=True)
     with (out / ".wp4.lock").open("a") as lock, TemporaryDirectory(prefix=".wp4-", dir=out) as stage:
         fcntl.flock(lock, fcntl.LOCK_EX)
+        analysis_manifest = out / "analysis_manifest.json"
+        require_separate_result(analysis_manifest, config)
         stage = Path(stage)
         timings = analyze(panel, config, reference, stage, factory=OptionPanel, fit=fit, fit_cir=fit_cir,
                           resample=wednesday_bootstrap_panels, digitized=digitized, longer_series=series,
@@ -611,7 +658,6 @@ def run_market(config_path, out, simulations, forward_audit, returns_directory, 
         arbitration.to_csv(stage / "analysis_iv_conventions.csv", index=False)
         if any(sha256(path) != digest for path, digest in initial_hashes.items()):
             raise ValueError("WP4 inputs changed during the analysis; staged outputs were discarded")
-        analysis_manifest = out / "analysis_manifest.json"
         previous = json.loads(analysis_manifest.read_text(encoding="utf-8")) if analysis_manifest.is_file() else {}
         outputs = {path.name: sha256(path) for path in stage.iterdir()}
         known_optional = {"figure3.csv", "figure3.png", "figure3_comparison.pdf", "table5_long_series.csv",
@@ -624,6 +670,9 @@ def run_market(config_path, out, simulations, forward_audit, returns_directory, 
                     "outputs": outputs, "elapsed_seconds_by_stage": {"verify_and_load": load_seconds} | timings,
                     "original_primary_iv_audit": original_iv,
                     "completed_at_utc": datetime.now(timezone.utc).isoformat()}
+        if historical_run:
+            manifest.update(sample_design=config["historical"]["design"], archive_status=forward_report["run_status"],
+                            archive_coverage=forward_report["archive_coverage"], simulation_validation=KNOWN_SIMULATION_DESIGN)
         manifest_path = stage / analysis_manifest.name
         manifest_path.write_text(json.dumps(manifest, indent=2, sort_keys=True) + "\n", encoding="utf-8")
         manifest_path.replace(analysis_manifest)
@@ -633,6 +682,7 @@ def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--config", required=True, type=Path)
     parser.add_argument("--out-dir", required=True, type=Path)
+    parser.add_argument("--cache", type=Path, help="normalized Deribit and FRED cache directory")
     parser.add_argument("--simulations-dir", type=Path, help="directory containing the WP2 simulation results")
     parser.add_argument("--timeseries-dir", type=Path, help="directory containing completed WP3 tables for this sample")
     parser.add_argument("--forward-audit-dir", type=Path, help="directory containing the amended WP0 convention audit")
@@ -648,7 +698,8 @@ def main(argv=None):
         local_forward = args.out_dir / "forward_audit"
         forward_audit = args.forward_audit_dir or (local_forward if local_forward.is_dir()
                                                    else ROOT / "results/forward_audit")
-        run_market(args.config, args.out_dir, simulations.resolve(), forward_audit.resolve(), returns_directory, jobs=args.jobs)
+        run_market(args.config, args.out_dir, simulations.resolve(), forward_audit.resolve(), returns_directory,
+                   jobs=args.jobs, cache=args.cache)
     except (OSError, ValueError, KeyError, subprocess.CalledProcessError) as error:
         parser.exit(1, f"WP4: {error}\n")
     return 0

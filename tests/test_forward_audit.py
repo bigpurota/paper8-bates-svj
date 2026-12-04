@@ -288,6 +288,63 @@ def test_synthetic_audit_partial_and_complete_snapshot(tmp_path):
     assert json.loads((empty / "manifest.json").read_text())["decision"] == "inconclusive"
 
 
+def test_historical_audit_reviews_documented_gaps_without_claiming_full_coverage(tmp_path):
+    from src.historical_design import AVAILABILITY_FILE, HISTORICAL_LABEL, WINDOW_FIELDS, expected_windows
+    from src.run_analysis import ROOT, sha256, verify_forward_audit
+
+    config = yaml.safe_load(CONFIG.read_text())
+    sample = config["sample"]
+    sample.update(start_date="2024-12-25", end_date="2025-01-29")
+    config["historical"] = {"design": HISTORICAL_LABEL}
+    config_path = tmp_path / "historical.yaml"
+    config_path.write_text(yaml.safe_dump(config))
+    data = tmp_path / "cache"
+    data.mkdir()
+    loaded = list(synthetic_archive())
+    trades = data / "deribit_trades.parquet"
+    pq.write_table(pa.Table.from_pylist(loaded, schema=trade_schema()), trades)
+    counts = pd.DataFrame(loaded).assign(date=lambda rows: rows["date"].astype(str)).groupby(list(WINDOW_FIELDS)).size()
+    missing = ("2024-12-25", "BTC", "option", "14-17")
+    sequence_gap = ("2025-01-08", "BTC", "option", "14-17")
+    windows = [dict(zip(WINDOW_FIELDS, key), archived=key != missing, rows=int(counts.get(key, 0)))
+               for key in sorted(expected_windows(sample))]
+    next(row for row in windows if tuple(row[key] for key in WINDOW_FIELDS) == sequence_gap).update(
+        source="tardis_public_replay", missing_seq_in_observed_ranges=2,
+    )
+    metadata = data / "deribit_coverage.json"
+    metadata.write_text(json.dumps({"complete": False, "trades": {"sha256": sha256(trades), "rows": len(loaded), "windows": windows}}))
+    fred = data / "fred.parquet"
+    pd.DataFrame({"date": [pd.Timestamp("2024-12-30").date()], "series": ["DTB3"], "value": [5.0]}).to_parquet(fred)
+    (data / "fred_coverage.json").write_text(json.dumps({"complete": True, "cache_sha256": sha256(fred)}))
+
+    preliminary = run(data, config_path, AMENDMENT, tmp_path / "preliminary", allow_partial=True)
+    assert json.loads((preliminary / "manifest.json").read_text())["decision"] == "inconclusive"
+    with pytest.raises(ValueError, match="requires matching documented archive coverage"):
+        verify_forward_audit(preliminary, data, ROOT, config_path)
+
+    gap = dict(zip(WINDOW_FIELDS, missing), reason="unavailable on historical source", evidence="fixture probe")
+    (data / AVAILABILITY_FILE).write_text(json.dumps({
+        "schema_version": 1, "config_sha256": sha256(config_path), "deribit_coverage_sha256": sha256(metadata),
+        "unavailable_windows": [gap],
+    }))
+    output = run(data, config_path, AMENDMENT, tmp_path / "documented")
+    manifest = json.loads((output / "manifest.json").read_text())
+    assert manifest["decision"] == "supported"
+    assert manifest["run_status"] == "historical_documented_gaps"
+    assert manifest["archive_coverage"]["scheduled_wednesdays"] == 6
+    assert manifest["archive_coverage"]["documented_unavailable_windows"] == 1
+    assert manifest["archive_coverage"]["unverified_windows"] == 0
+    assert manifest["archive_coverage"]["archived_windows_with_sequence_gaps"] == 1
+    assert (output / "archive_windows.csv") in verify_forward_audit(output, data, ROOT, config_path)
+    row = pd.read_csv(output / "archive_windows.csv").set_index(list(WINDOW_FIELDS)).loc[sequence_gap]
+    assert (row["status"], row["source"], row["sequence_gaps"]) == ("archived_with_sequence_gaps", "tardis_public_replay", 2)
+    periods = pd.read_csv(output / "historical_fields_by_year.csv").query("currency == 'BTC' and window == '14-17'").set_index("year")
+    assert periods.loc[2024, "option_windows_unavailable"] == 1
+    assert periods.loc[2024, "trades_with_iv"] == 0
+    assert periods.loc[2025, "trades_with_iv"] == 120
+    assert periods.loc[2025, "option_windows_with_sequence_gaps"] == 1
+
+
 def test_sufficient_native_exact_evidence_supersedes_proxy_disagreement():
     sample = yaml.safe_load(CONFIG.read_text())["sample"]
     checks = pd.DataFrame(dict(currency="BTC", window="14-17", convention=PRIMARY,

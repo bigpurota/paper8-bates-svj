@@ -18,6 +18,10 @@ import yaml
 
 from . import panel
 from .data_deribit import trade_schema
+from .historical_design import (
+    AVAILABILITY_FILE, COVERAGE_FILE, FIELDS_BY_YEAR_FILE, HISTORICAL_READY, archive_coverage, historical, market_cache,
+    write_coverage,
+)
 
 PRIMARY = "inverse_premium_undiscounted_black76_over_forward"
 NATIVE_DESIGN = Path("docs/preregistration/native_evidence.yaml")
@@ -508,6 +512,8 @@ def build_reports(options, futures, tickers, rates, config, amendment, native_de
     for check, reference in (REFERENCES | native).items():
         report = _reference_check(trades, trades[reference], pp)
         trades[f"iv_error_pp_{check}"] = report["error"]
+        if check == "native_exact" and historical(config):
+            trades["iv_match_native_exact"] = report["matches"]
         combined = trades[[*ref_keys, "match_stratum", "future_tie_stratum"]].join(report)
         if check in native and len(replay):
             replay_report = _reference_check(replay, replay[reference], pp)
@@ -577,6 +583,8 @@ def _verified_snapshot(parent, cache, config_path, amendment_path, native_design
     _copy_input(native_design_path, parent, inputs, "native_evidence.yaml")
     for name in ("deribit_coverage.json", "deribit_trades.parquet", "fred_coverage.json", "fred.parquet"):
         _copy_input(cache / name, parent, inputs)
+    if historical(yaml.safe_load((parent / "config.yaml").read_text())):
+        _copy_input(cache / AVAILABILITY_FILE, parent, inputs)
     deribit = _json(parent / "deribit_coverage.json")
     fred = _json(parent / "fred_coverage.json")
     native = _snapshot_native(cache, parent, inputs)
@@ -638,7 +646,7 @@ def _decision(checks, sample, run_status):
             "inconclusive" if "inconclusive" in proxies else "not_supported"
         )
         basis = "preregistered_proxies"
-    return dict(decision=decision if run_status == "complete" else "inconclusive",
+    return dict(decision=decision if run_status == "complete" or run_status in HISTORICAL_READY else "inconclusive",
                 sample_decision=decision, decision_basis=basis, checks=statuses)
 
 
@@ -694,10 +702,44 @@ def _check_existing_report(target, run_id):
     files = manifest.get("output_sha256", {})
     required = {"checks.csv", "checks_by_date.csv", "checks_by_stratum.csv", "data_audit.csv",
                 "minute_forwards.parquet", "trade_forwards.parquet"}
+    if "archive_coverage" in manifest:
+        required.update({COVERAGE_FILE, FIELDS_BY_YEAR_FILE})
     if (manifest.get("run_id") != run_id or not required.issubset(files) or not all(
         (target / name).is_file() and _sha256(target / name) == digest for name, digest in files.items()
     )):
         raise FileExistsError(f"Choose a fresh report directory: {target}")
+
+
+def _historical_fields_by_year(trades, coverage_rows):
+    coverage = pd.DataFrame(coverage_rows)
+    coverage["year"] = coverage["date"].str[:4].astype(int)
+    keys = ["year", "currency", "window"]
+    coverage = coverage.loc[coverage["kind"].eq("option")].assign(
+        archived=lambda frame: frame["status"].str.startswith("archived"),
+        sequence_gaps=lambda frame: frame["status"].eq("archived_with_sequence_gaps"),
+        documented_unavailable=lambda frame: frame["status"].eq("documented_unavailable"),
+        unverified=lambda frame: frame["status"].eq("unverified"),
+    )
+    coverage = coverage.groupby(keys).agg(option_windows_scheduled=("status", "size"),
+                                           option_windows_archived=("archived", "sum"),
+                                           option_windows_with_sequence_gaps=("sequence_gaps", "sum"),
+                                           option_windows_unavailable=("documented_unavailable", "sum"),
+                                           option_windows_unverified=("unverified", "sum"))
+    observed = trades.assign(year=trades["date"].dt.year, iv_present=np.isfinite(trades["iv"]),
+                             index_present=_positive(trades["index_price"]).notna(),
+                             synchronous_mark_present=_positive(trades["future_mark"]).notna(),
+                             crossfit_present=_positive(trades["crossfit_forward"]).notna(),
+                             venue_forward_present=_positive(trades["native_forward"]).notna(),
+                             native_ticker_present=_positive(trades["native_exact"]).notna(),
+                             native_ticker_verified=trades["iv_error_pp_native_exact"].notna())
+    observed = observed.groupby(keys).agg(
+        candidate_trades=("iv_present", "size"), trades_with_iv=("iv_present", "sum"),
+        trades_with_index=("index_present", "sum"), trades_with_synchronous_mark=("synchronous_mark_present", "sum"),
+        trades_with_crossfit_forward=("crossfit_present", "sum"), trades_with_venue_forward=("venue_forward_present", "sum"),
+        trades_with_native_ticker=("native_ticker_present", "sum"), trades_compared_to_native_ticker=("native_ticker_verified", "sum"),
+        trades_agreeing_with_native_ticker=("iv_match_native_exact", "sum"),
+    )
+    return coverage.join(observed).fillna(0).astype(int).reset_index()
 
 
 def run(cache, config_path, amendment_path, output=None, *, allow_partial=False, native_design_path=NATIVE_DESIGN):
@@ -721,9 +763,19 @@ def run(cache, config_path, amendment_path, output=None, *, allow_partial=False,
             raise ValueError("Trade row count does not match the coverage manifest")
         full = _full_archive(coverage, inputs, sample)
         run_status = "complete" if full else "preliminary"
-        if not full and not allow_partial:
-            raise ValueError("The full Deribit cache is unavailable. Use --allow-partial for a preliminary report.")
         code = {path.name: _sha256(path) for path in (Path(__file__), Path(panel.__file__))}
+        archive_counts = None
+        if historical(config):
+            availability = _json(snapshot / AVAILABILITY_FILE) if inputs[AVAILABILITY_FILE] else None
+            run_status, archive_counts, archive_rows = archive_coverage(
+                sample, coverage, availability, config_sha256=inputs["config.yaml"],
+                deribit_coverage_sha256=inputs["deribit_coverage.json"],
+            )
+            if not inputs["deribit_trades.parquet"] or not trade_meta.get("sha256"):
+                run_status = "preliminary"
+            code["historical_design.py"] = _sha256(Path(__file__).with_name("historical_design.py"))
+        if run_status == "preliminary" and not allow_partial:
+            raise ValueError("The Deribit cache has unverified coverage. Use --allow-partial for a preliminary report.")
         run_id = hashlib.sha256(json.dumps([inputs, code], sort_keys=True).encode()).hexdigest()
         target = output or destination / f"{run_status}-{run_id[:16]}"
         if target.exists():
@@ -753,6 +805,11 @@ def run(cache, config_path, amendment_path, output=None, *, allow_partial=False,
         minutes.to_parquet(report / "minute_forwards.parquet", index=False)
         if len(replay):
             replay.to_parquet(report / "native_ticker_replay.parquet", index=False)
+        if archive_counts is not None:
+            write_coverage(report / COVERAGE_FILE, archive_rows)
+            _historical_fields_by_year(rows, archive_rows).to_csv(
+                report / FIELDS_BY_YEAR_FILE, index=False,
+            )
         manifest = dict(
             schema_version=1, run_status=run_status, run_id=run_id,
             input_sha256=inputs, code_sha256=code, native_ticker_days=list(ticker_days),
@@ -766,6 +823,9 @@ def run(cache, config_path, amendment_path, output=None, *, allow_partial=False,
             output_sha256={path.name: _sha256(path) for path in sorted(report.iterdir())},
             **_decision(checks, sample, run_status),
         )
+        if archive_counts is not None:
+            manifest.update(archive_coverage=archive_counts, archived_windows=archive_counts["archived_windows"],
+                            expected_windows=archive_counts["expected_windows"], sample_design=config["historical"]["design"])
         (report / "manifest.json").write_text(json.dumps(manifest, indent=2, sort_keys=True) + "\n")
         try:
             report.rename(target)
@@ -779,14 +839,19 @@ def run(cache, config_path, amendment_path, output=None, *, allow_partial=False,
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--cache", type=Path, default=Path("data/cache"))
+    parser.add_argument("--cache", type=Path)
     parser.add_argument("--config", type=Path, default=Path("config.yaml"))
     parser.add_argument("--amendment", type=Path, default=Path("docs/preregistration/forward_amendment.yaml"))
     parser.add_argument("--native-evidence", type=Path, default=NATIVE_DESIGN)
     parser.add_argument("--output", "--out-dir", type=Path)
     parser.add_argument("--allow-partial", action="store_true")
     args = parser.parse_args()
-    path = run(args.cache, args.config, args.amendment, args.output, allow_partial=args.allow_partial,
+    config = yaml.safe_load(args.config.read_text(encoding="utf-8"))
+    if historical(config):
+        from .run_analysis import verify_preregistration
+        verify_preregistration(args.config.resolve(), Path(__file__).resolve().parents[1])
+    cache = market_cache(Path.cwd(), config, args.cache)
+    path = run(cache, args.config, args.amendment, args.output, allow_partial=args.allow_partial,
                native_design_path=args.native_evidence)
     result = _json(path / "manifest.json")
     print(f"{path}: {result['run_status']}; decision={result['decision']}; "

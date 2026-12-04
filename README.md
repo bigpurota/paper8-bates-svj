@@ -1,6 +1,6 @@
 # Team 12 · Paper 8 · Bates (1996)
 
-Bates uses Deutsche mark option prices to ask whether stochastic variance, jumps, or both can explain the volatility smile. This project reproduces his Fourier pricing benchmark and applies his option-versus-time-series test to Deribit BTC options. The empirical comparison uses a fixed Wednesday window and quarterly maturities. The extensions ask how the smile changes with maturity, what a short futures history can detect, and whether a better pricing model helps a weekly hedge.
+Bates uses Deutsche mark option prices to ask whether stochastic variance, jumps, or both can explain the volatility smile. This project reproduces his Fourier pricing benchmark and applies his option-versus-time-series test to Deribit BTC options. The empirical design uses fixed intraday Wednesday windows and quarterly maturities. The extensions ask how the smile changes with maturity, what a short futures history can detect, and whether a better pricing model helps a weekly hedge.
 
 ## Reproduce
 
@@ -39,3 +39,23 @@ See the [original specification](docs/preregistration/config.yaml), [reporting r
 The archive-wide IV reconstruction keeps the original denominator and threshold, including unavailable forward proxies. `make forward-audit` evaluates the amended convention tests on their stated samples. `make sensitivity` compares the original forward, nearest dated futures trades, call–put parity, and a cross-fitted IV-implied forward on separate and common support. See the [preregistered forward amendment](docs/preregistration/forward_amendment.yaml).
 
 `make sims` reproduces the original simulation design. `make constrained-recovery` checks jump-size recovery on independent synthetic panels. After the BTC option fit, `make btc-jump-inference` calibrates the BTC jump test under the fitted continuous-volatility null and profiles the long-run jump share. The comparison reports constrained jump size when the BTC test rejects and the recovery check passes.
+
+## Historical sample
+
+The post-request historical design extends the empirical sample backward as far as the source review supports. It uses a separate freeze and results directory. Once the source review has established the first Wednesday, use `python -m src.historical_design --start YYYY-MM-DD --end 2026-12-02 --availability-evidence '<source-review reference>'` and commit the generated `config_historical.yaml` and `.sha256` under `docs/preregistration/` before estimation. The last Wednesday of the first calendar half sets the ATM calibration cutoff.
+
+Run the following commands from this directory with the project's Python environment active. Set `RUN_ID` to a new name. `SIMULATIONS` points to the verified original two-year simulation results. Those simulations validate the estimator under the original known design.
+
+```sh
+CONFIG=docs/preregistration/config_historical.yaml
+CACHE=data/cache/historical
+RUN_ID=btc_historical_v1
+OUT=results/$RUN_ID
+SIMULATIONS=results/btc_20261204/simulations
+python -m src.forward_audit --config "$CONFIG" --cache "$CACHE" --out-dir "$OUT/forward_audit"
+python -m src.run_analysis --config "$CONFIG" --cache "$CACHE" --out-dir "$OUT" --simulations-dir "$SIMULATIONS" --jobs 4
+python -m src.btc_jump_inference --config "$CONFIG" --cache "$CACHE" --analysis-dir "$OUT" --out-dir "$OUT/btc_jump_inference" --simulations-dir "$SIMULATIONS" --jobs 4
+python -m src.forward_sensitivity --config "$CONFIG" --cache "$CACHE" --analysis-dir "$OUT" --out-dir "$OUT/forward_sensitivity" --simulations-dir "$SIMULATIONS" --jobs 4
+```
+
+`archive_windows.csv` identifies source limits, unresolved windows, archived empty windows, and replay sequence gaps. `historical_fields_by_year.csv` reports the availability of published IV and forward evidence by year. The audit accepts source limitations recorded in `historical_availability.json` and still requires a positive convention decision. Use `--allow-partial` with a separate audit directory to inspect unresolved coverage while collection is ongoing. The original two-year run remains the comparison and uses the `make` workflow above.
