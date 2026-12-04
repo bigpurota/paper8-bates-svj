@@ -62,3 +62,31 @@ speech:
     ratio_min_exclusive: 1.5
     p_key: us.lr.svc.p
     p_max_exclusive: 0.01
+
+# User-approved before BTC fitting, after the first synthetic null experiments.
+reporting:
+  forward_diagnostics: docs/preregistration/forward_amendment.yaml
+  original_config: docs/preregistration/config.yaml
+  jump_presence: bootstrap_likelihood_ratio
+  jump_test_alpha: 0.05
+  free_svjd_jump_share: only_alongside_fitted_btc_sv_null_distribution
+  jump_size_source: SVJDC
+  publish_jump_size_requires: [btc_jump_test_rejects, constrained_size_recovery_passes]
+  share_definition: Vjump_over_Vjump_plus_alpha_over_beta_Q
+  profile: reoptimize_nuisance_at_fixed_jump_share_include_zero
+  calibration:
+    null: BTC_fitted_SV
+    preserve: [wednesdays, maturities, strikes, calls_puts, rates, group_error_structure]
+    repetitions: 200
+  simulation_size_check:
+    sv_repetitions: 100
+    j_repetitions: 20
+    interval: exact_clopper_pearson_95
+    report_intervals_at_any_n: true
+    null_sqrt_vjump_diagnostic: 0.03
+    max_null_economic_exceedance_fraction: 0.20
+    min_converged_fraction: 0.95
+    min_j_recovery_within_2se_fraction: 0.80
+    size_quantity: [lambda, delta, jump_share]
+    null_free_share_diagnostic_is_blocking: false
+    seed: 20261205
