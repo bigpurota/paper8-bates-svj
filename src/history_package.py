@@ -11,7 +11,11 @@ ROOT = Path(__file__).resolve().parents[1]
 SCOPE = ("src/*.py", "src/*.yaml", "tests/*.py", "docs/preregistration/*", "docs/presentation/*.md",
          "docs/RUNTIME.md", "docs/diagnostics/*.md", "slides/*.tex", "slides/*.yaml", "slides/ROLES.md", "README.md",
          "requirements.txt", "Makefile", "config.yaml", "DEVIATIONS.md", "data/paper_digitized/*.csv",
-         "results/historical_sources/**/*", "results/gpu/*.json", "results/pricing/*.csv",
+         "results/historical_sources/README.md", "results/historical_sources/download_requests.jsonl.gz",
+         "results/historical_sources/uwa_published_csv_wednesday_prices.csv",
+         "results/historical_sources/*/annual_*.csv", "results/historical_sources/*/summary_source.json",
+         "results/historical_sources/*/historical_coverage.pdf",
+         "results/gpu/*.json", "results/pricing/*.csv",
          "results/constrained_recovery/*.json", "results/constrained_recovery/*.csv",
          "results/btc_20261204/simulations/*.csv", "results/btc_20261204/simulations/*.json",
          "results/btc_20261204/*.pdf")
