@@ -86,11 +86,12 @@ def _standard_errors(loss, x):
     return np.exp(x) * np.sqrt(np.diag(np.linalg.inv(hessian)))
 
 
-def fit_cir(values, dt, *, compute_se=True):
+def fit_cir(values, dt, *, compute_se=True, valid_transitions=None):
     """Fit dV=(alpha-beta*V)dt+sigma_v*sqrt(V)dW to a positive path.
 
     Gaps are measured by their actual year fractions. The first state is
-    conditioned on. SEs use observed information and can be undefined near
+    conditioned on. valid_transitions can exclude bootstrap block seams.
+    SEs use observed information and can be undefined near
     weakly identified optima.
     """
     values = np.asarray(values, dtype=float)
@@ -100,7 +101,12 @@ def fit_cir(values, dt, *, compute_se=True):
         raise ValueError("A constant variance path does not identify CIR parameters")
     dt = _intervals(dt, len(values) - 1)
     before, after = values[:-1], values[1:]
-    mean = values.mean()
+    if valid_transitions is not None:
+        mask = np.asarray(valid_transitions)
+        if mask.dtype != bool or mask.shape != dt.shape or mask.sum() < 4:
+            raise ValueError("At least four valid transitions and a Boolean mask per interval are required")
+        before, after, dt = before[mask], after[mask], dt[mask]
+    mean = (before.mean() + after.mean()) / 2
     # Scale the state to mean one; log-density in log V is invariant to this rescaling.
     before, after = before / mean, after / mean
     increments = after - before

@@ -30,3 +30,16 @@ def test_constant_path_and_invalid_intervals_reported():
         fit_cir(np.ones(6), 7/365)
     with pytest.raises(ValueError, match="positive"):
         simulate_cir((.2, 2., .3), .1, [0], np.random.default_rng(1))
+
+
+def test_block_bootstrap_seam_is_excluded():
+    p = (.6, 3., .5)
+    dt = np.full(120, 7/365)
+    rng = np.random.default_rng(42)
+    a, b = [simulate_cir(p,v,dt,rng) for v in (.04,.56)]
+    path = np.r_[a,b]
+    mask = np.ones(len(path)-1, dtype=bool)
+    mask[len(a)-1] = False
+    result = fit_cir(path, 7/365, valid_transitions=mask)
+    estimated = (result.alpha,result.beta,result.sigma_v)
+    assert result.loglik == pytest.approx(cir_loglik(estimated,a,dt)+cir_loglik(estimated,b,dt))
