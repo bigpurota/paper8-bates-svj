@@ -235,6 +235,9 @@ def test_simulation_gate_rejects_failed_world_at_matching_config(tmp_path):
     config = yaml.safe_load(config_path.read_text())
     with pytest.raises(ValueError, match="WP2 criteria failed: BS/economic_jump"):
         verify_simulations(simulations, config, config_path, ROOT)
+    checks.loc[checks.world.isin(["BS", "SV"]), ["check", "passed"]] = ["sqrt_jump_variance", False]
+    checks.to_csv(simulations / "panel_checks.csv", index=False)
+    verify_simulations(simulations, config, config_path, ROOT)
     result["panel_checks_passed"] = True
     manifest_path.write_text(json.dumps(result))
     checks["passed"] = True
@@ -270,3 +273,14 @@ def test_failed_free_jump_share_is_retained_and_allows_primary_fit():
     archive = ROOT / "docs/preregistration/config.yaml"
     assert yaml.safe_load(archive.read_text()) == {k:v for k,v in design.items() if k != "reporting"}
     assert design["reporting"]["simulation_size_check"]["null_free_share_diagnostic_is_blocking"] is False
+
+def test_parallel_week_bootstrap_preserves_draw_order():
+    from src.estimate import wednesday_bootstrap_panels
+    from src.run_analysis import bootstrap_parameters
+    from src.vol_timeseries import fit_cir
+
+    panel = option_panel(known_panel().panel, OptionPanel)
+    fitted = {"SV": artificial_fit(panel, "SV")}
+    config = {"estimation": {"bootstrap": {"repetitions": 3, "block_length_weeks": 2}}, "seed": 12}
+    arguments = (panel, fitted, artificial_fit, wednesday_bootstrap_panels, fit_cir, config, 365, {})
+    assert bootstrap_parameters(*arguments, jobs=2) == bootstrap_parameters(*arguments)

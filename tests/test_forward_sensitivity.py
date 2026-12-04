@@ -174,7 +174,7 @@ def test_jump_size_reporting_requires_recovery_and_rejection_when_preregistered(
         return dict(svc_p=.005, jumps_p=.02, svjdc_lam=.45, svjdc_delta=.08, svjdc_sqrt_vjump=.055)
 
     def grouped_jump_test(frame, config):
-        return .05 if frame["strike_over_forward"].iloc[0] == 1 else .051
+        return .049 if frame["strike_over_forward"].iloc[0] == 1 else .05
 
     for recovered, primary_status in [(False, "constrained_size_recovery_unconfirmed"), (True, "ok")]:
         report = analyze_sensitivity(_report_panels(), config, estimate=_estimate, estimate_cir=_cir,
@@ -220,7 +220,7 @@ def test_grouped_jump_test_reuses_cached_p_only_for_exact_panel(monkeypatch):
 
     module = SimpleNamespace(analyze_panel=analyze, _panel_digest=lambda panel, groups: str(len(groups)))
     monkeypatch.setattr(forward_sensitivity, "import_module", lambda *args: module)
-    cached = {"p_value": .05, "jump_test_rejects": True, "panel_sha256": str(len(frame))}
+    cached = {"p_value": .05, "jump_test_rejects": False, "panel_sha256": str(len(frame))}
     assert forward_sensitivity.grouped_jump_p(frame, config, cached_summary=cached) == .05
     assert not calls
     assert forward_sensitivity.grouped_jump_p(frame.iloc[1:], config, cached_summary=cached) == .12

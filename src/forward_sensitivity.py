@@ -127,7 +127,7 @@ def _support(panels):
     return frames, counts, common
 
 
-def joint_statistics(panel, config, fitted):
+def joint_statistics(panel, config, fitted, *, jobs=1):
     """Use the joint LR bootstrap whenever U3 is installed in this checkout."""
     try:
         joint = import_module(".joint_fit", __package__)
@@ -140,7 +140,7 @@ def joint_statistics(panel, config, fitted):
     repetitions = 199  # U3's default for each null simulation.
     comparison = joint.joint_comparison(
         panel, year_basis=config["sample"]["year_basis_days"], sv_fit=fitted.get("SV"),
-        svjd_fit=fitted.get("SVJD"), bootstrap_repetitions=repetitions, seed=config["seed"],
+        svjd_fit=fitted.get("SVJD"), bootstrap_repetitions=repetitions, seed=config["seed"], workers=jobs,
     )
     statistics = {}
     for test, alternative, prefix in ((comparison.r7, comparison.sv_unrestricted, "svc"),
@@ -159,7 +159,7 @@ def joint_statistics(panel, config, fitted):
     return statistics
 
 
-def grouped_jump_p(frame, config, *, cached_summary=None):
+def grouped_jump_p(frame, config, *, cached_summary=None, jobs=1):
     """Calibrate the separate jump-presence test on the current panel's strikes and errors."""
     try:
         inference = import_module(".btc_jump_inference", __package__)
@@ -176,14 +176,14 @@ def grouped_jump_p(frame, config, *, cached_summary=None):
             summary = None
     if summary is None:
         try:
-            summary, _ = inference.analyze_panel(frame, config, profile=False, jobs=1)
+            summary, _ = inference.analyze_panel(frame, config, profile=False, jobs=jobs)
         except inference.InferenceUnavailable:
             return None
     p = summary.get("p_value")
     rejects = summary.get("jump_test_rejects")
     if p is None or not np.isfinite(p) or not isinstance(rejects, (bool, np.bool_)):
         return None
-    if rejects != (p <= config["reporting"]["jump_test_alpha"]):
+    if rejects != (p < config["reporting"]["jump_test_alpha"]):
         raise ValueError("Grouped jump test decision disagrees with its p-value")
     return p
 
@@ -256,7 +256,7 @@ def _evaluate(frame, config, *, estimate, estimate_cir, fit_joint, size_recovery
                 jump_size_status = "grouped_jump_test_unavailable"
             elif not 0 <= presence_p <= 1:
                 raise ValueError("Invalid grouped jump test p-value")
-            elif presence_p > reporting["jump_test_alpha"]:
+            elif presence_p >= reporting["jump_test_alpha"]:
                 jump_size_status = "jump_test_has_not_rejected"
     validated = {}
     for id_, fields in JOINT_FIELDS.items():
@@ -359,7 +359,7 @@ def _read_grouped_test(analysis_dir, config_path):
     return None, set()
 
 
-def run_market(config_path, analysis_dir, out):
+def run_market(config_path, analysis_dir, out, *, jobs=1):
     from .pricing_checks import table1_checks
     from .run_analysis import verify_forward_audit, verify_simulations
 
@@ -395,8 +395,8 @@ def run_market(config_path, analysis_dir, out):
     if len(audit) != 25 or not all(row["within_tolerance"] for row in audit):
         raise ValueError("WP1 Table 1 price check did not pass")
     tables = analyze_sensitivity(build_panels(config, config_path, cache, amendment), config,
-                                 size_recovery_passed=recovery_passed,
-                                 fit_jump_presence=partial(grouped_jump_p, cached_summary=grouped_summary))
+                                 size_recovery_passed=recovery_passed, fit_joint=partial(joint_statistics, jobs=jobs),
+                                 fit_jump_presence=partial(grouped_jump_p, cached_summary=grouped_summary, jobs=jobs))
     out.mkdir(parents=True, exist_ok=True)
     with (out / ".lock").open("a") as lock, TemporaryDirectory(prefix=".forward-sensitivity-", dir=out) as stage_dir:
         fcntl.flock(lock, fcntl.LOCK_EX)
@@ -425,9 +425,12 @@ def main(argv=None):
     parser.add_argument("--config", required=True, type=Path)
     parser.add_argument("--analysis-dir", required=True, type=Path, help="run directory with simulations and forward_audit")
     parser.add_argument("--out-dir", required=True, type=Path)
+    parser.add_argument("--jobs", type=int, default=1, help="parallel bootstrap workers per panel")
     args = parser.parse_args(argv)
+    if args.jobs < 1:
+        parser.error("--jobs must be positive")
     try:
-        run_market(args.config, args.analysis_dir.resolve(), args.out_dir.resolve())
+        run_market(args.config, args.analysis_dir.resolve(), args.out_dir.resolve(), jobs=args.jobs)
     except (OSError, KeyError, ValueError) as error:
         parser.exit(1, f"Forward sensitivity: {error}\n")
     return 0

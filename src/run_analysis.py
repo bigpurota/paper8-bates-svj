@@ -8,6 +8,10 @@ import argparse
 import fcntl
 import hashlib
 import json
+from concurrent.futures import ProcessPoolExecutor
+from contextlib import ExitStack
+from functools import partial
+from itertools import batched
 from datetime import datetime, timezone
 from pathlib import Path
 import subprocess
@@ -284,30 +288,46 @@ def stability_wald(model, subfits, expected):
     return dict(row, status="ok", statistic=wald, df=df, p=chi2.sf(wald, df))
 
 
-def bootstrap_parameters(panel, fitted, fit, resample, fit_cir, config, year_days, cir):
-    """Use the same resampled option fit for θ and its generated variance path."""
+def _bootstrap_draw(sample, *, starts, cir_models, first, block_length, year_days, fit, fit_cir):
+    results = {}
+    for model, start in starts.items():
+        draw = fit(sample, model, start=start, compute_se=False)
+        if not draw.success:
+            continue
+        values = [getattr(draw.params, name) for name in ACTIVE[model]]
+        gap = None
+        if model in cir_models:
+            weeks = (draw.days - first).astype(int) // 7
+            valid = (np.diff(weeks) == 1) & (np.diff(weeks // block_length) == 0)
+            series = try_cir(fit_cir, draw.days, draw.variance, year_days, compute_se=False,
+                             valid_transitions=valid)
+            if series is not None:
+                gap = [getattr(draw.params, p) - getattr(series, p) for p in CIR_PARAMETERS]
+        results[model] = values, gap
+    return results
+
+
+def bootstrap_parameters(panel, fitted, fit, resample, fit_cir, config, year_days, cir, *, jobs=1):
+    """Refit each whole-week draw once, preserving draw order and block seams."""
     bootstrap = config["estimation"]["bootstrap"]
     repetitions = bootstrap["repetitions"]
-    active = {model: result for model, result in fitted.items() if ACTIVE[model] and result.success}
-    estimates = {model: [] for model in active}
+    starts = {m: result.params for m, result in fitted.items() if ACTIVE[m] and result.success}
+    estimates = {model: [] for model in starts}
     gaps = {model: [] for model in cir}
-    if active and repetitions:
-        block_length = bootstrap["block_length_weeks"]
-        first = panel.day.min()
-        for sample in resample(panel, repetitions=repetitions, block_length_weeks=block_length, seed=config["seed"]):
-            for model, result in active.items():
-                draw = fit(sample, model, start=result.params, compute_se=False)
-                if not draw.success:
-                    continue
-                estimates[model].append([getattr(draw.params, name) for name in ACTIVE[model]])
-                if cir.get(model) is None:
-                    continue
-                weeks = (draw.days - first).astype(int) // 7
-                valid = (np.diff(weeks) == 1) & (np.diff(weeks // block_length) == 0)
-                series = try_cir(fit_cir, draw.days, draw.variance, year_days, compute_se=False,
-                                 valid_transitions=valid)
-                if series is not None:
-                    gaps[model].append([getattr(draw.params, p) - getattr(series, p) for p in CIR_PARAMETERS])
+    if starts and repetitions:
+        block = bootstrap["block_length_weeks"]
+        samples = resample(panel, repetitions=repetitions, block_length_weeks=block, seed=config["seed"])
+        worker = partial(_bootstrap_draw, starts=starts, cir_models={m for m in cir if cir[m] is not None},
+                         first=panel.day.min(), block_length=block, year_days=year_days, fit=fit, fit_cir=fit_cir)
+        with ExitStack() as stack:
+            dispatch = map if jobs == 1 else stack.enter_context(ProcessPoolExecutor(max_workers=jobs)).map
+            # Keep the full set of resampled trade panels out of the parent process's memory.
+            for batch in batched(samples, 2 * jobs):
+                for draw in dispatch(worker, batch):
+                    for model, (values, gap) in draw.items():
+                        estimates[model].append(values)
+                        if gap is not None:
+                            gaps[model].append(gap)
     return estimates, gaps, repetitions
 
 
@@ -394,7 +414,7 @@ def write_markdown(path, comparison, n_trades, dates):
 
 
 def analyze(panel_result, config, reference, out, *, factory, fit, fit_cir, resample,
-            digitized=None, longer_series=None, table1_maxdiff=None, panel_simulations=None, return_tables=(None, None)):
+            digitized=None, longer_series=None, table1_maxdiff=None, panel_simulations=None, return_tables=(None, None), jobs=1):
     """Write WP4 outputs for an already materialized primary option panel."""
     start = perf_counter()
     frame = panel_result.panel.reset_index(drop=True)
@@ -451,7 +471,7 @@ def analyze(panel_result, config, reference, out, *, factory, fit, fit_cir, resa
         # WP3 estimates the physical mean-reversion rate, starting at its CIR fit.
         params["beta"] = float(svjd_cir.beta)
         (out / "option_params_svjd.yaml").write_text(yaml.safe_dump(params), encoding="utf-8")
-    boot, gaps, repetitions = bootstrap_parameters(panel, fitted, fit, resample, fit_cir, config, year_days, cir)
+    boot, gaps, repetitions = bootstrap_parameters(panel, fitted, fit, resample, fit_cir, config, year_days, cir, jobs=jobs)
     for row in rows:
         model = row["model"]
         if model in boot:
@@ -527,7 +547,7 @@ def verified_stage_file(out, stages, relative, inputs):
     return None
 
 
-def run_market(config_path, out, simulations, forward_audit, returns_directory):
+def run_market(config_path, out, simulations, forward_audit, returns_directory, *, jobs=1):
     start = perf_counter()
     config_path = config_path.resolve()
     if not config_path.is_file():
@@ -583,7 +603,7 @@ def run_market(config_path, out, simulations, forward_audit, returns_directory):
         stage = Path(stage)
         timings = analyze(panel, config, reference, stage, factory=OptionPanel, fit=fit, fit_cir=fit_cir,
                           resample=wednesday_bootstrap_panels, digitized=digitized, longer_series=series,
-                          table1_maxdiff=maxdiff, panel_simulations=panel_simulations, return_tables=return_tables)
+                          table1_maxdiff=maxdiff, panel_simulations=panel_simulations, return_tables=return_tables, jobs=jobs)
         arbitration.to_csv(stage / "analysis_iv_conventions.csv", index=False)
         if any(sha256(path) != digest for path, digest in initial_hashes.items()):
             raise ValueError("WP4 inputs changed during the analysis; staged outputs were discarded")
@@ -612,7 +632,10 @@ def main(argv=None):
     parser.add_argument("--simulations-dir", type=Path, help="directory containing the WP2 simulation results")
     parser.add_argument("--timeseries-dir", type=Path, help="directory containing completed WP3 tables for this sample")
     parser.add_argument("--forward-audit-dir", type=Path, help="directory containing the amended WP0 convention audit")
+    parser.add_argument("--jobs", type=int, default=1, help="parallel whole-week bootstrap workers")
     args = parser.parse_args(argv)
+    if args.jobs < 1:
+        parser.error("--jobs must be positive")
     try:
         local_simulations = args.out_dir / "simulations"
         simulations = args.simulations_dir or (local_simulations if local_simulations.is_dir()
@@ -621,7 +644,7 @@ def main(argv=None):
         local_forward = args.out_dir / "forward_audit"
         forward_audit = args.forward_audit_dir or (local_forward if local_forward.is_dir()
                                                    else ROOT / "results/forward_audit")
-        run_market(args.config, args.out_dir, simulations.resolve(), forward_audit.resolve(), returns_directory)
+        run_market(args.config, args.out_dir, simulations.resolve(), forward_audit.resolve(), returns_directory, jobs=args.jobs)
     except (OSError, ValueError, KeyError, subprocess.CalledProcessError) as error:
         parser.exit(1, f"WP4: {error}\n")
     return 0
