@@ -74,7 +74,7 @@ subtitle: "Bates (1996), Jumps and Stochastic Volatility · RFS 9(1) · 15 ми�
 
 ## Слайд 9 · Can a time series see the jumps? (0:50)
 
-**Говорить:** Now our first upgrade. In Bates’ futures data, excess kurtosis falls from 1.00 to 0.08 once the single Plaza week is removed. In bitcoin, removing the largest week, {{us.t7.outlier_week}}, {{us.t7.outlier_ret}}, moves kurtosis from {{us.t7.kurt_all}} to {{us.t7.kurt_ex}}. Bates writes that time series have a fundamental lack of power. We measured it: with jumps of the size options imply, a test on 385 weeks detects them only {{us.power.T385}} of the time, and on our {{us.n_weeks_ts}} weeks {{us.power.Tours}}. It takes about {{us.power.years80}} years of weekly data to reach 80 percent power.
+**Говорить:** In Bates’ futures data, excess kurtosis falls from 1.00 to 0.08 once the Plaza week is removed. We have {{us.n_weeks_ts}} bitcoin futures weeks. Removing the largest, the week ending {{us.t7.outlier_week}} at {{us.t7.outlier_ret}}, moves kurtosis from {{us.t7.kurt_all}} to {{us.t7.kurt_ex}}. We measured detection power using Bates’ jump sizes and known variance dynamics. The test detects jumps in {{us.power.T385}} of simulations at 385 weeks and {{us.power.T104}} at 104 weeks. {{us.power.years80_sentence}}
 
 *Смысл:* Эксцесс держится на одной неделе. Мощность теста на скачки по ряду мала — посчитали, сколько лет нужно.
 *Показать:* Кривую мощности и линию 80%.
