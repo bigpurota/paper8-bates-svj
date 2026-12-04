@@ -15,6 +15,19 @@ import yaml
 
 ROOT = Path(__file__).resolve().parents[1]
 MANIFEST = "run_manifest.json"
+STAGE_DEPENDENCIES = {
+    "data": (),
+    "audit": ("data",),
+    "tests": (),
+    "pricing": (),
+    "sims": (),
+    "timeseries": (),
+    "run": ("audit", "tests", "pricing", "sims"),
+    "upgrades": ("run", "timeseries"),
+    "docs": ("run", "upgrades"),
+    "slides": ("docs",),
+}
+RELEASE_STAGES = tuple(STAGE_DEPENDENCIES)
 INPUT_PATTERNS = (
     "config.yaml",
     "Makefile",
@@ -61,14 +74,10 @@ def input_hashes():
     return relative_hashes(path for pattern in INPUT_PATTERNS for path in ROOT.glob(pattern))
 
 
-def stage_outputs(directory, stages):
-    paths = [path for path in directory.rglob("*") if not path.name.startswith(".")
-             and path.name != MANIFEST]
-    if stages.get("docs", {}).get("status") == "success":
-        paths.extend(ROOT / path for path in DOCUMENT_OUTPUTS)
-    if stages.get("slides", {}).get("status") == "success":
-        paths.append(ROOT / SLIDE_OUTPUT)
-    return relative_hashes(paths)
+def disk_outputs(directory):
+    paths = [path for path in directory.rglob("*") if path.parent != directory or path.name != MANIFEST]
+    paths = [path for path in paths if not any(part.startswith(".") for part in path.relative_to(directory).parts)]
+    return relative_hashes([*paths, *(ROOT / name for name in DOCUMENT_OUTPUTS), ROOT / SLIDE_OUTPUT])
 
 
 def write_manifest(path, record):
@@ -91,18 +100,39 @@ def verify_preregistration():
         raise ValueError("Preregistered config differs from its stored SHA-256")
 
 
+def read_record(path, run_id):
+    record = json.loads(path.read_text(encoding="utf-8"))
+    if record["run_id"] != run_id or record["manifest_version"] != 2:
+        raise ValueError(f"Unexpected run ID or manifest version in {path}. Choose a new RUN_ID.")
+    return record
+
+
+def check_stage_outputs(stages, actual):
+    for stage, details in stages.items():
+        expected = details["output_sha256"]
+        compare_hashes(f"Outputs for {stage}", expected, {name: actual.get(name) for name in expected})
+
+
+def require_stages(stages, required):
+    incomplete = sorted(stage for stage in required if stages.get(stage, {}).get("status") != "success")
+    if incomplete:
+        names = ", ".join(f"{stage} ({stages.get(stage, {}).get('status', 'pending')})" for stage in incomplete)
+        raise ValueError(f"Incomplete stages: {names}")
+
+
+def successful_outputs(stages):
+    return {name: checksum for details in stages.values() if details["status"] == "success"
+            for name, checksum in details["output_sha256"].items()}
+
+
 def verify(run_id, required_stages=()):
     verify_preregistration()
     directory = run_dir(run_id)
-    record = json.loads((directory / MANIFEST).read_text(encoding="utf-8"))
-    if record["run_id"] != run_id or record["manifest_version"] != 1:
-        raise ValueError(f"Unexpected run ID or manifest version in {directory / MANIFEST}")
+    record = read_record(directory / MANIFEST, run_id)
     compare_hashes("Inputs", record["input_sha256"], input_hashes())
-    compare_hashes("Outputs", record["output_sha256"], stage_outputs(directory, record["stages"]))
-    incomplete = sorted(stage for stage in required_stages
-                        if record["stages"].get(stage, {}).get("status") != "success")
-    if incomplete:
-        raise ValueError(f"Run {run_id} has incomplete stages: {', '.join(incomplete)}")
+    check_stage_outputs(record["stages"], disk_outputs(directory))
+    require_stages(record["stages"], required_stages)
+    record["output_sha256"] = successful_outputs(record["stages"])
     return record
 
 
@@ -110,7 +140,30 @@ def timestamp():
     return datetime.now(timezone.utc).isoformat(timespec="seconds")
 
 
+def invalidate_dependents(stages, rerun):
+    invalidated = {rerun}
+    for stage, requirements in STAGE_DEPENDENCIES.items():
+        if invalidated.intersection(requirements):
+            invalidated.add(stage)
+            if stage in stages:
+                stages[stage].update(status="invalidated", invalidated_by=rerun)
+
+
+def record_outputs(directory, stage, details, stages, before, inputs):
+    actual = disk_outputs(directory)
+    compare_hashes("Inputs changed during the stage", inputs, input_hashes())
+    other_stages = {name: entry for name, entry in stages.items() if name != stage}
+    check_stage_outputs(other_stages, actual)
+    explicit = DOCUMENT_OUTPUTS if stage == "docs" else (SLIDE_OUTPUT,) if stage == "slides" else ()
+    eligible = {name for name in actual if (ROOT / name).is_relative_to(directory)} | set(explicit)
+    updated = {name for name in eligible if actual.get(name) != before.get(name)}
+    owned = details["output_sha256"].keys() | updated | set(explicit)
+    details["output_sha256"] = {name: actual[name] for name in owned if name in actual}
+
+
 def record_stage(run_id, stage, command):
+    if stage not in STAGE_DEPENDENCIES:
+        raise ValueError(f"Unknown pipeline stage {stage!r}")
     directory = run_dir(run_id)
     directory.mkdir(parents=True, exist_ok=True)
     path = directory / MANIFEST
@@ -119,32 +172,39 @@ def record_stage(run_id, stage, command):
         verify_preregistration()
         inputs = input_hashes()
         if path.exists():
-            record = json.loads(path.read_text(encoding="utf-8"))
+            record = read_record(path, run_id)
             compare_hashes("Inputs (choose a new RUN_ID)", record["input_sha256"], inputs)
         else:
             config = yaml.safe_load((ROOT / "config.yaml").read_text(encoding="utf-8"))
             record = {
-                "manifest_version": 1,
+                "manifest_version": 2,
                 "run_id": run_id,
                 "seed": config["seed"],
                 "created_at_utc": timestamp(),
                 "input_sha256": inputs,
-                "output_sha256": {},
                 "stages": {},
             }
+        stages = record["stages"]
+        before = disk_outputs(directory)
+        check_stage_outputs(stages, before)
+        require_stages(stages, STAGE_DEPENDENCIES[stage])
+        invalidate_dependents(stages, stage)
         start = time.monotonic()
-        details = {"started_at_utc": timestamp(), "status": "running"}
-        record["stages"][stage] = details
+        details = {"started_at_utc": timestamp(), "status": "running",
+                   "output_sha256": stages.get(stage, {}).get("output_sha256", {})}
+        stages[stage] = details
         write_manifest(path, record)
+        status_code = 1
         try:
             status_code = subprocess.run(command, cwd=ROOT, check=False).returncode
-        except BaseException:
+            record_outputs(directory, stage, details, stages, before, inputs)
+        except Exception as error:
             status_code = 1
+            details["error"] = str(error)
             raise
         finally:
             details.update(ended_at_utc=timestamp(), elapsed_seconds=round(time.monotonic() - start, 3),
                            exit_code=status_code, status="success" if status_code == 0 else "failed")
-            record["output_sha256"] = stage_outputs(directory, record["stages"])
             write_manifest(path, record)
     return status_code if status_code >= 0 else 128 - status_code
 
@@ -171,6 +231,9 @@ def main():
         parser.exit(1, f"{error}\n")
     print(f"Verified {args.run_id}: {len(record['input_sha256'])} inputs, "
           f"{len(record['output_sha256'])} outputs")
+    for name in STAGE_DEPENDENCIES:
+        state = record["stages"].get(name, {}).get("status", "pending")
+        print(f"  {name}: {state}")
     return 0
 
 

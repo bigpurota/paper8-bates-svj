@@ -12,7 +12,7 @@ make all
 
 The default run ID is `replication`. Set `RUN_ID` to a new name after changing the code or inputs. `make verify RUN_ID=replication` checks the preregistration SHA-256 and the inputs and outputs recorded by that run. `make zip RUN_ID=replication` produces `dist/Team12-Paper8.zip` after verifying all submission stages. Stage-level timings, file hashes, and the seed are in `results/<run_id>/run_manifest.json`.
 
-`make fetch` attempts to acquire and normalize the original public data from Deribit and FRED. Deribit history rolls forward, so use the archived cache for historical reproduction. The analysis bounds differ from the acquisition bounds and are recorded in [config.yaml](config.yaml). Use `make data`, `make tests`, or `make pricing` for the individual checks.
+`make fetch` attempts to acquire and normalize public data from Deribit, FRED, and BIS. Deribit history rolls forward, so use the archived cache for historical reproduction. `make data` audits the archived cache offline. The analysis bounds differ from the acquisition bounds and are recorded in [config.yaml](config.yaml). `make tests`, `make pricing`, and `make timeseries` run the corresponding checks and time-series analyses. `SIM_JOBS` controls simulation workers.
 
 ## Paper versus this study
 
