@@ -1,0 +1,72 @@
+{
+  "archive_rows": 3149628,
+  "archived_windows": 257,
+  "checks": {
+    "call_put": "fail",
+    "crossfit": "fail",
+    "native_exact": "pass",
+    "synchronous_mark": "fail"
+  },
+  "code_sha256": {
+    "forward_audit.py": "3413f727dfa279569b538da2ed8ed916387c6957536efa5694c6aad2095f5912",
+    "panel.py": "1286405a4c1491ccbf79b5e349c4a7cd5e97469473520309c8b522230bdccf39"
+  },
+  "decision": "inconclusive",
+  "decision_basis": "native_exact",
+  "expected_windows": 856,
+  "input_sha256": {
+    "config.yaml": "b11454a68adb1fa69f6dae161b64fe9acf3812b027388394805312f361f242bd",
+    "deribit_coverage.json": "bc7f5ff97860ea24dac5bc3609fbc6a409f1cb116006f4b22682d49df1a16365",
+    "deribit_native_tape_2025-10-01.parquet": "db34518da7aa9f91f05a3d380f59887b7d4a39e6cd1f3ebb5536ef4eda08f672",
+    "deribit_native_tape_2026-04-01.parquet": "c0199fa76931cdac03b73f6e42bdce50746f842cf1ebc61e0a3b48a71f0b166d",
+    "deribit_native_tape_2026-07-01.parquet": "e5bc96b482cc50d52ac921cd71dad94bd63744be4939209fd90e98a9a7d3dd27",
+    "deribit_native_ticker_2025-01-01.parquet": "84c5adabb69375367563041fd6ab99130bc3e1ef7733b569258bb74f5dd89571",
+    "deribit_native_ticker_2025-01-01_coverage.json": "05bb0b479224dcc385496bf0b7476dc1ae0df275574430b1d7d8b5bceba6dbae",
+    "deribit_native_ticker_2025-10-01.parquet": "fd1e0011915d54ce26581c709a6897253127abddd727cf68b2319ff86ed9ccbc",
+    "deribit_native_ticker_2025-10-01_coverage.json": "62d9693e835ec3f141b2d83b651f3afd9d2cba102b6640b4f13c99b729ef7055",
+    "deribit_native_ticker_2026-04-01.parquet": "1423020240bcf06e7168a468c82c01c0c30195c1e522d643f9cc4bc665e60d9c",
+    "deribit_native_ticker_2026-04-01_coverage.json": "b990642b2a6f3a2ce0484cbd1bec2396923db7cc005a9d27ac6f60f5e5d9737c",
+    "deribit_native_ticker_2026-07-01.parquet": "dfb4c9255002947c6c9135c42a16ffaef156f095c44722cae84483ac62fdf1be",
+    "deribit_native_ticker_2026-07-01_coverage.json": "1092aa972f37bd75614b5e0ab12f76e3d8c56f9234e48086992068c634d95d94",
+    "deribit_trades.parquet": "93025bfdeb4a20e03e32a9f68e7a137ac951d58c08109215497f3b51536c418b",
+    "forward_amendment.yaml": "5932a0842fca58684d37958cdfa241e1870666cf5c43751e6bfba343ecece676",
+    "fred.parquet": "bf5be32b2952a54d30ef140f9a462347346ad5aece8d3535c43162f63f1a0dc2",
+    "fred_coverage.json": "69b60809308c6f93a3be924c932bd846158117c3a15b7d85c260f896a18647f9",
+    "native_evidence.yaml": "4a4fc9eec8d078068c90cd4027b7776da1a0c0153aa999e743ba44dd79b58b3b"
+  },
+  "native_required_dates": [
+    "2025-01-01",
+    "2025-10-01",
+    "2026-04-01",
+    "2026-07-01"
+  ],
+  "native_ticker_days": [
+    "2025-01-01",
+    "2025-10-01",
+    "2026-04-01",
+    "2026-07-01"
+  ],
+  "output_sha256": {
+    "checks.csv": "735fd85e8e87ba6cd00fa0c7800cc098f98358a25247ccaf58c5b672fc4865af",
+    "checks_by_date.csv": "817ca8ecccb012bc6821a12473213910a0a1cd9ed1b4230ae5641d128ab32ac7",
+    "checks_by_stratum.csv": "3a263585e012d274e6c09aaa2ed0c8bdbcac7bc9a7a1aa19ab140e419692ec56",
+    "data_audit.csv": "6aec60e6c28847f8f9ba2e4c3089132c30e97f8580e4887d58c71d6e0512e961",
+    "minute_forwards.parquet": "a6e9849af303637a9c97ff8648f22568e42808c7d9cf63e380362fe11f8a756f",
+    "native_ticker_replay.parquet": "f68d9f965f2d101ed6acd4b70e54efb03324ecd8912ab4de67c98fe097abca18",
+    "trade_forwards.parquet": "2cc50b5177a1650a35f7bccadb45a296ac7e4ebaa63733cdd30262d17456e90e"
+  },
+  "run_id": "2e5d1b8ffe93075b964270e18436ca969afb0b5fad7c49eeed9bd045e53cc696",
+  "run_status": "preliminary",
+  "sample_decision": "supported",
+  "schema_version": 1,
+  "units": {
+    "forward": "USD",
+    "iv": "annualized percent",
+    "iv_error": "percentage points",
+    "maturity": "ACT/365",
+    "price": "coin",
+    "relative_forward_error": "basis points",
+    "strike": "USD",
+    "timestamp": "Unix UTC milliseconds"
+  }
+}

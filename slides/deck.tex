@@ -219,7 +219,7 @@ Each cell gives the published European put price and our Fourier price, in cents
 Maximum absolute error \textbf{\V{us.table1.maxdiff}} cents.
 \end{frame}
 
-\begin{frame}{Data and conventions}
+\begin{frame}{B3. Data and conventions}
 {\small
 \textbf{Original archive-wide audit} \enspace \V{iv.original.archive_scope} \V{iv.original.rate} (\V{iv.original.matches}/\V{iv.original.eligible}) among fills with reported IV, against \V{iv.original.required}. Across all fills, \V{iv.original.all_rate} (\V{iv.original.matches}/\V{iv.original.all}). Both counts keep unavailable forward proxies. A match requires error below \V{iv.original.error_pp} IV percentage points.\par\medskip
 \textbf{Amended checks} \enspace \V{iv.corrected.sample}. Decision \V{iv.corrected.decision}.\par\medskip
@@ -229,11 +229,11 @@ Test & Agreement on covered sample & Coverage & Status \\
 \midrule
 Futures mark within \V{iv.corrected.seconds} s & \V{iv.synchronous.agreement} & \V{iv.synchronous.coverage} & \V{iv.synchronous.status} \\
 Cross-fitted forward & \V{iv.crossfit.agreement} & \V{iv.crossfit.coverage} & \V{iv.crossfit.status} \\
-Call--put agreement within \V{iv.corrected.gap_bp} bp & \V{iv.callput.agreement} & \V{iv.callput.coverage} & \V{iv.callput.status} \\
+Paired minutes within \V{iv.corrected.gap_bp} bp & \V{iv.callput.agreement} & \V{iv.callput.coverage} & \V{iv.callput.status} \\
 Exact native forward & \V{iv.native.agreement} & \V{iv.native.coverage} & \V{iv.native.status} \\
 \bottomrule
 \end{tabular}
-\par\medskip\V{iv.native.rule}\par\smallskip\V{iv.variants}
+\par\smallskip{\scriptsize The call--put row counts minutes with both sides of one expiry. Other rows count trades.}\par\smallskip\V{iv.native.rule}\par\smallskip\V{iv.variants}
 }
 \source{Run \V{run.id}, forward audit. The primary panel uses the index and window-median basis. IV discrepancies do not exclude trades.}
 \end{frame}
