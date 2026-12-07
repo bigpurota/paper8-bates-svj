@@ -577,7 +577,7 @@ def readme_comparison(values, control, paper_ranking, paper_ratio, ratio, contro
         "",
         f"Jump size is not reported: constrained recovery failed in known-truth simulations. "
         f"{values['control.r7.sentence']} See DEVIATIONS.md. "
-        f"[Full historical tables](results/{run_id}/paper_vs_us.md) · [Defense slides](results/{run_id}/defense/Paper8_Defense.pdf) "
+        f"[Server comparison R1–R11, Russian notes](results/{run_id}/paper_vs_us.md) · [Defense slides](results/{run_id}/defense/Paper8_Defense.pdf) "
         f"· [Speaker notes](results/{run_id}/defense/SPEECH_EN.md)",
     ]
     return "\n".join([*lines, "", *notes])

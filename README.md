@@ -30,6 +30,7 @@ The default run ID is `replication`. Set `RUN_ID` to a new name after changing t
 | Volatility of variance, options / series | 0.285 / 0.140 | 1.374 / 0.4308 | 1.42 / 0.4348 |
 | Option-to-series ratio | 2.04 | 3.19 | 3.27 |
 | Equal volatility of variance | joint LR, p < 1e-16 | two-step Wald χ² 93.3, p = 4.6e-22 | two-step Wald χ² 59.7, p = 1.1e-14 |
+| Joint SVC restriction (R7) | p < 1e-16 | not calibrated | not calibrated |
 | Zero jump intensity in options | rejected (joint test) | bootstrap under fitted SV, p ≤ 2/201 | not run |
 | No jumps in weekly futures returns | p = 0.117 | LR 3.35, p ≤ 0.31 (105 weeks) | not run |
 | Excess kurtosis of weekly returns, all / without largest week | 1.00 / 0.08 | 1.20 / 0.88 | — |
@@ -37,19 +38,19 @@ The default run ID is `replication`. Set `RUN_ID` to a new name after changing t
 
 Why the numbers differ: BTC options are European and coin-settled, while Bates used American PHLX options on the mark; bitcoin variance is far higher and more persistent; we fit by concentrated NL-OLS where Bates used NL-GLS; the main fit uses quarterly expiries, while the maturity study (U1) uses every listed expiry instead of two bins; and forwards come from the index and dated futures within the same Wednesday window. The qualitative result reproduces: options need a far more volatile variance than their own weekly series shows, and a weekly return series cannot detect option-sized jumps.
 
-Jump size is not reported: constrained recovery failed in known-truth simulations. The joint SVC test (R7) is not calibrated; see DEVIATIONS.md. [Full historical tables](results/cuda-btc-historical-20261204/paper_vs_us.md) · [Defense slides](results/cuda-btc-historical-20261204/defense/Paper8_Defense.pdf) · [Speaker notes](results/cuda-btc-historical-20261204/defense/SPEECH_EN.md)
+Jump size is not reported: constrained recovery failed in known-truth simulations. The joint SVC likelihood-ratio test was not calibrated. See DEVIATIONS.md. [Server comparison R1–R11, Russian notes](results/cuda-btc-historical-20261204/paper_vs_us.md) · [Defense slides](results/cuda-btc-historical-20261204/defense/Paper8_Defense.pdf) · [Speaker notes](results/cuda-btc-historical-20261204/defense/SPEECH_EN.md)
 
 <!-- END GENERATED COMPARISON -->
 
 ## Specifications
 
-| Specification | Role |
-|---|---|
-| BTC, 14:00–17:00 UTC, quarterly options | Primary panel |
-| 08:00–11:00 UTC window | Window robustness |
-| Nearest futures trade within five minutes | Forward-price robustness |
-| ETH with a separately calibrated ATM scale | Market robustness |
-| NL-GLS and IV-weighted NL-OLS | Estimator checks |
+| Specification | Role | Status |
+|---|---|---|
+| BTC, 14:00–17:00 UTC, quarterly options | Primary panel | Fitted on the historical and the two-year calendars |
+| 08:00–11:00 UTC window | Window robustness | Used in the IV and native-forward audits; not refitted |
+| Nearest futures within five minutes, call–put parity, cross-fitted IV forward | Forward-price robustness | R3–R6 point estimates on own and shared support; joint R7–R9 not run |
+| ETH with a separately calibrated ATM scale | Market robustness | Not run |
+| NL-GLS and IV-weighted NL-OLS | Estimator checks | Not run |
 
 See the [original specification](docs/preregistration/config.yaml), [reporting rules frozen before the BTC fit](docs/preregistration/config_pre_btc.yaml), [deviation log](DEVIATIONS.md), and [slide plan](docs/presentation/slides_plan.md).
 
