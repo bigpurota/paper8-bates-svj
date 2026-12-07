@@ -77,10 +77,14 @@ A: It is a one-factor model of a world with at least two variance factors; Bates
 **Q20. What would change your conclusion?**
 A: A long enough return series to detect jumps directly, or an option panel where stochastic volatility alone passes the time-series test. A jump-size estimate that survives the known-truth recovery check would also let us say how large bitcoin's jumps are.
 
+**Q21. Is there a variance risk premium in bitcoin options?**
+A: Implied variance exceeds realized on average: DVOL gives {{u6.implied_vol}} against {{u6.realized_vol}} realized over the following week, positive in {{u6.positive}} of weeks. With {{u6.weeks}} weeks the t-statistic is only {{u6.t}}, so we do not call it significant.
+*Почему:* Carr–Wu (2009); премия в дисперсии = риск-нейтральное ожидание минус физическое. B9.
+
 ## Code
 
-**Q21. Did you use an existing implementation?**
+**Q22. Did you use an existing implementation?**
 A: No. The pricer, estimator, CIR likelihood, bootstraps and simulations are our own code. QuantLib and Monte Carlo appear only in tests.
 
-**Q22. How do I reproduce the slides?**
+**Q23. How do I reproduce the slides?**
 A: From the repository, `python -m src.build_history_deck` rebuilds the slides, speech, Q&A and README table from the archived results. Refitting the market requires rebuilding the trade cache from the download registry on a server.

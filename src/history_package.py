@@ -29,7 +29,8 @@ SCOPE = ("src/*.py", "src/*.yaml", "tests/*.py", "docs/preregistration/*", "docs
          "results/gpu/*.json", "results/pricing/*.csv",
          "results/constrained_recovery/*.json", "results/constrained_recovery/*.csv",
          "results/btc_20261204/simulations/*.csv", "results/btc_20261204/simulations/*.json",
-         "results/btc_20261204/*.pdf")
+         "results/btc_20261204/*.pdf", "results/vrp/*.csv", "results/vrp/*.json",
+         "results/cpu-btc-table6-stock-20261204/*.csv", "results/cpu-btc-table6-stock-20261204/*.json")
 OUTPUT_SUFFIXES = {".csv", ".json", ".png", ".pdf", ".yaml", ".md"}
 
 

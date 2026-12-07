@@ -412,7 +412,7 @@ def p_text(p):
 def wald_values(evidence, directory, prefix, values):
     """Two-step Wald diagnostics of Table 5 with paired weekly-block bootstrap standard errors."""
     table5 = read_csv(evidence.record(directory / "table5.csv"),
-                      {"model", "parameter", "wald_chi2_diagnostic", "p_wald_diagnostic", "bootstrap_successful",
+                      {"model", "parameter", "options", "series", "wald_chi2_diagnostic", "p_wald_diagnostic", "bootstrap_successful",
                        "bootstrap_requested"}, allow_empty={"wald_chi2_diagnostic", "p_wald_diagnostic",
                                                           "bootstrap_successful", "bootstrap_requested"})
     sv = {row["parameter"]: row for row in table5 if row["model"] == "SV"}
@@ -422,6 +422,8 @@ def wald_values(evidence, directory, prefix, values):
         if not (chi2 >= 0 and 0 <= p <= 1):
             raise ValueError(f"Invalid Wald diagnostic for {parameter} in {directory}")
         values[f"{prefix}.wald.{tag}.chi2"] = f"{chi2:.1f}"
+        values[f"{prefix}.wald.{tag}.options"] = f"{numeric(row, 'options'):.2f}"
+        values[f"{prefix}.wald.{tag}.series"] = f"{numeric(row, 'series'):.2f}"
         values[f"{prefix}.wald.{tag}.p"] = p_text(p)
     values[f"{prefix}.wald.draws"] = f"{int(numeric(sv['sigma_v'], 'bootstrap_successful'))}"
 
@@ -493,6 +495,23 @@ def extra_values(evidence, directory, control_dir, values):
         "history.t6.p": f"{p:.2f}",
         "history.t6.draws": f"{len(valid)}/{registered}",
         "paper.t6.p_no_jumps": f"{load_yaml(ROOT / 'src/paper_numbers.yaml')['table6']['no_jumps_p']['SVJDC']:.3f}",
+    })
+
+    # U6: variance risk premium on the two-year calendar.
+    vrp = json.loads(evidence.record(RESULTS / "vrp/vrp_summary.json").read_bytes())
+    evidence.record(RESULTS / "vrp/vrp_weeks.csv")
+    for name, digest in vrp["inputs"].items():
+        path = ROOT / "data/cache" / name if name.endswith(".parquet") else ROOT / name
+        if path.exists() and sha256(path) != digest:
+            raise ValueError(f"The VRP summary was computed from another {name}")
+    if vrp["inputs"]["deribit_trades.parquet"] != json.loads((control_dir / "analysis_manifest.json").read_bytes())[
+            "input_sha256"]["data/cache/deribit_trades.parquet"]:
+        raise ValueError("The VRP summary does not use the two-year control cache")
+    values.update({
+        "u6.weeks": f"{vrp['weeks']}", "u6.period": f"{vrp['first']} to {vrp['last']}",
+        "u6.implied_vol": f"{vrp['mean_implied_vol']:.1%}", "u6.realized_vol": f"{vrp['realized_vol']:.1%}",
+        "u6.premium": f"{vrp['mean_premium_variance']:.3f}", "u6.t": f"{vrp['t_stat']:.2f}",
+        "u6.lags": f"{vrp['newey_west_lags']}", "u6.positive": f"{vrp['share_weeks_positive']:.0%}",
     })
 
     # U5: the mark with spot data, and currency implied variance (EVZ).

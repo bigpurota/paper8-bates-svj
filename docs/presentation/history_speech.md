@@ -82,4 +82,6 @@ Nested models always raise in-sample fit, so we also price one week ahead, where
 
 **B8 · The mark with spot data.** On BIS spot data for 1984–1991, the no-jump test with Bates’s jump marks gives LR {{u5.spot.lr}}, bootstrap p = {{u5.spot.p_boot}} and chi-bar-square p = {{u5.spot.p_chi}}. Without the Plaza week ending {{u5.spot.ex_date}} the LR is {{u5.spot.ex_lr}}. For {{u5.modern.period}} the LR is {{u5.modern.lr}}, and dropping the week of {{u5.modern.ex_date}} leaves {{u5.modern.ex_lr}}. EVZ implied variance has half-life {{u5.evz.half_life}} months, close to Bates’s {{paper.sv.series_half_life}}.
 
-**B9 · Paper inconsistencies.** Four printing inconsistencies, all checked against the scans: the Table 4 SV row, the Table 4 period label, the Table 5 jump dispersion and the sample end date.
+**B9 · Volatility risk premium.** On the two-year calendar, DVOL implies {{u6.implied_vol}} volatility on average against {{u6.realized_vol}} realized over the next week; the premium is positive in {{u6.positive}} of weeks but has t = {{u6.t}}. Options β* is {{control.wald.beta.options}} against the series β {{control.wald.beta.series}}, p = {{control.wald.beta.p}}.
+
+**B10 · Paper inconsistencies.** Four printing inconsistencies, all checked against the scans: the Table 4 SV row, the Table 4 period label, the Table 5 jump dispersion and the sample end date.

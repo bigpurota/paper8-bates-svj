@@ -1,0 +1,18 @@
+{
+  "first": "2024-12-04",
+  "inputs": {
+    "config.yaml": "b11454a68adb1fa69f6dae161b64fe9acf3812b027388394805312f361f242bd",
+    "deribit_dvol.parquet": "9491c9a381cff6e981cffb7099e4731afedb18afd8c3a01a793e07f8b3b5737f",
+    "deribit_trades.parquet": "a8cb812ccc2505f8501c64ee7e87d39b57c6c89d2a057217291c6d88a64ce881",
+    "src/vrp.py": "92ba46cde8fad23567a84de40936816bc93d873e476e456e84c7b6c5bc128ec7"
+  },
+  "last": "2026-11-25",
+  "mean_implied_vol": 0.4583085062739693,
+  "mean_premium_variance": 0.03485574693194043,
+  "newey_west_lags": 4,
+  "newey_west_se": 0.03314585357672956,
+  "realized_vol": 0.4185581679899898,
+  "share_weeks_positive": 0.7788461538461539,
+  "t_stat": 1.0515869458981535,
+  "weeks": 104
+}

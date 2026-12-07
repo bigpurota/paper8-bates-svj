@@ -376,7 +376,7 @@ Maximum absolute error \textbf{\V{us.table1.maxdiff}} cents.
 \end{frame}
 
 \begin{frame}{B3. Data and conventions}
-{\small\renewcommand{\arraystretch}{1.05}
+\relax{\small\renewcommand{\arraystretch}{1.05}
 \textbf{Original IV audit} \enspace \V{iv.original.archive_scope} Target \V{iv.original.required}. Match error $<$\V{iv.original.error_pp} IV pp.\par\smallskip
 \begin{tabular}{@{}lll@{}}
 \toprule
@@ -509,7 +509,24 @@ EVZ provides a separate series of currency implied variance.
 \end{frame}
 \fi
 
-\ifdefined\historicalcontext\else
+\ifdefined\historicalcontext
+\begin{frame}{B9. Volatility risk premium on bitcoin}
+\relax{\small
+\begin{tabular}{@{}lr@{}}
+\toprule
+Two-year calendar, \V{u6.period} (\V{u6.weeks} weeks) & \\
+\midrule
+Mean DVOL-implied volatility, Wednesday open & \V{u6.implied_vol} \\
+Realized volatility of the following week & \V{u6.realized_vol} \\
+Mean premium, implied minus realized variance & \V{u6.premium} ($t$ = \V{u6.t}) \\
+Weeks with implied above realized & \V{u6.positive} \\
+Mean reversion: options $\beta^*$ versus series $\beta$ & \V{control.wald.beta.options} vs \V{control.wald.beta.series} ($p$ = \V{control.wald.beta.p}) \\
+\bottomrule
+\end{tabular}\par\medskip
+Options price more variance than follows, as Carr and Wu find for equity indices, but two years of weekly data cannot make the premium significant. A premium in the drift of variance shows up as $\beta^* < \beta$: here $\beta^*$ is lower, with $p$ = \V{control.wald.beta.p}.}
+\source{DVOL is a 30-day index; realized variance uses one week, annualized. $t$ uses Newey--West with \V{u6.lags} lags. $\beta$ comparison: two-step Wald, Table 5 of the control run.}
+\end{frame}
+\else
 \begin{frame}{Volatility risk premium}
 Pricing-measure variance dynamics describe how options value risk. Historical variance dynamics describe how variance evolves.\par\medskip
 Comparing futures returns and option-implied variance also requires matching the horizons.
@@ -519,7 +536,7 @@ Comparing futures returns and option-implied variance also requires matching the
 \ifdefined\historicalcontext
 \begin{frame}{Reading the source tables}
 
-\frametitle{B9. Inconsistencies in the paper}
+\frametitle{B10. Inconsistencies in the paper}
 \begin{itemize}
 \item Table 4, SV, 1984--1991: $\alpha$ = .051 and $\beta^*$ = 1.50 contradict the printed $\sqrt{\alpha/\beta^*}$ = .155 and half-life 6.4 months, which match Table 2 (.031, 1.30).
 \item Table 4 labels the full-period SVJD row 1985--1991; its numbers equal Table 2 for 1984--1991.
