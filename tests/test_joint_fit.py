@@ -119,3 +119,25 @@ def test_joint_fit_recovers_constraints_and_refits_parametric_bootstrap(syntheti
     np.testing.assert_array_equal(sample_a.premium_over_forward, sample_b.premium_over_forward)
     np.testing.assert_array_equal(sample_a.maturity, panel.maturity)
     assert not np.array_equal(sample_a.premium_over_forward, panel.premium_over_forward)
+
+
+def test_r7_only_draws_match_joint_comparison(synthetic_panel):
+    from dataclasses import asdict
+
+    from src.r7_calibration import _draw, _restore_svc
+
+    panel = synthetic_panel[0]
+    comparison = joint_comparison(panel, bootstrap_repetitions=2, seed=11)
+    prepared = _PreparedPanel(panel)
+    dt = np.diff(prepared.days).astype(int) / 365
+    state = dict(params=asdict(comparison.svc.params), physical=list(comparison.svc.physical_params),
+                 variance=comparison.svc.variance.tolist(), option_noise_sd=float(comparison.svc.option_noise_sd))
+    svc = _restore_svc(prepared, dt, state)
+    seeds = np.random.SeedSequence(11).spawn(2)
+    for index, seed in enumerate(seeds):
+        expected = comparison.r7.bootstrap_lr[index]
+        got = _draw((panel, dt, svc, seed, 550, 150))["lr"]
+        if np.isfinite(expected):
+            assert got == pytest.approx(expected, rel=0, abs=1e-9)
+        else:
+            assert got is None
