@@ -4,13 +4,14 @@ import argparse
 from decimal import Decimal
 import json
 import math
+import re
 from pathlib import Path
 import shutil
 import subprocess
 from tempfile import TemporaryDirectory
 
 from src.build_docs import (
-    FORWARD_LABELS, PLACEHOLDER, archive_iv_values, decision_p_text, format_latex, forward_audit_values,
+    LATEX_LITERAL, FORWARD_LABELS, PLACEHOLDER, archive_iv_values, decision_p_text, format_latex, forward_audit_values,
     forward_variant_sentence, forward_variants, latex_macros, load_yaml, missing_values,
     null_simulation_values, numeric, paper_values, pricing_table, primary_constrained_values,
     primary_sensitivity_metrics, read_comparisons, read_csv, read_metadata, speech_variant,
@@ -21,6 +22,9 @@ from src.fit_progress import read_checked
 from src.run_analysis import verify_preregistration
 from src.run_manifest import ROOT, run_dir, sha256
 
+
+# Greek letters in generated sentences; the Latin Modern Sans text font has no Greek glyphs.
+LATEX_LITERAL.update({"σ": r"$\sigma$", "β": r"$\beta$", "λ": r"$\lambda$", "δ": r"$\delta$", "α": r"$\alpha$"})
 
 SPEECH = ROOT / "docs/presentation/history_speech.md"
 QA = ROOT / "docs/presentation/history_qa.md"
@@ -93,8 +97,8 @@ def market(evidence, directory, design):
     return manifest, fits, sv, atm, ratio, values, raw
 
 
-def table(title, data):
-    lines = [r"\begin{tabularx}{\linewidth}{@{}lXX@{}}", r"\toprule",
+def table(title, data, widths="lXX"):
+    lines = [rf"\begin{{tabularx}}{{\linewidth}}{{@{{}}{widths}@{{}}}}", r"\toprule",
              " & ".join(map(format_latex, title)) + r" \\", r"\midrule"]
     lines.extend(" & ".join(map(format_latex, row)) + r" \\" for row in data)
     return "\n".join([*lines, r"\bottomrule", r"\end{tabularx}", ""])
@@ -137,23 +141,57 @@ def forward_point_values(evidence, directory, values):
     agreement = all(order == common[0] for order in common[1:])
     paper_order = "BS < DV < DVJD < SV < SVJD"
     summary = (
-        "Every forward gives Bates's model order on the shared trades."
+        "On those trades every forward gives Bates's model order."
         if agreement and common[0] == paper_order
-        else "All four forwards give the same order." if agreement else "Model order varies across forwards."
+        else "On those trades all four forwards give the same order." if agreement
+        else "On those trades the model order varies across forwards."
     )
-    values["history.forward.short"] = f"Point estimates use {trades:,} common trades across {weeks} Wednesdays."
+    values["history.forward.short"] = (f"Forward check: {trades:,} trades on {weeks} Wednesdays priced by all four "
+                                       f"forwards.")
     values["history.forward.common_trades"] = f"{trades:,}"
     values["history.forward.headline"] = f"{values['history.forward.short']} {summary}"
-    ratio_sentence = f"The option-to-series ratio ranges from {min(common_ratios):.3f} to {max(common_ratios):.3f}."
+    ratio_sentence = f"On those shared trades the option-to-series ratio ranges from {min(common_ratios):.3f} to {max(common_ratios):.3f}."
     fixed_proxy = deltas[primary, "method_specific"] < 0 < deltas[primary, "common"]
     sample_sentence = ("The primary forward puts DVJD ahead of SV on its own wider sample. "
                        "Restricting trades reverses that order with the forward held fixed." if fixed_proxy else "")
+    own = {method: ratios[method, "method_specific"] for method in FORWARD_LABELS}
+    weakest = min(own, key=own.get)
+    others = [method for method in FORWARD_LABELS if method != weakest]
+
+    def sigma(method, which):
+        return numeric(metrics[method, "method_specific", "R5", f"{which}_sigma_v"], "value")
+
+    weak_row = ranking[weakest, "method_specific"]
+    values["history.forward.own_ratios"] = ", ".join(f"{own[method]:.2f}" for method in FORWARD_LABELS)
+    values["history.forward.weakest"] = FORWARD_LABELS[weakest]
+    values["history.forward.weakest_ratio"] = f"{own[weakest]:.2f}"
+    values["history.forward.weakest_weeks"] = f"{int(weak_row['wednesdays'])}"
+    values["history.forward.weakest_text"] = (
+        f"The {FORWARD_LABELS[weakest]} forward's own-support ratio {own[weakest]:.2f} comes with its wider "
+        f"{int(weak_row['wednesdays'])}-Wednesday sample: options give σv {sigma(weakest, 'option'):.2f} (primary "
+        f"{sigma(primary, 'option'):.2f}), its weekly series {sigma(weakest, 'series'):.2f} (primary "
+        f"{sigma(primary, 'series'):.2f}).")
+    values["history.forward.own_ratio_sentence"] = (
+        f"On each forward's own support the option-to-series ratio is "
+        f"{', '.join(f'{own[method]:.2f}' for method in others[:-1])} and {own[others[-1]]:.2f} for the "
+        f"{', '.join(FORWARD_LABELS[method] for method in others[:-1])} and {FORWARD_LABELS[others[-1]]} forwards, "
+        f"but only {own[weakest]:.2f} for the {FORWARD_LABELS[weakest]} forward, whose {int(weak_row['trades']):,} trades "
+        f"span {int(weak_row['wednesdays'])} Wednesdays. Its options give a volatility of variance of "
+        f"{sigma(weakest, 'option'):.2f}, close to the primary {sigma(primary, 'option'):.2f}, while its weekly series "
+        f"gives {sigma(weakest, 'series'):.2f} against {sigma(primary, 'series'):.2f}; so the drop comes with the "
+        f"wider sample, not with the forward alone.")
+    values["history.forward.speech_short"] = (
+        f"{values['history.forward.headline']} {ratio_sentence} On each forward's own support it is "
+        f"{', '.join(f'{own[method]:.2f}' for method in others[:-1])} and {own[others[-1]]:.2f}, but {own[weakest]:.2f} for the "
+        f"{FORWARD_LABELS[weakest]} forward, whose wider {int(weak_row['wednesdays'])}-Wednesday sample has a far more "
+        f"volatile weekly series.")
     values["history.forward.speech"] = (
         f"{values['history.forward.headline']} That intersection is {percentage:.2%} of the primary panel. "
-        f"{ratio_sentence} {sample_sentence}"
+        f"{ratio_sentence} {sample_sentence} {values['history.forward.own_ratio_sentence']}"
     ).rstrip()
-    return table(("Forward", "Own support and SV – DVJD", "Shared SV – DVJD / ratio"), [
-        (label, f"{int(ranking[method, 'method_specific']['trades']):,} trades / {deltas[method, 'method_specific']:+,.1f}",
+    return table(("Forward", "Own support: trades / weeks / SV – DVJD / ratio", "Shared SV – DVJD / ratio"), [
+        (label, f"{int(ranking[method, 'method_specific']['trades']):,} / {int(ranking[method, 'method_specific']['wednesdays'])}"
+                f" / {deltas[method, 'method_specific']:+,.1f} / {ratios[method, 'method_specific']:.2f}",
          f"{deltas[method, 'common']:+.1f} / {ratios[method, 'common']:.3f}") for method, label in FORWARD_LABELS.items()
     ])
 
@@ -230,14 +268,27 @@ def archived_jump_bound(evidence, root, repetitions, fitted_sv):
     return numerator, denominator, observed_lr, larger, len(good)
 
 
+def recovery_failure_sentence(recovery):
+    """Why the constrained BTC jump size is not reported, with the known-truth counts when they exist."""
+    economic = recovery.get("sv_economic_exceedance", {}).get("constrained", {})
+    coverage = recovery.get("coverage", {})
+    if not economic.get("n") or not {"lambda", "delta"} <= coverage.keys():
+        return "Constrained BTC jump size remains unidentified because simulation recovery failed."
+    limit = recovery.get("rules", {}).get("max_null_economic_exceedance_fraction")
+    limit_text = f" (limit {limit:.0%})" if isinstance(limit, (int, float)) else ""
+    lam, delta = coverage["lambda"], coverage["delta"]
+    return (f"Constrained BTC jump size remains unidentified: with no jumps in the simulated truth, the constrained "
+            f"model still reports sizeable jumps in {economic['events']}/{economic['n']} panels{limit_text}, although "
+            f"it recovers jump intensity and size in {lam['events']}/{lam['n']} and {delta['events']}/{delta['n']} panels with jumps.")
+
+
 def inference(evidence, directory, config, values, raw, recovery, bound_dir, fitted_sv):
     status = {"svc": "pending", "btc_jump": "pending", "speech_variant": None}
     values.update({
         "us.lr.svc.p": "pending",
         "us.jump.test_sentence": "The separate BTC jump-presence test is pending.",
         "us.jump.size_sentence": (
-            "Constrained BTC jump size remains unidentified because simulation recovery failed."
-            if recovery.get("size_identification_status") == "failed"
+            recovery_failure_sentence(recovery) if recovery.get("size_identification_status") == "failed"
             else "The constrained BTC jump size awaits both identification gates."
         ),
         "us.jump.profile_sentence": "The BTC jump-share profile is pending.",
@@ -267,7 +318,8 @@ def inference(evidence, directory, config, values, raw, recovery, bound_dir, fit
                 if variant == "A" else "The historical panel does not meet the two preset criteria for the Bates SVC result."
             )
     values["iv.variants"] = forward_variant_sentence(forward_variants(directory)) if stage.is_file() else (
-        "Joint R7–R9 tests by forward definition were not run; R3–R6 point estimates are shown."
+        "Historical panel: joint tests by forward not run (R3–R6 points only). "
+        "Two-year control: R7 by forward in B6c; R9 for the primary forward."
     )
     jump_dir = directory / "btc_jump_inference"
     stage = jump_dir / "manifest.json"
@@ -310,6 +362,7 @@ def inference(evidence, directory, config, values, raw, recovery, bound_dir, fit
                 "assuming successful final inference on the frozen CPU panel."
             )
             status.update(btc_jump="conditional_upper_bound", btc_jump_p_upper=f"{numerator}/{denominator}")
+    values["bound.repetitions"] = f"{config.get('reporting', {}).get('calibration', {}).get('repetitions', 'the registered')}"
     archived = directory / "btc_jump_null_archive"
     if status["btc_jump"] == "pending" and bound_dir is None and (archived / "archived_null_bound.json").is_file():
         repetitions = config["reporting"]["calibration"]["repetitions"]
@@ -324,7 +377,7 @@ def inference(evidence, directory, config, values, raw, recovery, bound_dir, fit
             )
             status.update(btc_jump="conditional_upper_bound", btc_jump_p_upper=f"{numerator}/{denominator}")
             values["us.jump.null_summary"] = (f"{larger} of {completed} null LRs reach the observed {observed_lr:,.0f}, "
-                                              f"p ≤ {numerator}/{denominator}")
+                                              f"conditional p ≤ {numerator}/{denominator}")
             shares = read_checked(archived / "archived_null_bound.json")["null_free_share_quantiles"]
             values["us.jump.free_share_sentence"] = (
                 f"Under BTC-fitted SV, free-SVJD jump shares have median {shares['q50']:.1%} and 95th percentile "
@@ -335,26 +388,55 @@ def inference(evidence, directory, config, values, raw, recovery, bound_dir, fit
     return status
 
 
+def u1_text(tests, critical=1.96):
+    """Slide and speech sentences for U1 from the band tests: significance decides, not the MAE ordering."""
+    def bands(selected):
+        names = list(selected)
+        return names[0] if len(names) == 1 else ", ".join(names[:-1]) + " and " + names[-1]
+
+    def stats(selected):
+        return ", ".join(f"{abs(tests[band]['t']):.1f}" for band in selected)
+
+    sv = [band for band, test in tests.items() if test["t"] <= -critical]
+    svjd = [band for band, test in tests.items() if test["t"] >= critical]
+    neither = [band for band in tests if band not in sv + svjd]
+    short = [band for band in tests if int(band.split("–")[0]) < 7]
+    short_sv = [band for band in short if tests[band]["t"] < 0]
+    sv_text = f"SV is closer at {bands(sv)} days (|t| = {stats(sv)})" if sv else "SV is never significantly closer"
+    svjd_text = (f"SVJD is closer at {bands(svjd)} days (t = {stats(svjd)})" if svjd
+                 else "SVJD is never significantly closer")
+    none_text = (f"No significant difference at {bands(neither)} days "
+                 f"(|t| ≤ {max(abs(tests[band]['t']) for band in neither):.1f})." if neither else "")
+    return {
+        "history.u1.short_result": f"{sv_text}. {svjd_text}",
+        "history.u1.long_result": none_text,
+        "history.u1.short_sv": (f"SV has the smaller error in {len(short_sv)} of {len(short)} bands below seven days "
+                                f"({bands(short_sv)})" if short_sv else "SV is not closer below seven days"),
+        "history.u1.t_note": "t: paired |kurtosis error| SV minus SVJD, clustered by date and expiry",
+    }
+
+
 def upgrade_values(evidence, directory, history, values):
     u1 = RESULTS / "wp5-u1-historical"
     manifest = evidence.json(u1 / "u1_manifest.json")
     if (manifest["wp4_run_id"] != directory.name
             or manifest["inputs"]["analysis_manifest.json"] != sha256(directory / "analysis_manifest.json")):
         raise ValueError("The U1 maturity result refers to another historical fit")
-    evidence.outputs(u1, manifest, "maturity_profile.csv", "maturity_excess_kurtosis.pdf")
+    evidence.outputs(u1, manifest, "maturity_profile.csv", "maturity_excess_kurtosis.pdf", "expiry_moments.csv")
     profiles = rows(u1 / "maturity_profile.csv", "maturity_band", {
         "common_strips", "wide_common_strips", "common_market_excess_kurtosis",
         "common_flat_iv_excess_kurtosis", "sv_excess_kurtosis_mae", "svjd_excess_kurtosis_mae"})
     paired = sum(int(row["common_strips"]) for row in profiles.values())
     wide = sum(int(row["wide_common_strips"]) for row in profiles.values())
-    better = {band: min(("sv", "svjd"), key=lambda model: numeric(row, f"{model}_excess_kurtosis_mae")).upper()
-              for band, row in profiles.items()}
-    later = [model for band, model in better.items() if int(band.split("–")[0]) >= 7]
-    later_wins = sum(model == "SVJD" for model in later)
+    tests = u1_band_tests(read_csv(u1 / "expiry_moments.csv", {
+        "status", "date", "expiry", "maturity_days", "market_excess_kurtosis", "sv_strip_excess_kurtosis",
+        "svjd_strip_excess_kurtosis"}, allow_empty={"maturity_days", "market_excess_kurtosis",
+                                                    "sv_strip_excess_kurtosis", "svjd_strip_excess_kurtosis"}))
+    if sum(test["n"] for test in tests.values()) != paired or set(tests) != set(profiles):
+        raise ValueError("The U1 strip tests do not use the common strips of the maturity profile")
+    values.update(u1_text(tests))
     short = profiles["0–2"]
     values.update({
-        "history.u1.short_result": f"{better['0–2']} is closer at 0–2 days",
-        "history.u1.long_result": f"SVJD has lower absolute kurtosis error in {later_wins} of {len(later)} bands from seven days onward.",
         "history.u1.levels": (f"Market excess kurtosis {numeric(short, 'common_market_excess_kurtosis'):.2f} at 0–2 days "
                               f"and {numeric(profiles['183–365'], 'common_market_excess_kurtosis'):.2f} at 183–365 days."),
         "history.u1.coverage": f"{paired:,} common expiry-date strips; {wide} pass the wide-strike rule",
@@ -385,20 +467,29 @@ def upgrade_values(evidence, directory, history, values):
     evidence.outputs(u2, manifest, "oos_pricing.csv", "oos_hedge.csv", "oos_hedge.pdf")
     prices = rows(u2 / "oos_pricing.csv", "model", {"quotes", "wednesdays", "rmse_ticks", "rmse_iv_pp"})
     hedges = rows(u2 / "oos_hedge.csv", "model", {"pairs", "wednesdays", "sd_btc"})
+    weeks = read_csv(evidence.record(u2 / "oos_week_coverage.csv", manifest["outputs"]["oos_week_coverage.csv"]), {
+        "date", "conditional_price_quotes_compared", "hedge_pairs_compared"})
+    forecast_weeks = [row["date"] for row in weeks if int(row["conditional_price_quotes_compared"]) > 0]
+    hedge_weeks = [row["date"] for row in weeks if int(row["hedge_pairs_compared"]) > 0]
     winner = min(prices, key=lambda model: numeric(prices[model], "rmse_ticks"))
     hedge_winner = min(prices, key=lambda model: numeric(hedges[model], "sd_btc"))
     price = prices[winner]
     hedge = hedges[hedge_winner]
     values.update({
         "us.u2.best_price_model": winner, "us.u2.best_hedge_model": hedge_winner,
-        "history.u2.coverage": (f"{int(price['quotes']):,} forecast quotes across {price['wednesdays']} weeks; "
-                                f"{int(hedge['pairs']):,} hedge pairs across {hedge['wednesdays']} weeks"),
+        "history.u2.coverage": (f"{int(price['quotes']):,} forecast quotes across {price['wednesdays']} weeks "
+                                f"({min(forecast_weeks)} to {max(forecast_weeks)}); "
+                                f"{int(hedge['pairs']):,} hedge pairs across {hedge['wednesdays']} weeks "
+                                f"(entries {min(hedge_weeks)} to {max(hedge_weeks)})"),
+        "history.u2.period": f"{min(forecast_weeks)} to {max(forecast_weeks)}",
+        "history.u2.hedge_gap": f"{1 - min(numeric(hedges[m], 'sd_btc') for m in ('BS', 'SV', 'SVJD')) / max(numeric(hedges[m], 'sd_btc') for m in ('BS', 'SV', 'SVJD')):.0%}",
+        "history.u2.hedge_weeks": f"{hedge['wednesdays']}",
         "history.u2.prices": " / ".join(f"{numeric(prices[model], 'rmse_ticks'):.2f}" for model in ("BS", "SV", "SVJD")),
         "history.u2.iv": " / ".join(f"{numeric(prices[model], 'rmse_iv_pp'):.2f}" for model in ("BS", "SV", "SVJD")),
         "history.u2.hedges": " / ".join(f"{numeric(hedges[model], 'sd_btc'):.6f}" for model in ("BS", "SV", "SVJD")),
         "history.u2.unhedged": f"{numeric(hedges['unhedged'], 'sd_btc'):.6f}",
-        "history.u2.hedge_cut": "{:.0%}".format(1 - max(numeric(hedges[model], "sd_btc") for model in ("BS", "SV", "SVJD"))
-                                                / numeric(hedges["unhedged"], "sd_btc")),
+        "history.u2.hedge_cut": floor_percent(1 - max(numeric(hedges[model], "sd_btc") for model in ("BS", "SV", "SVJD"))
+                                              / numeric(hedges["unhedged"], "sd_btc")),
     })
     return {"smile": smile_dir / "smile_example.pdf", "maturity": u1 / "maturity_excess_kurtosis.pdf",
             "hedge": u2 / "oos_hedge.pdf"}
@@ -407,6 +498,106 @@ def upgrade_values(evidence, directory, history, values):
 def p_text(p):
     """Readable p-value: scientific below 0.001, three decimals otherwise."""
     return f"{p:.1e}".replace("e-0", "e-") if p < 1e-3 else f"{p:.3f}"
+
+
+def p_relation(p):
+    """'< 0.001' below 0.001, otherwise '= 0.xxx'.
+
+    Normal-tail p-values far below 0.001 rest on a bootstrap SE from a few hundred correlated draws, so the slides
+    do not print their digits (the same reason the talk discounts Bates's p < 1e-16).
+    """
+    return "< 0.001" if p < 1e-3 else f"= {p:.3f}"
+
+
+def floor_percent(share, decimals=1):
+    """Percentage rounded down, so that 'at least' stays true after rounding."""
+    scale = 10 ** decimals
+    return f"{math.floor(float(share) * 100 * scale) / scale:.{decimals}f}%"
+
+
+def chi2_sf(statistic, df):
+    from scipy.stats import chi2
+    return float(chi2.sf(float(statistic), df))
+
+
+def normal_two_sided_p(t):
+    return math.erfc(abs(float(t)) / math.sqrt(2))
+
+
+def half_year_wald(rows, parameter, *, min_wednesdays=20):
+    """Diagonal Wald test that a parameter is equal across complete, interior half-year fits.
+
+    Halves use disjoint Wednesdays and week-clustered SEs, so their estimates are treated as independent:
+    W = sum w_i (x_i - xbar_w)^2 with w_i = 1/se_i^2 and xbar_w the precision-weighted mean, df = k - 1.
+    Halves that are sparse, unsuccessful or at any parameter bound are excluded.
+    """
+    usable = [row for row in rows if row["status"] == "ok" and not row["at_bounds"].strip()
+              and int(row["n_wednesdays"]) >= min_wednesdays]
+    if len(usable) < 2:
+        return None
+    estimates = [float(row[parameter]) for row in usable]
+    weights = [1 / float(row[f"{parameter}_se_cluster"]) ** 2 for row in usable]
+    mean = sum(w * x for w, x in zip(weights, estimates)) / sum(weights)
+    statistic = sum(w * (x - mean) ** 2 for w, x in zip(weights, estimates))
+    df = len(usable) - 1
+    return {"chi2": statistic, "df": df, "p": chi2_sf(statistic, df), "periods": [row["period"] for row in usable],
+            "estimates": estimates}
+
+
+def retained_by_date(rows):
+    return {row["date"][:10]: int(row["n_retained"]) for row in rows if int(row["n_retained"]) > 0}
+
+
+def panel_overlap(history_rows, control_rows):
+    """Wednesdays and trades of the historical panel that also belong to the two-year control panel."""
+    history, control = retained_by_date(history_rows), retained_by_date(control_rows)
+    shared = sorted(set(history) & set(control))
+    return {"history_weeks": len(history), "control_weeks": len(control), "shared_weeks": len(shared),
+            "history_trades": sum(history.values()), "shared_trades": sum(history[date] for date in shared),
+            "control_only_weeks": len(set(control) - set(history)),
+            "first_shared": shared[0], "last_shared": shared[-1]}
+
+
+U1_BANDS = ((0, 2), (2, 7), (7, 30), (30, 90), (90, 183), (183, 365))
+
+
+def u1_band_tests(rows):
+    """Paired |kurtosis error| differences, SV minus SVJD, per maturity band.
+
+    Positive mean: SVJD is closer to the market. The SE is two-way clustered by trade date and expiry
+    (V = V_date + V_expiry - V_date×expiry, no small-sample correction), because strips on one date share a
+    variance state and strips of one expiry recur across dates.
+    """
+    usable = []
+    for row in rows:
+        if row["status"] != "ok":
+            continue
+        try:
+            market, sv, svjd = (float(row[key]) for key in (
+                "market_excess_kurtosis", "sv_strip_excess_kurtosis", "svjd_strip_excess_kurtosis"))
+        except ValueError:
+            continue
+        if all(map(math.isfinite, (market, sv, svjd))):
+            usable.append((float(row["maturity_days"]), row["date"], row["expiry"], abs(sv - market) - abs(svjd - market)))
+    results = {}
+    for low, high in U1_BANDS:
+        band = [(date, expiry, d) for days, date, expiry, d in usable if low < days <= high]
+        n = len(band)
+        if n < 2:
+            continue
+        mean = sum(d for _, _, d in band) / n
+
+        def clustered(key):
+            sums = {}
+            for item in band:
+                sums[key(item)] = sums.get(key(item), 0.) + item[2] - mean
+            return sum(total ** 2 for total in sums.values())
+
+        variance = (clustered(lambda item: item[0]) + clustered(lambda item: item[1])
+                    - clustered(lambda item: (item[0], item[1]))) / n ** 2
+        results[f"{low}–{high}"] = {"n": n, "mean": mean, "t": mean / math.sqrt(variance),
+                                    "expiries": len({expiry for _, expiry, _ in band})}
+    return results
 
 
 def wald_values(evidence, directory, prefix, values):
@@ -425,14 +616,20 @@ def wald_values(evidence, directory, prefix, values):
         values[f"{prefix}.wald.{tag}.options"] = f"{numeric(row, 'options'):.2f}"
         values[f"{prefix}.wald.{tag}.series"] = f"{numeric(row, 'series'):.2f}"
         values[f"{prefix}.wald.{tag}.p"] = p_text(p)
+        values[f"{prefix}.wald.{tag}.pr"] = p_relation(p)
+        values[f"{prefix}.wald.{tag}.z"] = f"{math.sqrt(chi2):.1f}"
     values[f"{prefix}.wald.draws"] = f"{int(numeric(sv['sigma_v'], 'bootstrap_successful'))}"
 
 
-def control_r7(evidence, control_dir, values):
-    """Joint SVC likelihood-ratio test (R7) calibrated on the reproduced two-year control panel."""
+def control_r7(evidence, control_dir, values, threshold):
+    """Joint SVC likelihood-ratio test (R7) calibrated on the reproduced two-year control panel.
+
+    threshold is the preregistered p cut-off of the Bates SVC conclusion (speech.variant_a.p_max_exclusive).
+    """
     values.update({"control.r7.available": "", "control.r7.lr": "", "control.r7.p": "", "control.r7.draws": "",
                    "control.r7.failed": "",
-                   "control.r7.sentence": "The joint SVC likelihood-ratio test was not calibrated."})
+                   "control.r7.sentence": "The joint SVC likelihood-ratio test was not calibrated.",
+                   "control.r7.speech": "The joint SVC likelihood-ratio test was not calibrated."})
     out = control_dir / "r7_calibration"
     if not (out / "r7_summary.json").is_file():
         return
@@ -448,8 +645,17 @@ def control_r7(evidence, control_dir, values):
             or identity["source_sha256"]["r7_calibration.py"] != sha256(ROOT / "src/r7_calibration.py")):
         raise ValueError("The R7 calibration refers to another panel or source")
     p = summary["p_bootstrap"]
+    failed = summary["repetitions"] - summary["successful_draws"]
+    floor = (1 + failed) / (1 + summary["repetitions"])
+    level = "rejects at 5% but not at" if 0.05 > p >= threshold else "rejects at" if p < threshold else "does not reject at"
+    floor_text = (f" With {failed} failed draws counted against the null, {1 + failed}/{1 + summary['repetitions']} "
+                  f"= {floor:.3f} is the smallest p this run could give." if math.isclose(p, floor) else "")
     values.update({
         "control.r7.available": "yes",
+        "control.r7.threshold": f"{threshold:.0%}",
+        "control.r7.floor": f"{1 + failed}/{1 + summary['repetitions']}",
+        "control.r7.verdict": f"{level} the preregistered {threshold:.0%} criterion",
+        "control.r7.repetitions": f"{summary['repetitions']}",
         "control.r7.lr": f"{summary['statistic_r7']:.1f}",
         "control.r7.p": f"{p:.3f}",
         "control.r7.draws": f"{summary['exceedances']} of {summary['successful_draws']}",
@@ -458,7 +664,12 @@ def control_r7(evidence, control_dir, values):
             f"On the reproduced two-year control, Bates's joint SVC restriction gives LR {summary['statistic_r7']:.1f}; "
             f"{summary['exceedances']} of {summary['successful_draws']} converged draws simulated under SVC reach it, and "
             f"the {summary['repetitions'] - summary['successful_draws']} non-converged draws count against the null, "
-            f"so bootstrap p = {p:.3f}."),
+            f"so bootstrap p = {p:.3f}. That {level} our preregistered {threshold:.0%} criterion for the joint test."
+            f"{floor_text}"),
+        "control.r7.speech": (
+            f"On the two-year control, Bates's joint restriction test gives LR {summary['statistic_r7']:.1f} and bootstrap "
+            f"p = {p:.3f}: that {level} our preregistered {threshold:.0%} criterion"
+            + (f", and {p:.3f} is the smallest p possible with {failed} failed draws." if floor_text else ".")),
     })
 
 
@@ -497,8 +708,13 @@ def spec_table(evidence, control_dir, values):
         "spec.eth08.ratio": f"{ratios['eth_robustness_window']:.2f}",
         "spec.same_order": "yes" if len({by[spec]["ascending_pseudo_loglikelihood_order"] for spec in SPEC_LABELS}) == 1 else "no",
         "spec.sentence": (
-            f"The 08–11 UTC window and ETH give the same model order and option-to-series ratios of "
-            f"{min(others):.2f}–{max(others):.2f}."),
+            f"On the two-year calendar the 08–11 UTC window and ETH keep the BTC column's order (DVJD above SV), "
+            f"ratios {min(others):.2f}–{max(others):.2f} (B6b)."
+            if len({by[spec]["ascending_pseudo_loglikelihood_order"] for spec in SPEC_LABELS}) == 1 else
+            f"On the two-year calendar the 08–11 UTC window and ETH change the model order; ratios "
+            f"{min(others):.2f}–{max(others):.2f} (B6b)."),
+        "spec.series_half_life.min": f"{min(float(by[spec]['series_half_life_months']) for spec in SPEC_LABELS):.1f}",
+        "spec.series_half_life.max": f"{max(float(by[spec]['series_half_life_months']) for spec in SPEC_LABELS):.1f}",
     })
     lines = [r"\begin{tabularx}{\linewidth}{@{}lrXrrr@{}}", r"\toprule",
              r"Specification & Trades & Model order & $\sigma_v$ options / series & Ratio & Half-lives \\", r"\midrule"]
@@ -524,19 +740,24 @@ def estimator_table(evidence, control_dir, values):
     table_rows = []
     for estimator, label in U3_LABELS.items():
         sv, svjd = rows[estimator, "SV"], rows[estimator, "SVJD"]
-        bound = f" ({svjd['at_bounds'].replace('_', ' ')} at bound)" if svjd["at_bounds"] else ""
+        bound = f" ({svjd['at_bounds'].replace('sigma_v', 'σv').replace('_', ' ')} at bound)" if svjd["at_bounds"] else ""
         table_rows.append((label, f"{numeric(sv, 'sigma_v_ratio_options_over_series'):.2f}",
-                           f"{numeric(svjd, 'lam'):.1f}{bound}", f"{numeric(svjd, 'delta'):.1%}",
-                           f"{numeric(svjd, 'jump_share'):.1%}"))
+                           f"{numeric(svjd, 'lam'):.1f}{bound}"))
         values[f"u3.{estimator}.ratio"] = f"{numeric(sv, 'sigma_v_ratio_options_over_series'):.2f}"
         values[f"u3.{estimator}.lam"] = f"{numeric(svjd, 'lam'):.1f}"
-        values[f"u3.{estimator}.delta"] = f"{numeric(svjd, 'delta'):.1%}"
-    lams = [numeric(rows[e, "SVJD"], "lam") for e in U3_LABELS]
+    interior = [numeric(rows[e, "SVJD"], "lam") for e in U3_LABELS if not rows[e, "SVJD"]["at_bounds"]]
+    bounded = [(e, rows[e, "SVJD"]) for e in U3_LABELS if rows[e, "SVJD"]["at_bounds"]]
     ratios = [numeric(rows[e, "SV"], "sigma_v_ratio_options_over_series") for e in U3_LABELS]
-    values.update({"u3.lam.min": f"{min(lams):.1f}", "u3.lam.max": f"{max(lams):.0f}",
+    if len(interior) < 2:
+        raise ValueError("Fewer than two interior SVJD estimator fits")
+    bound_note = "; ".join(f"{U3_LABELS[e].split(' (')[0]} reaches {numeric(row, 'lam'):.0f} with "
+                           f"{row['at_bounds'].replace('sigma_v', 'σv').replace('_', ' ')} at its bound" for e, row in bounded)
+    values.update({"u3.lam.min": f"{min(interior):.1f}", "u3.lam.max": f"{max(interior):.1f}",
+                   "u3.lam.bound_note": bound_note,
+                   "u3.lam.bound_short": " and ".join(f"{numeric(row, 'lam'):.0f}" for _, row in bounded),
                    "u3.ratio.min": f"{min(ratios):.2f}", "u3.ratio.max": f"{max(ratios):.2f}"})
-    lines = [r"\begin{tabularx}{\linewidth}{@{}Xrrrr@{}}", r"\toprule",
-             r"Estimator & SV: $\sigma_v$ ratio & SVJD: $\lambda^*$ & $\delta$ & Jump share \\", r"\midrule"]
+    lines = [r"\begin{tabularx}{\linewidth}{@{}Xrr@{}}", r"\toprule",
+             r"Estimator & SV: $\sigma_v$ ratio, options / series & SVJD: $\lambda^*$ per year \\", r"\midrule"]
     lines += [" & ".join(format_latex(cell) for cell in row) + r" \\" for row in table_rows]
     return "\n".join([*lines, r"\bottomrule", r"\end{tabularx}", ""])
 
@@ -548,12 +769,12 @@ R7_FORWARDS = {"primary_index_times_basis": "Index × basis", "nearest_futures_t
 def r7_forward_table(evidence, control_dir, values):
     """Joint SVC test (R7) on the two-year control for each registered forward and support."""
     cases = control_dir / "r7_calibration_cases"
-    rows, null_max = [], 0.
+    rows, null_max, calibrated, uncalibrated, repetitions = [], 0., [], [], set()
     for method, label in R7_FORWARDS.items():
         for support in ("method_specific", "common"):
             if method == "primary_index_times_basis" and support == "method_specific":
                 case = control_dir / "r7_calibration"
-                trades, weeks = values["history.control.panel"].split(" trades on ")[0], "104"
+                trades, weeks = values["control.n_trades"], values["control.n_wednesdays"]
             else:
                 case = cases / f"{method}__{support}"
                 if not (case / "observed.json").is_file():
@@ -568,12 +789,17 @@ def r7_forward_table(evidence, control_dir, values):
             summary_path = case / "r7_summary.json"
             draws = [read_checked(path) for path in sorted((case / "draws").glob("*.json"))]
             failed = sum(draw["lr"] is None for draw in draws)
-            null_max = max([null_max, *(draw["lr"] for draw in draws if draw["lr"] is not None)])
+            converged = [draw["lr"] for draw in draws if draw["lr"] is not None]
             if summary_path.is_file():
                 summary = read_checked(evidence.record(summary_path))
                 if summary["observed_sha256"] != sha256(case / "observed.json"):
                     raise ValueError(f"{summary_path} does not match its observed fit")
+                repetitions.add(summary["repetitions"])
                 missing = summary["repetitions"] - summary["successful_draws"]
+                if len(converged) != summary["successful_draws"]:
+                    raise ValueError(f"{summary_path} disagrees with its draw files")
+                null_max = max([null_max, *converged])
+                calibrated.append(summary["successful_draws"])
                 if summary["status"] == "ok":
                     status = (f"p = {summary['p_bootstrap']:.3f}; {summary['exceedances']} of "
                               f"{summary['successful_draws']} reach it, {missing} failed")
@@ -582,14 +808,21 @@ def r7_forward_table(evidence, control_dir, values):
                               f"{summary['exceedances']} of {summary['successful_draws']} reach it")
             elif draws:
                 status = f"not calibrated: {failed} of the first {len(draws)} null fits failed"
+                uncalibrated.append(len(converged))
             else:
                 status = "not calibrated (small panel)"
+                uncalibrated.append(0)
             rows.append((label, "own" if support == "method_specific" else "common", f"{trades} / {weeks}",
                          f"{observed['statistic_r7']:.1f}", status))
+    (draws_planned,) = repetitions
     lines = [r"\begin{tabularx}{\linewidth}{@{}llrrX@{}}", r"\toprule",
-             r"Forward & Support & Trades / weeks & LR & Bootstrap under SVC (199 draws) \\", r"\midrule"]
+             rf"Forward & Support & Trades / weeks & LR & Bootstrap under SVC ({draws_planned} draws) \\", r"\midrule"]
     lines += [" & ".join(format_latex(cell) for cell in row) + r" \\" for row in rows]
     values["r7fwd.null.max"] = f"{null_max:.1f}"
+    values["r7fwd.null.panels"] = f"{len(calibrated)}"
+    values["r7fwd.null.draws"] = ", ".join(map(str, calibrated[:-1])) + f" and {calibrated[-1]}"
+    values["r7fwd.small.panels"] = f"{len(uncalibrated)}"
+    values["r7fwd.small.draws"] = f"{min(uncalibrated)}–{max(uncalibrated)}"
     values["r7fwd.lr.min"] = f"{min(float(row[3]) for row in rows):.1f}"
     values["r7fwd.lr.max"] = f"{max(float(row[3]) for row in rows):.1f}"
     return "\n".join([*lines, r"\bottomrule", r"\end{tabularx}", ""])
@@ -598,7 +831,8 @@ def r7_forward_table(evidence, control_dir, values):
 def control_r9(evidence, control_dir, values):
     """R9: jumps given the time-series restriction (SVC null, SVJDC alternative) on the two-year control."""
     values.update({"control.r9.available": "", "control.r9.lr": "", "control.r9.p": "",
-                   "control.r9.sentence": "The joint jump test given the restriction (R9) was not calibrated."})
+                   "control.r9.sentence": "The joint jump test given the restriction (R9) was not calibrated.",
+                   "control.r9.speech": "The joint jump test given the restriction (R9) was not calibrated."})
     out = control_dir / "r9_calibration"
     if not (out / "r9_summary.json").is_file():
         return
@@ -618,6 +852,8 @@ def control_r9(evidence, control_dir, values):
             f"Given that restriction, jumps are still needed: the SVJDC-versus-SVC LR is {r9['statistic']:,.0f}, "
             f"{r9['exceedances']} of {r9['successful_draws']} converged null draws reach it and {failed} failed draws count "
             f"against the null, so bootstrap p = {r9['p_bootstrap']:.3f}."),
+        "control.r9.speech": (f"Given that restriction, jumps are still needed: LR {r9['statistic']:,.0f}, bootstrap "
+                              f"p = {r9['p_bootstrap']:.3f}."),
     })
 
 
@@ -628,9 +864,9 @@ def extra_values(evidence, directory, control_dir, values):
     if values["us.lr.svc.p"] == "pending":
         values["us.answer_sentence"] = (
             f"Options need {values['us.sv.ratio']} times the volatility of variance seen in their own weekly series "
-            f"(Wald p = {values['history.wald.sigma_v.p']}), as Bates found for the mark.")
+            f"(Wald z = {values['history.wald.sigma_v.z']}, p {values['history.wald.sigma_v.pr']}), as Bates found for the mark.")
 
-    control_r7(evidence, control_dir, values)
+    control_r7(evidence, control_dir, values, float(load_yaml(COMPARISON)["speech"]["variant_a"]["p_max_exclusive"]))
     control_r9(evidence, control_dir, values)
 
     # BTC analogue of Table 6: no jumps in weekly futures returns given the option-implied SVJD variance.
@@ -652,12 +888,25 @@ def extra_values(evidence, directory, control_dir, values):
         raise ValueError("The BTC Table 6 draws differ from their completion record")
     larger = sum(value >= lr - 1e-9 for value in valid)
     p = (1 + larger + failures) / (1 + registered)
+    paper = load_yaml(ROOT / "src/paper_numbers.yaml")
+    r13 = observed["r13"]
+    if r13["status"] != "reference_available":
+        raise ValueError("The BTC R13 (cv1 = 0) test has no reference distribution")
     values.update({
         "history.t6.weeks": f"{observed['design']['n_weeks']}",
+        "history.t6.period": f"{observed['design']['first_origin'][:10]} to {observed['design']['last_endpoint'][:10]}",
         "history.t6.lr": f"{lr:.2f}",
         "history.t6.p": f"{p:.2f}",
         "history.t6.draws": f"{len(valid)}/{registered}",
-        "paper.t6.p_no_jumps": f"{load_yaml(ROOT / 'src/paper_numbers.yaml')['table6']['no_jumps_p']['SVJDC']:.3f}",
+        "history.t6.failed": f"{failures}",
+        "history.t6.cv1": f"{float(r13['unrestricted_cv1']):g}",
+        "history.t6.r13.lr": f"{float(r13['observed_lr']):.2f}",
+        "history.t6.r13.p": f"{float(r13['reference_p']):.2f}",
+        "paper.t6.p_no_jumps": f"{paper['table6']['no_jumps_p']['SVJDC']:.3f}",
+        "paper.t6.p_no_jumps_svjd": f"{paper['table6']['no_jumps_p']['SVJD']:.3f}",
+        "paper.t6.p_no_info": f"{paper['table6']['A_unconstrained']['SVJD']['p_no_info']:.3f}",
+        "paper.t6.cv1": f"{paper['table6']['A_unconstrained']['SVJD']['cv1']:.2f}",
+        "paper.t6.n": f"{paper['table7']['bates_1984_1991_futures']['n']}",
     })
 
     # U6: variance risk premium on the two-year calendar.
@@ -671,6 +920,7 @@ def extra_values(evidence, directory, control_dir, values):
             "input_sha256"]["data/cache/deribit_trades.parquet"]:
         raise ValueError("The VRP summary does not use the two-year control cache")
     values.update({
+        "u6.p": f"{normal_two_sided_p(vrp['t_stat']):.2f}",
         "u6.weeks": f"{vrp['weeks']}", "u6.period": f"{vrp['first']} to {vrp['last']}",
         "u6.implied_vol": f"{vrp['mean_implied_vol']:.1%}", "u6.realized_vol": f"{vrp['realized_vol']:.1%}",
         "u6.premium": f"{vrp['mean_premium_variance']:.3f}", "u6.t": f"{vrp['t_stat']:.2f}",
@@ -693,8 +943,9 @@ def extra_values(evidence, directory, control_dir, values):
         "u5.spot.ex_p": f"{numeric(spot_ex, 'p_bootstrap'):.2f}",
         "u5.modern.n": modern["n"], "u5.modern.lr": f"{numeric(modern, 'lr'):.1f}",
         "u5.modern.p_boot": f"{numeric(modern, 'p_bootstrap'):.3f}",
+        "u5.modern.p_chi": p_relation(numeric(modern, "p_chi_bar")).removeprefix("= "),
         "u5.modern.ex_date": modern_ex["excluded_date_end"], "u5.modern.ex_lr": f"{numeric(modern_ex, 'lr'):.2f}",
-        "u5.modern.ex_p_chi": f"{numeric(modern_ex, 'p_chi_bar'):.2f}",
+        "u5.modern.ex_p": f"{numeric(modern_ex, 'p_bootstrap'):.3f}",
         "u5.modern.period": "{}–{}".format(*(read_csv(evidence.record(series / "weekly_USD_per_DM_equivalent.csv"),
                                                     {"date_end"})[index]["date_end"][:4] for index in (0, -1))),
         "u5.evz.n": cir["n"], "u5.evz.period": f"{cir['date_start'][:4]}–{cir['date_end'][:4]}",
@@ -702,49 +953,188 @@ def extra_values(evidence, directory, control_dir, values):
     })
 
 
+TABLE2_COLUMNS = (("alpha", r"$\alpha$", 3), ("beta_star", r"$\beta^*$", 2), ("sigma_v", r"$\sigma_v$", 3),
+                  ("rho", r"$\rho$", 3), ("lam", r"$\lambda^*$", 2), ("kbar", r"$\bar k^*$", 3), ("delta", r"$\delta$", 3))
+DERIVED_COLUMNS = (("half_life_months", "Half-life, months", 1),)
+
+
+def table2_backup(fits_path, paper_table2, values):
+    """Bates Table 2 next to the historical BTC fit; parameters at a bound get no SE and no derived quantities."""
+    btc = rows(fits_path, "model", {"model", "status", "at_bounds", "lnL"}, allow_empty={"at_bounds"})
+
+    def cell(text, se=""):
+        return rf"\begin{{tabular}}[t]{{@{{}}r@{{}}}}{text}\\[-2pt]{{\tiny {se}}}\end{{tabular}}" if se else text
+
+    lines = [r"\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}ll" + "r" * (len(TABLE2_COLUMNS) + 2) + "@{}}",
+             r"\toprule",
+             " & ".join(["Model", "", *(label for _, label, _ in TABLE2_COLUMNS), "Half-life", "lnL"]) + r" \\",
+             r"\midrule"]
+    flagged = []
+    for model in ("BS", "DV", "DVJD", "SV", "SVJD"):
+        paper, ours = paper_table2.get(model, {}), btc[model]
+        bounds = {name.strip() for name in ours["at_bounds"].split(",") if name.strip()}
+        bounds = {"beta_star" if name == "beta" else name for name in bounds}
+        paper_cells, our_cells = [], []
+        for key, _, digits in TABLE2_COLUMNS:
+            value = paper.get(key)
+            paper_cells.append(cell(f"{value:.{digits}f}", f"({paper[key + '_se']:.{max(digits, 3)}f})")
+                               if value is not None and f"{key}_se" in paper else
+                               f"{value:.{digits}f}" if value is not None else "")
+            if not ours.get(key, "").strip():
+                our_cells.append("")
+            elif key in bounds:
+                our_cells.append(cell(f"{float(ours[key]):g}", "at bound"))
+                flagged.append((model, key, float(ours[key])))
+            else:
+                our_cells.append(cell(f"{float(ours[key]):.{digits}f}", f"({float(ours[key + '_se_cluster']):.{max(digits, 3)}f})"))
+        paper_hl = paper.get("half_life_months")
+        our_hl = ours.get("half_life_months", "").strip()
+        paper_cells.append(f"{paper_hl:.1f}" if paper_hl is not None else "")
+        our_cells.append("n/a" if our_hl and bounds & {"beta_star"} else f"{float(our_hl):.1f}" if our_hl else "")
+        paper_cells.append(f"{paper['lnL']:,.0f}")
+        our_cells.append(f"{float(ours['lnL']):,.0f}")
+        lines.append(" & ".join([model, "Bates", *paper_cells]) + r" \\")
+        lines.append(" & ".join(["", "BTC", *our_cells]) + r" \\[2pt]")
+    names = {"beta_star": "β*", "sigma_v": "σv", "lam": "λ*"}
+    values["table2.bounds"] = "; ".join(f"{model} {names.get(key, key)} = {value:g} at its bound"
+                                        for model, key, value in flagged) or "no parameter at a bound"
+    values["table2.svjd_beta"] = next((f"{value:g}" for model, key, value in flagged
+                                       if model == "SVJD" and key == "beta_star"), "")
+    return "\n".join([*lines, r"\bottomrule", r"\end{tabular*}", ""])
+
+
+def count_ci(events, n, low, high):
+    return f"{events}/{n}, 95% CI {float(low):.1%}–{float(high):.1%}"
+
+
+def simulation_table_values(evidence, recovery_dir, identification, values):
+    """Known-truth diagnostics for B4: every world, the failed free-SVJD checks and the SVJDC recovery."""
+    sims = RESULTS / "btc_20261204/simulations"
+    summary = {row["world"]: row for row in read_csv(evidence.record(sims / "panel_summary.csv"), {"world", "repetitions"})}
+    checks = {(row["world"], row["check"]): row for row in read_csv(evidence.record(sims / "panel_checks.csv"), {
+        "world", "check", "passed", "repetitions", "valid_repetitions", "value", "rule"})}
+    recovery = {(row["world"], row["metric"]): row for row in read_csv(recovery_dir / "summary.csv", {
+        "world", "metric", "n", "events", "rate", "ci_low", "ci_high"}, allow_empty={"ci_low", "ci_high"})}
+    cir = {(row["n"], row["parameter"]): row for row in read_csv(evidence.record(sims / "cir_summary.csv"), {
+        "n", "parameter", "truth", "mean"})}
+
+    def event(world, metric):
+        row = summary[world]
+        return count_ci(int(numeric(row, f"{metric}_events")), int(numeric(row, f"{metric}_tested")),
+                        row[f"{metric}_lo_95"], row[f"{metric}_hi_95"])
+
+    def failed_free(world):
+        check = checks[world, "sqrt_jump_variance"]
+        verdict = "fail" if check["passed"] == "False" else "pass"
+        events = round(float(check["value"]) * int(check["valid_repetitions"]))
+        limit = re.search(r"at most (\d+%)", check["rule"])
+        return f"{events}/{check['valid_repetitions']} (limit {limit[1] + ': ' if limit else ''}{verdict})"
+
+    lam, delta, share = (recovery["J", metric] for metric in ("lambda_within_2se", "delta_within_2se",
+                                                               "jump_share_within_2se"))
+    values.update({
+        "sims.panels": summary["J"]["repetitions"], "sims.days": summary["J"]["n_days"],
+        "sims.J.reject_svc": event("J", "svc_empirical_p"),
+        "sims.SV.size": event("SV", "svc_empirical_p"),
+        "sims.SV.false_jump": event("SV", "jump_empirical_p"),
+        "sims.BS.smile": event("BS", "smile_iv_svjd"),
+        "sims.BS.free_jump": failed_free("BS"), "sims.SV.free_jump": failed_free("SV"),
+        "sims.cutoff": f"{values['us.sims.SV.constrained_cutoff']}",
+        "sims.svjdc.panels": lam["n"],
+        "sims.svjdc.lam": f"{lam['events']}/{lam['n']}", "sims.svjdc.delta": f"{delta['events']}/{delta['n']}",
+        "sims.svjdc.share": f"{share['events']}/{share['n']}",
+        "sims.svjdc.lam_median": f"{float(lam['median']):.3f}", "sims.svjdc.lam_truth": f"{float(lam['truth']):.2f}",
+        "cir.beta.104.mean": f"{float(cir[values['control.n_wednesdays'], 'beta']['mean']):.2f}",
+        "cir.beta.104.truth": f"{float(cir[values['control.n_wednesdays'], 'beta']['truth']):.1f}",
+    })
+    size = recovery["SV", "sv_vs_svjd_reject"]
+    failures = int(identification["size"]["sv_vs_svjd"]["requested"]) - int(size["n"])
+    values["us.sims.SV.lr_count"] = f"{size['events']}/{size['n']} valid, {failures} failed"
+    values["us.sims.SV.lr_ci"] = (f"{float(size['ci_low']):.1%}–{float(size['ci_high']):.1%} "
+                                  f"({float(size['ci_low_allow_missing']):.1%}–"
+                                  f"{float(size['ci_high_allow_missing']):.1%} with failures)")
+
+
 def readme_comparison(values, control, paper_ranking, paper_ratio, ratio, control_ratio, status, run_id):
     """Markdown 'paper versus us' block for README, from the same values as the slides."""
     def row(*cells):
         return "| " + " | ".join(str(cell) for cell in cells) + " |"
     jump = {"pending": "pending", "calibrated": f"p = {status.get('btc_jump_p')}",
-            "conditional_upper_bound": f"p ≤ {status.get('btc_jump_p_upper')}"}[status["btc_jump"]]
+            "conditional_upper_bound": f"conditional p ≤ {status.get('btc_jump_p_upper')}"}[status["btc_jump"]]
     lines = [
         row("Measure", "Bates, Deutsche mark", "BTC, available history", "BTC, original two-year control"),
         "|---|---|---|---|",
         row("Wednesdays with fitted prices", values["paper.wednesdays"], values["us.n_wednesdays"], control["us.n_wednesdays"]),
+        row("Wednesdays shared with the historical panel", "—", "—",
+            f"all {values['overlap.weeks']} ({values['overlap.trades']} of {values['overlap.history_trades']} "
+            f"historical trades, {values['overlap.share']})"),
         row("Option trades", values["paper.trades"], values["us.n_trades"], control["us.n_trades"]),
         row("In-sample model order", paper_ranking, values["us.lnL.ranking_text"], control["us.lnL.ranking_text"]),
         row("Volatility of variance, options / series", f"{values['paper.sv.options']} / {values['paper.sv.series']}",
             f"{values['us.sv.sigma_v_options']} / {values['us.sv.sigma_v_series']}",
             f"{control['us.sv.sigma_v_options']} / {control['us.sv.sigma_v_series']}"),
         row("Option-to-series ratio", f"{paper_ratio:.2f}", f"{ratio:.2f}", f"{control_ratio:.2f}"),
+        row("SV half-lives, months, options / series", values["history.paper.halflives"].replace(" and ", " / "),
+            values["history.sv.halflives"].replace(" and ", " / "), values["control.sv.halflives"].replace(" and ", " / ")),
         row("Equal volatility of variance", f"joint LR, p {values['paper.svc.p']}",
-            f"two-step Wald χ² {values['history.wald.sigma_v.chi2']}, p = {values['history.wald.sigma_v.p']}",
-            f"two-step Wald χ² {values['control.wald.sigma_v.chi2']}, p = {values['control.wald.sigma_v.p']}"),
+            f"two-step Wald χ² {values['history.wald.sigma_v.chi2']} (z = {values['history.wald.sigma_v.z']}), "
+            f"p {values['history.wald.sigma_v.pr']}",
+            f"two-step Wald χ² {values['control.wald.sigma_v.chi2']} (z = {values['control.wald.sigma_v.z']}), "
+            f"p {values['control.wald.sigma_v.pr']}"),
         row("Joint SVC restriction (R7)", f"p {values['paper.svc.p']}", "not calibrated",
-            f"LR {values['control.r7.lr']}, bootstrap p = {values['control.r7.p']}" if values["control.r7.available"]
-            else "not calibrated"),
+            f"LR {values['control.r7.lr']}, bootstrap p = {values['control.r7.p']} (floor {values['control.r7.floor']}; "
+            f"{values['control.r7.verdict']})" if values["control.r7.available"] else "not calibrated"),
         row("Jumps given the restriction (R9)", f"p {values['paper.r9.p']}", "not calibrated",
             f"LR {values['control.r9.lr']}, bootstrap p = {values['control.r9.p']}" if values["control.r9.available"]
             else "not calibrated"),
         row("Zero jump intensity in options", "rejected (joint test)", f"bootstrap under fitted SV, {jump}", "not run"),
-        row("No jumps in weekly futures returns", f"p = {values['paper.t6.p_no_jumps']}",
-            f"LR {values['history.t6.lr']}, p ≤ {values['history.t6.p']} ({values['history.t6.weeks']} weeks)", "not run"),
+        row("No jumps in weekly futures returns", f"p = {values['paper.t6.p_no_jumps_svjd']} (SVJD variance), "
+            f"{values['paper.t6.p_no_jumps']} (SVJDC)",
+            f"LR {values['history.t6.lr']}, p ≤ {values['history.t6.p']} ({values['history.t6.weeks']} weeks, "
+            f"{values['history.t6.period']})", "not run"),
+        row("Option variance informative in weekly returns (cv1 = 0)",
+            f"cv1 = {values['paper.t6.cv1']}, p = {values['paper.t6.p_no_info']}",
+            f"fitted cv1 = {values['history.t6.cv1']}: LR {values['history.t6.r13.lr']}, p = {values['history.t6.r13.p']}; "
+            f"the weekly test is effectively constant-variance", "not run"),
+        row("SVJD residual SD", values["paper.residual_ticks"] + " (NL-GLS)", values["history.residual_sd"], "—"),
+        row("Half-year parameter stability", f"rejected, p {load_yaml(ROOT / 'src/paper_numbers.yaml')['table4']['stability_test_p'].split(' (')[0]}",
+            f"registered test incomplete; {values['history.stab.k']} complete halves {values['history.stab.periods']}: "
+            f"σv {values['history.stab.sigma_v']}, β* {values['history.stab.beta']}", "shares those halves"),
         row("Excess kurtosis of weekly returns, all / without largest week",
             f"{values['paper.t7.kurt_all']} / {values['paper.t7.kurt_ex']}", f"{values['us.t7.kurt_all']} / {values['us.t7.kurt_ex']}", "—"),
         row("Table 1 Fourier prices", "published", f"{values['history.table1.n']}/25 within {values['us.table1.maxdiff']} cents", "same code"),
     ]
     notes = [
         "Why the numbers differ: BTC options are European and coin-settled, while Bates used American PHLX options on the mark; "
-        "bitcoin variance is far higher and more persistent; we fit by concentrated NL-OLS where Bates used NL-GLS; "
+        "bitcoin variance is far higher, and its persistence is imprecisely estimated and depends on the sample "
+        f"(SV half-lives {values['history.sv.halflives']} months historically, {values['control.sv.halflives']} on the "
+        "two-year control); we fit by concentrated NL-OLS where Bates used NL-GLS; "
         "the main fit uses quarterly expiries, while the maturity study (U1) uses every listed expiry instead of two bins; "
         "and forwards come from the index and dated futures within the same Wednesday window. The qualitative result reproduces: options need a far more volatile variance than "
-        "their own weekly series shows, and a weekly return series cannot detect option-sized jumps.",
+        f"their own weekly series shows. Neither weekly futures series rejects no jumps (DM p = {values['paper.t6.p_no_jumps']}, "
+        f"BTC p ≤ {values['history.t6.p']}). A simulation of the fixed-mark, known-variance test at Bates's DM parameters "
+        f"gives {values['history.power.104']} power at 104 weeks and {values['history.power.385']} at "
+        f"{values['paper.t6.n']}, Bates's sample length, an upper bound; power at BTC variance and jump scale was not "
+        "simulated. The two-year control shares all its Wednesdays with the historical panel, so it is a sensitivity "
+        "check, not independent confirmation.",
         "",
-        f"Jump size is not reported: constrained recovery failed in known-truth simulations. "
+        "Main deviations (details and dates in DEVIATIONS.md):",
+        "",
+        "- The historical panel reports the two-step Wald test of equal volatility of variance; the joint R7 and R9 "
+        "tests are calibrated only on the two-year control.",
+        "- Estimation is concentrated NL-OLS (NL-GLS and IV weights are robustness fits on the control, slide B7).",
+        "- The forward is the Deribit index times the median futures basis; three alternative forwards are reported (B6, B6c).",
+        "- BTC jump size is not reported, because the constrained model fails the known-truth size check.",
+        "- The BTC jump-presence bound and the R7 calibration were completed after the compute servers were released; "
+        "the jump bound is conditional on the unrun stock reducer.",
+        "- Post-hoc additions after the data: the half-year Wald on complete halves, the U1 band t-statistics, the panel "
+        "overlap count and the U2 date ranges.",
+        "",
+        f"{values['us.jump.size_sentence']} "
         f"{values['control.r7.sentence']} {values['control.r9.sentence']} See DEVIATIONS.md. "
-        f"[Server comparison R1–R11, Russian notes](results/{run_id}/paper_vs_us.md) · [Defense slides](results/{run_id}/defense/Paper8_Defense.pdf) "
-        f"· [Speaker notes](results/{run_id}/defense/SPEECH_EN.md)",
+        f"[Original server comparison, Russian, 4 December (R7, R9 and R12–R14 were completed later and appear above)]"
+        f"(results/{run_id}/paper_vs_us.md) · [Defense slides](results/{run_id}/defense/Paper8_Defense.pdf) "
+        f"· [Speaker notes](results/{run_id}/defense/SPEECH_EN.md) · [Q&A](results/{run_id}/defense/QA_EN.md)",
     ]
     return "\n".join([*lines, "", *notes])
 
@@ -804,8 +1194,47 @@ def build(main_id, control_id, output, bound_dir=None, *, canonical_speech=False
         "history.control.ratio": f"{control_ratio:.2f}",
         "history.sv.halflives": f"{numeric(sv['half_life_months'], 'options'):.2f} and {numeric(sv['half_life_months'], 'series'):.2f}",
         "history.paper.halflives": f"{values['paper.sv.options_half_life']} and {values['paper.sv.series_half_life']}",
-        "us.cv1.p": "Pending",
+        "control.n_trades": control["us.n_trades"], "control.n_wednesdays": control["us.n_wednesdays"],
+        "control.sv.halflives": (f"{numeric(control_sv['half_life_months'], 'options'):.2f} and "
+                                 f"{numeric(control_sv['half_life_months'], 'series'):.2f}"),
+        "history.sv.beta_star": f"{float(fits['SV']['beta_star']):.3f}",
+        "history.sv.beta_star_se": f"{float(fits['SV']['beta_star_se_bootstrap']):.3f}",
     })
+    paths = [float(row["variance"]) for row in read_csv(
+        evidence.record(history_dir / "variance_paths.csv", history["outputs"]["variance_paths.csv"]),
+        {"model", "date", "variance"}) if row["model"] == "SV"]
+    longrun = float(fits["SV"]["alpha"]) / float(fits["SV"]["beta_star"])
+    values["history.sv.longrun"] = f"{longrun:.2f}"
+    values["history.sv.longrun_multiple"] = f"{longrun / (sum(paths) / len(paths)):.1f}"
+    overlap = panel_overlap(
+        read_csv(evidence.record(history_dir / "panel_coverage.csv", history["outputs"]["panel_coverage.csv"]),
+                 {"date", "n_retained"}),
+        read_csv(control_dir / "panel_coverage.csv", {"date", "n_retained"}))
+    if (overlap["history_weeks"] != int(raw["us.n_wednesdays"]) or overlap["history_trades"] != int(raw["us.n_trades"])
+            or overlap["control_only_weeks"]):
+        raise ValueError("Panel coverage does not reproduce the fitted panels")
+    values.update({
+        "overlap.weeks": f"{overlap['shared_weeks']}", "overlap.total": f"{overlap['history_weeks']}",
+        "overlap.trades": f"{overlap['shared_trades']:,}", "overlap.history_trades": f"{overlap['history_trades']:,}",
+        "overlap.share": f"{overlap['shared_trades'] / overlap['history_trades']:.1%}",
+        "overlap.other": f"{overlap['history_weeks'] - overlap['shared_weeks']}",
+        "overlap.sentence": (
+            f"The two-year control is not an independent sample: all {overlap['shared_weeks']} of its Wednesdays are "
+            f"among the historical {overlap['history_weeks']}, carrying {overlap['shared_trades']:,} of "
+            f"{overlap['history_trades']:,} historical trades "
+            f"({overlap['shared_trades'] / overlap['history_trades']:.1%})."),
+    })
+    paper_numbers = load_yaml(ROOT / "src/paper_numbers.yaml")
+    svjd2 = paper_numbers["table2"]["SVJD"]
+    printed_share = svjd2["sqrt_vjump"] ** 2 / (svjd2["sqrt_vjump"] ** 2 + svjd2["sqrt_alpha_over_beta"] ** 2)
+    shares = sorted((float(values["paper.free_jump_share"].rstrip("%")), 100 * printed_share))
+    values["paper.free_jump_share"] = f"about {math.floor(shares[0])}–{math.ceil(shares[1] - 1e-9)}%"
+    ticks = paper_numbers["table3"]["conditional_sd_range_pct"]
+    per_tick = [float(x) for x in re.findall(r"(\d+(?:\.\d+)?) to (\d+(?:\.\d+)?) price ticks",
+                                              paper_numbers["table3"]["note"])[0]]
+    reference = float(re.search(r"Values of \.(\d+)%", paper_numbers["table3"]["note"])[1]) / 100
+    values["paper.residual_ticks"] = (f"about {math.floor(ticks[0] / reference * per_tick[0])}–"
+                                      f"{math.ceil(ticks[1] / reference * per_tick[1])} ticks")
     fits_diff = (numeric(fits["SV"], "lnL") - numeric(fits["DVJD"], "lnL"))
     reduction = 1 - numeric(fits["SVJD"], "sse") / numeric(fits["SV"], "sse")
     control_reduction = 1 - numeric(control_fits["SVJD"], "sse") / numeric(control_fits["SV"], "sse")
@@ -815,22 +1244,35 @@ def build(main_id, control_id, output, bound_dir=None, *, canonical_speech=False
                   if row["period"] != "full_sample" and row["model"] == "SV"]
     small = sum(row["status"] == "insufficient_sample" for row in half_years)
     statuses = rows(history_dir / "table4_stability.csv", "model", {"status"})
-    if statuses["SV"]["status"] == "incomplete_halves":
-        values["history.stability"] = (f"Historical half-year stability tests are incomplete. "
-                                       f"{small} of {len(half_years)} SV subperiods are too sparse")
-    else:
-        values["history.stability"] = f"Historical half-year stability test status is {statuses['SV']['status']}"
+    stability = {parameter: half_year_wald(half_years, parameter) for parameter in ("sigma_v", "beta_star")}
+    full = [row["period"] for row in half_years if row["period"] in stability["sigma_v"]["periods"]]
+    for parameter, tag in (("sigma_v", "sigma_v"), ("beta_star", "beta")):
+        test = stability[parameter]
+        values[f"history.stab.{tag}"] = f"χ²({test['df']}) = {test['chi2']:.1f}, p {p_relation(test['p'])}"
+        values[f"history.stab.{tag}.chi2"] = f"{test['chi2']:.1f}"
+        values[f"history.stab.{tag}.p"] = p_relation(test["p"])
+        values[f"history.stab.{tag}.range"] = f"{min(test['estimates']):.2f}–{max(test['estimates']):.2f}"
+    values["history.stab.df"] = f"{stability['sigma_v']['df']}"
+    values["history.stab.periods"] = f"{full[0]} to {full[-1]}"
+    values["history.stab.k"] = f"{len(full)}"
+    values["history.stability"] = (
+        f"The registered half-year test is incomplete ({small} of {len(half_years)} SV halves too sparse). "
+        f"On the {len(full)} complete interior halves {full[0]}–{full[-1]} a diagonal Wald test rejects equal SV "
+        f"σv ({values['history.stab.sigma_v']}) and β* ({values['history.stab.beta']})")
+    if statuses["SV"]["status"] != "incomplete_halves":
+        values["history.stability"] += f"; registered test status {statuses['SV']['status']}"
     paper = {row["id"]: row for row in read_comparisons(history_dir)}
     values["history.residual_sd"] = paper["R10"]["ours"].split(";")[0].replace("тиков", "ticks")
     forward_table = forward_point_values(evidence, history_dir, values)
 
     recovery_dir = RESULTS / "constrained_recovery"
     record = evidence.json(recovery_dir / "run_manifest.json")
-    evidence.outputs(recovery_dir, record, "identification.json", "frequency_size.csv", key="output_sha256")
+    evidence.outputs(recovery_dir, record, "identification.json", "frequency_size.csv", "summary.csv", key="output_sha256")
     recovery = evidence.json(recovery_dir / "identification.json")
     if recovery["config_sha256"] != sha256(COMPARISON) or record["config_sha256"] != sha256(COMPARISON):
         raise ValueError("Known-design recovery must refer to the original two-year configuration")
     values.update(null_simulation_values(RESULTS, comparison_config, recovery))
+    simulation_table_values(evidence, recovery_dir, recovery, values)
     status = inference(evidence, history_dir, config, values, raw, recovery, bound_dir, float(fits["SV"]["lnL"]))
 
     sources = upgrade_values(evidence, history_dir, history, values)
@@ -855,26 +1297,32 @@ def build(main_id, control_id, output, bound_dir=None, *, canonical_speech=False
     if len(prices) != 25 or any(row["within_tolerance"].lower() != "true" for row in prices):
         raise ValueError("The Table 1 Fourier benchmark must pass all 25 prices")
     values["history.table1.n"] = len(prices)
+    values["paper.table1.american"] = f"{sum(len(row['p_approx']) + len(row['p_fd']) for row in paper_numbers['table1']['rows'])}"
     benchmark, values["us.table1.maxdiff"] = pricing_table(pricing.parent)
 
-    comparison_table = table(("Measure", "Bates DM options", "Historical BTC"), [
+    comparison_table = table(("Measure", "Bates DM options", "Historical BTC"), widths=r"p{0.25\linewidth}p{0.27\linewidth}X", data=[
         ("Pseudo-likelihood ranking", paper["R3"]["paper"], values["us.lnL.ranking_text"]),
-        ("SV volatility of variance", "0.285 options / 0.140 series",
+        ("SV volatility of variance", f"{values['paper.sv.options']} options / {values['paper.sv.series']} series",
          f"{values['us.sv.sigma_v_options']} options / {values['us.sv.sigma_v_series']} series"),
         ("Option-to-series ratio", f"{values['paper.sv.ratio']:.2f}×", f"{ratio:.2f}×"),
-        ("SV half-lives (months)", values["history.paper.halflives"], values["history.sv.halflives"]),
+        ("SV half-lives (months)", values["history.paper.halflives"],
+         f"{values['history.sv.halflives']}; control {values['control.sv.halflives']}"),
         ("Equal volatility of variance", f"Joint LR, p {values['paper.svc.p']}",
-         f"Two-step Wald χ² {values['history.wald.sigma_v.chi2']}, p = {values['history.wald.sigma_v.p']}"),
+         f"Wald χ² {values['history.wald.sigma_v.chi2']}, z = {values['history.wald.sigma_v.z']}, "
+         f"p {values['history.wald.sigma_v.pr']}"),
         *([("Joint SVC restriction", f"p {values['paper.svc.p']}", values["us.lr.svc.p"])]
           if values["us.lr.svc.p"] != "pending" else []),
         *([("Joint SVC restriction", f"p {values['paper.svc.p']}",
-            f"Two-year control: LR {values['control.r7.lr']}, p = {values['control.r7.p']}")]
+            f"Control: LR {values['control.r7.lr']}, p = {values['control.r7.p']} (floor; preset "
+            f"{values['control.r7.threshold']} not met)")]
           if values["control.r7.available"] and values["us.lr.svc.p"] == "pending" else []),
         *([("Jumps given the restriction", f"p {values['paper.r9.p']}",
-            f"Two-year control: LR {values['control.r9.lr']}, p = {values['control.r9.p']}")]
+            f"Control: LR {values['control.r9.lr']}, p = {values['control.r9.p']}")]
           if values["control.r9.available"] else []),
-        ("No jumps, weekly futures", f"p = {values['paper.t6.p_no_jumps']}",
-         f"LR {values['history.t6.lr']}, p ≤ {values['history.t6.p']}"),
+        ("No jumps, weekly futures", f"p = {values['paper.t6.p_no_jumps_svjd']} (SVJD), {values['paper.t6.p_no_jumps']} (SVJDC)",
+         f"LR {values['history.t6.lr']}, p ≤ {values['history.t6.p']} ({values['history.t6.weeks']} weeks)"),
+        ("Option variance informative", f"cv1 = {values['paper.t6.cv1']}; cv1 = 0: p = {values['paper.t6.p_no_info']}",
+         f"cv1 = {values['history.t6.cv1']}; LR {values['history.t6.r13.lr']}, p = {values['history.t6.r13.p']}"),
         ("Separate BTC presence test", "See Bates's joint test", {
             "pending": "Pending", "calibrated": f"p = {status.get('btc_jump_p')}",
             "conditional_upper_bound": f"Conditional p ≤ {status.get('btc_jump_p_upper')}",
@@ -882,14 +1330,17 @@ def build(main_id, control_id, output, bound_dir=None, *, canonical_speech=False
     ])
     control_table = table(("Measure", "Historical BTC", "Original two-year BTC"), [
         ("Market fit", values["history.panel"].split(", " + values["us.period"])[0], values["history.control.panel"]),
+        ("Shared Wednesdays", f"{values['overlap.weeks']} of {values['overlap.total']} "
+                              f"({values['overlap.trades']} trades, {values['overlap.share']})",
+         f"all {values['overlap.weeks']}"),
         ("Initial ATM scale", f"{values['history.atm']} from {values['history.atm.n']} trades",
          f"{values['history.control.atm']} from {values['history.control.atm.n']} trades"),
         ("Model fit order", values["us.lnL.ranking_text"], control["us.lnL.ranking_text"]),
         ("SV volatility-of-variance ratio", f"{ratio:.2f}×", f"{control_ratio:.2f}×"),
-        ("SV half-lives (months)", values["history.sv.halflives"],
-         f"{numeric(control_sv['half_life_months'], 'options'):.2f} and {numeric(control_sv['half_life_months'], 'series'):.2f}"),
+        ("SV half-lives (months)", values["history.sv.halflives"], values["control.sv.halflives"]),
         ("SVJD SSE improvement over SV", f"{reduction:.2%}", f"{control_reduction:.2%}"),
     ])
+    table2_table = table2_backup(history_dir / "table2.csv", paper_numbers["table2"], values)
 
     robustness_table = spec_table(evidence, control_dir, values)
     u3_table = estimator_table(evidence, control_dir, values)
@@ -897,10 +1348,10 @@ def build(main_id, control_id, output, bound_dir=None, *, canonical_speech=False
     readme_block = readme_comparison(values, control, paper["R3"]["paper"], float(values["paper.sv.ratio"]), ratio,
                                      control_ratio, status, history_dir.name)
     template = evidence.record(ROOT / "slides/deck.tex")
+    values.setdefault("paper.sv.ratio_text", f"{float(values['paper.sv.ratio']):.2f}")
     speech = evidence.record(SPEECH).read_text(encoding="utf-8")
     missing_values(PLACEHOLDER.findall(speech), values)
     speech = PLACEHOLDER.sub(lambda match: str(values[match[1]]), speech).replace(" · \n", "\n")
-    values.setdefault("paper.sv.ratio_text", f"{float(values['paper.sv.ratio']):.2f}")
     qa = evidence.record(QA).read_text(encoding="utf-8")
     missing_values(PLACEHOLDER.findall(qa), values)
     qa = PLACEHOLDER.sub(lambda match: str(values[match[1]]), qa)
@@ -924,7 +1375,7 @@ def build(main_id, control_id, output, bound_dir=None, *, canonical_speech=False
         for filename, content in (("table1", benchmark), ("replication_table", comparison_table),
                                   ("history_comparison", control_table), ("history_forward", forward_table),
                                   ("robustness_specs", robustness_table), ("estimators", u3_table),
-                                  ("r7_forwards", r7_table)):
+                                  ("r7_forwards", r7_table), ("table2", table2_table)):
             (gen / f"{filename}.tex").write_text(content, encoding="utf-8")
         shutil.copyfile(template, slides / "deck.tex")
         pdf = slides / "Paper8_Defense.pdf"

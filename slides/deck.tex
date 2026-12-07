@@ -75,9 +75,9 @@ A single jump has a larger effect on the return distribution over a short horizo
 
 \par\medskip
 \begin{block}{Claim and weakest step}
-Bates claims the mark smile reflects fear of rare large jumps rather than volatile volatility: SV fits it only with a volatility of variance twice the weekly series. The weakest steps are two maturity bins and a futures series with little power. We test both on bitcoin options with dozens of maturities.
+Bates claims the mark smile reflects fear of rare large jumps rather than volatile volatility: SV fits it only with a volatility of variance twice the weekly series. The weakest steps are two maturity bins and a weekly futures test that does not confirm the jumps ($p$ = \V{paper.t6.p_no_jumps}), although with known variance it would detect them \V{history.power.385} of the time at his \V{paper.t6.n} weeks. We test the first with dozens of bitcoin maturities (U1) and the second with a power simulation (U4).
 \end{block}
-\source{Black--Scholes (1973) $\to$ Merton (1976) jumps $\to$ Heston (1993) SV $\to$ \textbf{Bates (1996) both} $\to$ Bakshi--Cao--Chen (1997) price and hedge $\to$ Pan (2002) jump premia.}
+\source{Black--Scholes (1973) $\to$ Merton (1976) jumps $\to$ Heston (1993) SV $\to$ \textbf{Bates (1996) both} $\to$ Bakshi--Cao--Chen (1997) price and hedge $\to$ Duffie--Pan--Singleton (2000) affine $\to$ Pan (2002) jump premia $\to$ Broadie--Chernov--Johannes (2007).}
 
 \end{frame}
 \else
@@ -127,7 +127,7 @@ Can the estimated variance series move as much as the volatility-of-variance par
 \end{block}
 \begin{block}{Independent checks}
 \ifdefined\historicalcontext
-All \V{history.table1.n} published prices reproduced within \V{us.table1.maxdiff} cents. BTC uses weekly nonlinear least squares. Bates uses nonlinear generalized least squares.
+All \V{history.table1.n} European (Fourier) prices of Table 1 reproduced within \V{us.table1.maxdiff} cents; the \V{paper.table1.american} American prices are not attempted. BTC uses weekly nonlinear least squares. Bates uses nonlinear generalized least squares.
 \else
 Maximum Table 1 error \V{us.table1.maxdiff} cents. In simulated data, SVC rejection rates were \V{us.sims.J.reject_svc} with jumps and \V{us.sims.SV.size} under stochastic volatility alone.
 \fi
@@ -155,7 +155,7 @@ Free SVJD assigns \V{paper.free_jump_share} of long-run variance to jumps, with 
 \plot[0.43]{variance}
 \ifdefined\historicalcontext
 {\small \V{history.panel}.\par
-Option-to-series volatility-of-variance ratio \textbf{\V{us.sv.ratio}}. Equal $\sigma_v$: Wald $\chi^2_1$ = \V{history.wald.sigma_v.chi2}, $p$ = \V{history.wald.sigma_v.p}.\par
+Option-to-series volatility-of-variance ratio \textbf{\V{us.sv.ratio}}. Equal $\sigma_v$: Wald $\chi^2_1$ = \V{history.wald.sigma_v.chi2} ($z$ = \V{history.wald.sigma_v.z}, SE from \V{history.wald.draws} week-block draws), $p$ \V{history.wald.sigma_v.pr}.\par
 \V{us.jump.test_sentence}\par}
 \source{\V{history.archive} Variance divided by its sample mean. Bates, Figure 3, digitized from the scan.}
 \else
@@ -168,36 +168,41 @@ Option-to-series volatility-of-variance ratio \textbf{\V{us.sv.ratio}}. Equal $\
 
 \speaker{8}
 \begin{frame}{Evidence side by side}
-\noindent{\small\input{gen/replication_table.tex}}
 \ifdefined\historicalcontext
-\par\medskip{\small \V{history.forward.headline} \V{spec.sentence}}
-\source{Bates, Tables 2 and 5. BTC panel pseudo-likelihood ranks in-sample fit. See B5 for the two-year control.}
+\noindent{\footnotesize\renewcommand{\arraystretch}{1.05}\input{gen/replication_table.tex}}
+\par\smallskip{\scriptsize BTC column: historical panel, index $\times$ basis forward. \V{history.forward.headline} Own-support ratios \V{history.forward.own_ratios}; the \V{history.forward.weakest} \V{history.forward.weakest_ratio} comes with its wider \V{history.forward.weakest_weeks}-week sample (B6). \V{spec.sentence}}
+\source{Bates, Tables 2, 5, 6. Control: two-year panel sharing \V{overlap.weeks} of \V{overlap.total} Wednesdays (B5); its R7 $p$ is the floor set by failed draws.}
 \else
+\noindent{\small\input{gen/replication_table.tex}}
 \source{Run \V{run.id}, paper\_vs\_us\_complete.csv.}
 \fi
 \end{frame}
 
 \speaker{9}
 \begin{frame}{Can a weekly time series see the jumps?}
+\ifdefined\historicalcontext
+\frametitle{Can a weekly time series see the jumps? (U4)}
+\fi
 \begin{columns}[c,onlytextwidth]
-\column{0.35\textwidth}
-\textbf{Excess kurtosis}\par\medskip
-DM \V{paper.t7.kurt_all} to \V{paper.t7.kurt_ex}\par
-BTC \V{us.t7.kurt_all} to \V{us.t7.kurt_ex}\par\medskip
+\column{0.42\textwidth}
+\textbf{Excess kurtosis}\par\smallskip
+DM \V{paper.t7.kurt_all} to \V{paper.t7.kurt_ex}; BTC \V{us.t7.kurt_all} to \V{us.t7.kurt_ex}\par\medskip
 \ifdefined\historicalcontext
 {\small Full sample, then without the largest week.}\par\medskip
 \textbf{No-jump test} given option variance\par
-DM $p$ = \V{paper.t6.p_no_jumps}\par
-BTC LR \V{history.t6.lr}, $p \le$ \V{history.t6.p}\par\medskip
-Power for Bates-scale jumps: \V{history.power.104} at 104 weeks, \V{history.power.385} at 385.
+DM $p$ = \V{paper.t6.p_no_jumps_svjd} (SVJD), \V{paper.t6.p_no_jumps} (SVJDC)\par
+BTC LR \V{history.t6.lr}, $p \le$ \V{history.t6.p}\par\smallskip
+{\small BTC fit gives option variance zero weight ($c_{v1}$ = \V{history.t6.cv1}; Bates \V{paper.t6.cv1}), so it is in effect a constant-variance test.}\par\medskip
+\textbf{Power}, Bates-scale jumps, known variance: \V{history.power.104} at 104 weeks, \V{history.power.385} at \V{paper.t6.n}.
 \else
 Each pair shows the full sample and the sample without the largest week.
 \fi
-\column{0.65\textwidth}
-\plot{power}
+\column{0.56\textwidth}
+\plot[0.52]{power}
 \end{columns}
 \ifdefined\historicalcontext
-\source{Bates, Tables 6--7. BTC: \V{history.t6.weeks} weeks, bootstrap \V{history.t6.draws} draws, failures counted against the null. Power simulation uses the paper's jump sizes and known variance.}
+\par\smallskip{\small\textbf{At Bates's \V{paper.t6.n} weeks the test has power \V{history.power.385}:} his $p$ = \V{paper.t6.p_no_jumps} points to fewer physical jumps than options imply ($\lambda<\lambda^*$), not only to low power. Two years give \V{history.power.104}.}
+\source{Bates, Tables 6--7. BTC: \V{history.t6.weeks} weeks, \V{history.t6.period}; bootstrap \V{history.t6.draws} draws, failures counted against the null; $c_{v1}=0$: LR \V{history.t6.r13.lr}, $p$ = \V{history.t6.r13.p}. Power: paper's jump sizes as fixed marks, known variance (an upper bound).}
 \else
 \source{Bates, Table 7, and run \V{run.id}. The power simulation uses the paper's jump sizes and known variance dynamics.}
 \fi
@@ -206,10 +211,11 @@ Each pair shows the full sample and the sample without the largest week.
 \speaker{10}
 \begin{frame}{Which maturity profile does bitcoin show?}
 \ifdefined\historicalcontext
-\plot[0.59]{maturity}
-On identical strike support, \textbf{\V{history.u1.short_result}}.\par
+\frametitle{Which maturity profile does bitcoin show? (U1)}
+\plot[0.56]{maturity}
+On identical strike support, \V{history.u1.short_result}.\par
 \V{history.u1.long_result}
-\source{\V{history.u1.coverage}. Strike truncation and convexity affect the shortest maturities.}
+\source{\V{history.u1.coverage}; descriptive profile. \V{history.u1.t_note}. Strike truncation and convexity affect the shortest maturities.}
 \else
 \plot{maturity}
 Closest fitted model \textbf{\V{us.u1.closer_model}}. Profile errors \V{us.u1.err_best} and \V{us.u1.err_other}.
@@ -220,10 +226,11 @@ Closest fitted model \textbf{\V{us.u1.closer_model}}. Profile errors \V{us.u1.er
 \speaker{11}
 \begin{frame}{Which model prices best and which hedges best?}
 \ifdefined\historicalcontext
-\plot[0.53]{hedge}
-\textbf{\V{us.u2.best_price_model}} has the lowest conditional price RMSE. \textbf{\V{us.u2.best_hedge_model}} has the lowest gross hedge P\&L SD.\par
+\frametitle{Which model prices best and which hedges best? (U2)}
+\plot[0.5]{hedge}
+\textbf{\V{us.u2.best_price_model}} has the lowest conditional price RMSE. \textbf{\V{us.u2.best_hedge_model}} has the lowest gross hedge P\&L SD, but the three hedge SDs lie within \V{history.u2.hedge_gap}.\par
 {\small Every delta hedge removes at least \V{history.u2.hedge_cut} of the P\&L SD. The rest includes jump risk that futures cannot hedge.}\par
-\source{\V{history.u2.coverage}. Forecasts condition on the next forward. Hedge uses archived trades before costs.}
+\source{\V{history.u2.coverage}. Descriptive ranks, no significance test; weeks and strikes are correlated. Forecasts condition on the next forward. Hedge uses archived trades before costs.}
 \else
 \plot{hedge}
 Best pricing model \textbf{\V{us.u2.best_price_model}}. Smallest hedge error \textbf{\V{us.u2.best_hedge_model}}.
@@ -241,9 +248,9 @@ Best pricing model \textbf{\V{us.u2.best_price_model}}. Smallest hedge error \te
 \textbf{Weak steps in the paper}
 \begin{itemize}
 \item Two maturity bins identify SV against jumps. Our U1 uses six bands up to one year.
-\item Frequency and size trade off: free SVJD \V{paper.free_jump_frequency}/yr with $\delta$ \V{paper.free_jump_size}, restricted \V{paper.jumps.frequency}/yr with \V{paper.jumps.size}. On BTC the estimator alone moves $\lambda^*$ from \V{u3.lam.min} to \V{u3.lam.max}/yr (B7).
+\item Frequency and size trade off: free SVJD \V{paper.free_jump_frequency}/yr with $\delta$ \V{paper.free_jump_size}, restricted \V{paper.jumps.frequency}/yr with \V{paper.jumps.size}. On the BTC control the estimator alone moves $\lambda^*$ from \V{u3.lam.min} to \V{u3.lam.max}/yr, \V{u3.lam.bound_short} with $\sigma_v$ at its bound (B7).
 \item $\lambda^*$ is risk-neutral. One Plaza week, a scheduled G5 meeting, cannot separate a jump premium from a peso problem.
-\item $\lambda^*=0$ lies on the boundary and trade errors are correlated, so $\chi^2$ and $p<10^{-16}$ overstate precision.
+\item $\lambda^*=0$ lies on the boundary and trade errors are correlated, so $\chi^2$ and $p<10^{-16}$ overstate precision. We quote our own normal-tail $p$ only as $<0.001$.
 \end{itemize}
 \column{0.43\textwidth}
 \textbf{Missing baselines, limits}
@@ -253,7 +260,7 @@ Best pricing model \textbf{\V{us.u2.best_price_model}}. Smallest hedge error \te
 \item A currency result. Bitcoin is a third asset class; the S\&P 500 needs its own test.
 \end{itemize}
 \end{columns}\par\medskip
-\textbf{Our position.} Both mechanisms: SV alone needs $\sigma_v$ \V{us.sv.ratio}$\times$ the series value, and BTC options reject zero jumps. Neither the options nor the weekly series pin down the jump size.}
+\textbf{Our position.} Both mechanisms: SV alone needs $\sigma_v$ \V{us.sv.ratio}$\times$ the series value, and BTC options reject zero jumps (conditional bound). Neither the options nor the weekly series pin down the jump size.}
 \source{Bates, Tables 2, 4, 5 and 7; footnote 17. Lecture 4: do not carry the kurtosis result to index options.}
 
 \end{frame}
@@ -282,21 +289,22 @@ Two maturity bins limit the comparison across horizons. One scheduled Plaza week
 \ifdefined\historicalcontext
 \begin{frame}{Could this be overfitted?}
 
-{\small
-\begin{tabularx}{\linewidth}{@{}p{0.36\linewidth}X@{}}
+{\small\renewcommand{\arraystretch}{1.08}
+\begin{tabularx}{\linewidth}{@{}p{0.29\linewidth}X@{}}
 \toprule
 Risk & Bates's check / our check \\
 \midrule
-Nested models always raise in-sample fit & Bates: nested LR tests. Us: one-week-ahead prices, RMSE BS / SV / SVJD \V{history.u2.prices} ticks \\
+Nested models raise in-sample fit & Bates: nested LR tests. Us: one-week-ahead RMSE BS / SV / SVJD \V{history.u2.prices} ticks (descriptive) \\
 LR at the boundary $\lambda^*=0$ & Null simulated from BTC-fitted SV: \V{us.jump.null_summary} \\
-False jumps when there are none & False rejections in known-truth SV panels: \V{us.sims.SV.lr_count}; 95\% CI \V{us.sims.SV.lr_ci} \\
+False jumps when there are none & Known-truth SV panels: \V{us.sims.SV.lr_count}; 95\% CI \V{us.sims.SV.lr_ci} \\
 Jump size fitted to noise & Known-truth SV: SVJDC jump size above cutoff in \V{us.sims.SV.constrained_count}; no BTC size reported \\
+Parameters at bounds & Historical SVJD $\beta^*$ at its lower bound \V{table2.svjd_beta} (B5a); null refits share the bounds \\
 \V{us.n_trades} trades with correlated errors & Bootstrap by whole weeks, \V{history.wald.draws} draws, for SEs and the Wald test \\
-Specification search & Bates: time series as outside check. Us: design frozen before BTC fits, every change dated in DEVIATIONS \\
-Unstable parameters & Bates: Table 4 subsamples. Us: half-year halves too sparse early on; two calendars agree \\
+Specification search & Design frozen before BTC fits; changes dated in DEVIATIONS; specifications listed in README \\
+Unstable parameters & Bates: Table 4. Us: \V{history.stab.k} full halves reject equal $\sigma_v$ ($p$ \V{history.stab.sigma_v.p}) and $\beta^*$ ($p$ \V{history.stab.beta.p}); the control shares \V{overlap.weeks} of \V{overlap.total} weeks, yet its half-lives differ (B5) \\
 \bottomrule
 \end{tabularx}}
-\source{Simulations: original 104-Wednesday design. Bootstrap and U2: historical BTC panel.}
+\source{Simulations: original \V{sims.days}-Wednesday design. Bootstrap, halves, U2 (\V{history.u2.period}): historical-run fit. Jump null: conditional bound (DEVIATIONS).}
 
 \end{frame}
 \else
@@ -360,6 +368,23 @@ SVJDC fits with $\sqrt{V_{\mathrm{jump}}}>$ \V{us.sims.SV.constrained_cutoff} & 
 
 \appendix
 \renewcommand{\currentspeaker}{}
+\ifdefined\historicalcontext
+\begin{frame}{B1. Pricing by Fourier inversion}
+\begin{itemize}
+\item Characteristic function of log price combines stochastic variance and compound Poisson jumps.
+\item Gil--Pelaez inversion yields the two probabilities in the European option payoff.
+\item One Fourier grid per variance estimate and maturity serves the full strike vector.
+\end{itemize}
+\[
+\phi(u)=\exp\!\Big\{iu\,bT + C(u,T) + D(u,T)\,V + \lambda^*T\big[(1+\bar k^*)^{iu}e^{\delta^2 iu(iu-1)/2}-1\big] - iu\,\lambda^*\bar k^*T\Big\}
+\]
+\[
+P_j = \tfrac12 + \tfrac1\pi\int_0^\infty \mathrm{Re}\Big[\frac{e^{-iu\ln(X/S_0)}\,\phi_j(u)}{iu}\Big]\,\mathrm du
+\]
+{\small $\phi$ is the characteristic function of $\ln(S_T/S_0)$; $C$, $D$ are the affine (Heston-type) coefficients in $\alpha$, $\beta^*$, $\sigma_v$, $\rho$. $\phi_2=\phi$, $\phi_1(u)=\phi(u-i)/\phi(-i)$.}
+\source{Bates, equations (8)--(15) and Appendix.}
+\end{frame}
+\else
 \begin{frame}{Pricing by Fourier inversion}
 \begin{itemize}
 \item Characteristic function of log price combines stochastic variance and compound Poisson jumps.
@@ -368,8 +393,12 @@ SVJDC fits with $\sqrt{V_{\mathrm{jump}}}>$ \V{us.sims.SV.constrained_cutoff} & 
 \end{itemize}
 \source{Bates, equations (8)--(15) and Appendix.}
 \end{frame}
+\fi
 
 \begin{frame}{Table 1 benchmark}
+\ifdefined\historicalcontext
+\frametitle{B2. Table 1 benchmark}
+\fi
 Each cell gives the published European put price and our Fourier price, in cents per DM. Columns are strikes in cents.\par\medskip
 {\small\input{gen/table1.tex}}\par\medskip
 Maximum absolute error \textbf{\V{us.table1.maxdiff}} cents.
@@ -400,18 +429,33 @@ Exact native forward & \V{iv.native.agreement} & \V{iv.native.coverage} & \V{iv.
 \end{tabular}
 \par\smallskip{\scriptsize The call--put row counts minutes with both sides of one expiry. Other rows count trades.}\par\smallskip\V{iv.native.rule}\par
 \ifdefined\historicalcontext
-\V{history.forward.short}\par
-\fi
+\V{history.forward.short} \V{iv.variants}
+\else
 \V{iv.variants}
+\fi
 }
 \source{Run \V{run.id}. The primary panel uses index and median basis. IV discrepancies do not exclude trades.}
 \end{frame}
 
-\begin{frame}{Simulations with known truth}
 \ifdefined\historicalcontext
-\frametitle{B4. Known-design simulation diagnostics}
-The two variance-restriction results below use 20 panels per world in the original 104-Wednesday design.\par\medskip
-\fi
+\begin{frame}{B4. Known-design simulation diagnostics}
+\relax{\small The first five rows use \V{sims.panels} panels per world in the original \V{sims.days}-Wednesday design; the SVJDC row is a separate recovery run. Counts with exact 95\% intervals.}\par\smallskip
+{\small
+\begin{tabularx}{\linewidth}{@{}lX@{}}
+\toprule
+Data-generating world & Diagnostic \\
+\midrule
+Jumps & Variance restriction rejected in \V{sims.J.reject_svc} \\
+Jumps (SVJDC run) & $\lambda^*$ within 2 SE in \V{sims.svjdc.lam}, $\delta$ in \V{sims.svjdc.delta}, jump share in \V{sims.svjdc.share}; median $\lambda^*$ \V{sims.svjdc.lam_median} vs \V{sims.svjdc.lam_truth} \\
+Stochastic volatility & Variance restriction rejected in \V{sims.SV.size}; false jump detection \V{sims.SV.false_jump} \\
+Stochastic volatility & Free SVJD $\sqrt{V_{jump}}>$ \V{sims.cutoff} in \V{sims.SV.free_jump} \\
+Black--Scholes & False smile in \V{sims.BS.smile}; free SVJD $\sqrt{V_{jump}}>$ \V{sims.cutoff} in \V{sims.BS.free_jump} \\
+\bottomrule
+\end{tabularx}}
+\par\smallskip{\small Free-model jump share under the synthetic SV null, mean \V{us.sims.SV.free_share}. \V{us.jump.free_share_sentence} \V{us.jump.profile_sentence}}
+\end{frame}
+\else
+\begin{frame}{Simulations with known truth}
 \begin{tabular}{@{}ll@{}}
 \toprule
 Data-generating world & Diagnostic \\
@@ -427,12 +471,13 @@ Average free-model jump share under the synthetic SV null \V{us.sims.SV.free_sha
 \V{us.jump.free_share_sentence}\par\smallskip
 \V{us.jump.profile_sentence}
 \end{frame}
+\fi
 
 \begin{frame}{Reading the comparison table}
 \ifdefined\historicalcontext
 \frametitle{B5. Historical panel and original two-year control}
 {\small\input{gen/history_comparison.tex}}
-\par\medskip{\small Historical fit dates \V{us.period}. Control dates \V{history.control.period}. Both use the same pricing-loss convention.}
+\par\medskip{\small Historical fit dates \V{us.period}. Control dates \V{history.control.period}. Both use the same pricing-loss convention. \V{overlap.sentence} The control drops \V{overlap.other} sparse or edge Wednesdays and re-estimates the ATM scale, so it is a sensitivity check.}
 \source{The calendar and initial ATM scale both affect which trades pass the fixed filters.}
 \else
 The replication table tracks fit ordering, option-to-series volatility of variance, parameter stability, and the behavior of weekly returns. It pairs each comparison with the relevant methodological or market difference.
@@ -440,12 +485,20 @@ The replication table tracks fit ordering, option-to-series volatility of varian
 \fi
 \end{frame}
 
+\ifdefined\historicalcontext
+\begin{frame}{B5a. Option-panel parameters: Bates Table 2 and historical BTC}
+\relax{\scriptsize\renewcommand{\arraystretch}{1.0}\setlength{\tabcolsep}{3pt}\input{gen/table2.tex}}\par\smallskip
+{\small Cluster SEs in parentheses. SVJD $\beta^*$ sits at its lower bound \V{table2.svjd_beta}, so its SE, half-life and $\sqrt{\alpha/\beta^*}$ are not estimates. The bound can only lower the SVJD fit, so the jump LR is conservative. Jump size is not interpreted (B4, B7).}
+\source{Historical panel, \V{us.n_trades} trades on \V{us.n_wednesdays} Wednesdays, concentrated NL-OLS pseudo-likelihood; Bates: NL-GLS log-likelihood, so lnL levels are not comparable. Bootstrap SEs: table2.csv.}
+\end{frame}
+\fi
+
 \begin{frame}{Parameter instability}
 \ifdefined\historicalcontext
 \frametitle{B6. Model diagnostics and archive sensitivity}
 {\small\input{gen/history_forward.tex}}\par\smallskip
-{\small \V{history.forward.short} The signed values are pseudo-log-likelihood differences.\par\smallskip
-\V{history.stability}. BTC residual SD \V{history.residual_sd}. Bates reports about 2--8 ticks using different weights.\par\smallskip
+{\small \V{history.forward.short} The signed values are pseudo-log-likelihood differences; ratio = option over series $\sigma_v$. \V{history.forward.weakest_text}\par\smallskip
+\V{history.stability}. BTC residual SD \V{history.residual_sd}; Bates reports \V{paper.residual_ticks} using different weights.\par\smallskip
 \V{iv.variants}}
 \source{Historical BTC R3--R6 point estimates. Joint R7/R9 require their bootstrap calibrations.}
 \else
@@ -458,14 +511,14 @@ Estimated structural parameters can shift while the full-sample smile remains we
 \ifdefined\historicalcontext
 \begin{frame}{B6b. Other window and second market}
 \relax{\small\input{gen/robustness_specs.tex}}\par\medskip
-{\small Same frozen design, filters and primary forward on the two-year calendar; each currency uses its own initial ATM scale. Every specification needs a volatility of variance about three times what its own weekly series shows.}
+{\small Same frozen design, filters and primary forward on the two-year calendar; each currency uses its own initial ATM scale. Each of these two-year primary-forward specifications needs a volatility of variance about three times what its own weekly series shows; for other forwards see B6.}
 \source{Point estimates without bootstrap. Model order by pseudo-log-likelihood; half-lives in months, options / series.}
 \end{frame}
 \fi
 \ifdefined\historicalcontext
 \begin{frame}{B6c. Joint SVC test by forward}
 \relax{\scriptsize\input{gen/r7_forwards.tex}}\par\medskip
-{\small Observed LRs range from \V{r7fwd.lr.min} to \V{r7fwd.lr.max}; no simulated null LR in any case exceeds \V{r7fwd.null.max}. The registered p-value exists only where at least 90\% of null refits converge: the two large panels, both rejecting. On small panels and for the cross-fitted forward the refits fail too often, so no p-value is claimed.}
+{\small Observed LRs range from \V{r7fwd.lr.min} to \V{r7fwd.lr.max}. In the \V{r7fwd.null.panels} own-support panels with simulated nulls (\V{r7fwd.null.draws} converged draws) no null LR exceeds \V{r7fwd.null.max}; the \V{r7fwd.small.panels} small panels have \V{r7fwd.small.draws} converged null draws and no reference distribution. The registered p-value exists only where at least 90\% of null refits converge: the two large panels, both $p$ = \V{control.r7.p}, below 5\% but not below the preregistered \V{control.r7.threshold}; \V{control.r7.p} is the floor \V{control.r7.floor} set by their failed draws.}
 \source{Two-year control. Common support: trades priced under all four forwards. Failed draws count against the null; at least 90\% must converge.}
 \end{frame}
 \fi
@@ -473,7 +526,7 @@ Estimated structural parameters can shift while the full-sample smile remains we
 \begin{frame}{Does the estimator matter?}
 \frametitle{B7. Does the estimator change the answer? (U3)}
 \relax{\small\input{gen/estimators.tex}}\par\medskip
-{\small The SV inconsistency survives every estimator: options need \V{u3.ratio.min}--\V{u3.ratio.max} times the series volatility of variance. The jump decomposition does not: $\lambda^*$ ranges from \V{u3.lam.min} to \V{u3.lam.max} per year. Bates's footnote 17 reports the same sensitivity, which is why we do not report a BTC jump size.}
+{\small The SV point ratio stays far above one under every estimator: options need \V{u3.ratio.min}--\V{u3.ratio.max} times the series volatility of variance (no bootstrap for the alternatives). The jump decomposition does not: $\lambda^*$ is \V{u3.lam.min} to \V{u3.lam.max} per year across the interior fits, and the IV-weighted fit reaches \V{u3.lam.bound_short} with $\sigma_v$ at its bound. Bates's footnote 17 reports the same sensitivity, which is why we do not report a BTC jump size.}
 \source{Two-year control, \V{history.control.panel}. GLS: group-day shocks AR(1) across weeks, diagonal $\Sigma$ plus one common correlation (104 weeks are too few for a full $\Sigma$), two-step feasible GLS from the OLS fit. IV weights: Black vega at the first-step fitted price. Point estimates without bootstrap.}
 \end{frame}
 \else
@@ -499,13 +552,13 @@ No-jump test, Bates's jump marks & Weeks & LR & $p$ bootstrap & $p$ $\bar\chi^2$
 \midrule
 BIS spot \$/DM, 1984--1991 & \V{u5.spot.n} & \V{u5.spot.lr} & \V{u5.spot.p_boot} & \V{u5.spot.p_chi} \\
 \quad without Plaza week (\V{u5.spot.ex_date}) & & \V{u5.spot.ex_lr} & \V{u5.spot.ex_p} & \\
-EUR/USD $\div$ 1.95583, \V{u5.modern.period} & \V{u5.modern.n} & \V{u5.modern.lr} & \V{u5.modern.p_boot} & \\
-\quad without week of \V{u5.modern.ex_date} & & \V{u5.modern.ex_lr} & & \V{u5.modern.ex_p_chi} \\
+EUR/USD $\div$ 1.95583, \V{u5.modern.period} & \V{u5.modern.n} & \V{u5.modern.lr} & \V{u5.modern.p_boot} & \V{u5.modern.p_chi} \\
+\quad without week of \V{u5.modern.ex_date} & & \V{u5.modern.ex_lr} & \V{u5.modern.ex_p} & \\
 \bottomrule
 \end{tabular}\par\medskip
-Bates's futures test: $p$ = \V{paper.t6.p_no_jumps}. In both periods, dropping a single week removes the jump evidence.\par\smallskip
+Bates's futures test: $p$ = \V{paper.t6.p_no_jumps}. 1984--1991: without the Plaza week, LR \V{u5.spot.ex_lr} ($p$ = \V{u5.spot.ex_p}). \V{u5.modern.period}: without \V{u5.modern.ex_date}, LR falls from \V{u5.modern.lr} to \V{u5.modern.ex_lr}, but the trimmed bootstrap still rejects ($p$ = \V{u5.modern.ex_p}); all trimmed null LRs are zero, and this constant-variance test also reacts to volatility clustering.\par\smallskip
 EVZ implied variance, \V{u5.evz.period} (\V{u5.evz.n} weeks): $\sigma_v$ \V{u5.evz.sigma_v}, half-life \V{u5.evz.half_life} months. Bates's series: \V{paper.sv.series} and \V{paper.sv.series_half_life}.}
-\source{Constant-variance Merton test with Table 5 marks. The trimmed bootstrap drops the largest week from each simulated sample.}
+\source{Constant-variance Merton test with Table 5 marks. The trimmed bootstrap drops the largest week from each simulated sample; $\bar\chi^2$ applies to untrimmed samples only.}
 
 \end{frame}
 \else
@@ -524,14 +577,14 @@ EVZ provides a separate series of currency implied variance.
 \toprule
 Two-year calendar, \V{u6.period} (\V{u6.weeks} weeks) & \\
 \midrule
-Mean DVOL-implied volatility, Wednesday open & \V{u6.implied_vol} \\
-Realized volatility of the following week & \V{u6.realized_vol} \\
-Mean premium, implied minus realized variance & \V{u6.premium} ($t$ = \V{u6.t}) \\
+$\sqrt{\text{mean DVOL-implied variance}}$, Wednesday open & \V{u6.implied_vol} \\
+$\sqrt{\text{mean realized variance}}$ of the following week & \V{u6.realized_vol} \\
+Mean premium, implied minus realized variance & \V{u6.premium} ($t$ = \V{u6.t}, $p$ = \V{u6.p}) \\
 Weeks with implied above realized & \V{u6.positive} \\
 Mean reversion: options $\beta^*$ versus series $\beta$ & \V{control.wald.beta.options} vs \V{control.wald.beta.series} ($p$ = \V{control.wald.beta.p}) \\
 \bottomrule
 \end{tabular}\par\medskip
-Options price more variance than follows, as Carr and Wu find for equity indices, but two years of weekly data cannot make the premium significant. A premium in the drift of variance shows up as $\beta^* < \beta$: here $\beta^*$ is lower, with $p$ = \V{control.wald.beta.p}.}
+Options price more variance than follows, as Carr and Wu find for equity indices, but two years of weekly data cannot make the premium significant. A premium in the drift of variance shows up as $\beta^* < \beta$: here $\beta^*$ is lower, with $p$ = \V{control.wald.beta.p}, but the series $\beta$ is biased upward at \V{control.n_wednesdays} weeks (simulated mean \V{cir.beta.104.mean} for a true \V{cir.beta.104.truth}), so this is not evidence of a premium.}
 \source{DVOL is a 30-day index; realized variance uses one week, annualized. $t$ uses Newey--West with \V{u6.lags} lags. $\beta$ comparison: two-step Wald, Table 5 of the control run.}
 \end{frame}
 \else
