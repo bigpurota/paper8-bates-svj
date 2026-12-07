@@ -166,10 +166,35 @@ def default_starts(prepared, model, warm=None):
     return starts
 
 
+class _WeightedPanel(_PreparedPanel):
+    """`estimate._PreparedPanel` with the loss sum_i w_i (y_i - discount_i * price_cell)^2.
+
+    Kept outside `estimate.py` so that file stays byte-identical to the one
+    hashed by the WP2 simulation, CUDA and R7 provenance checks. The
+    Fourier quadrature (`scale`, `groups`) is that of the unweighted panel:
+    it only selects the integration grid and the default starting values,
+    so the weighted fit starts from the same points as NL-OLS. Only the
+    per-cell targets, cell weights, within-cell SSE and the Black-Scholes
+    variance start are recomputed with the row weights.
+    """
+
+    def __init__(self, panel, row_weight):
+        super().__init__(panel)
+        y = panel.premium_over_forward - self.intrinsic
+        w = np.asarray(row_weight, dtype=float)
+        if w.shape != y.shape or not np.all(np.isfinite(w) & (w > 0)):
+            raise ValueError("row weights must be finite, positive and one per trade")
+        weight = np.bincount(self.row_cell, weights=w * self.discount**2)
+        self.sqrt_weight = np.sqrt(weight)
+        self.target = np.bincount(self.row_cell, weights=w * self.discount * y) / weight
+        self.within_sse = float(np.sum(w * (y - self.discount * self.target[self.row_cell])**2))
+        self.bs_variance, _, _ = self.profile(BatesParams(), np.full(self.ndays, .36))
+
+
 def fit_weighted(panel, model, weights, *, starts=None, compute_se=True, max_nfev=150,
                  estimator="weighted", prepared=None):
     model = model.upper()
-    prepared = prepared or _PreparedPanel(panel, row_weight=weights)
+    prepared = prepared or _WeightedPanel(panel, weights)
     if starts is None:
         starts = default_starts(prepared, model)
     result = _fit_prepared(prepared, model, list(starts), compute_se, max_nfev)

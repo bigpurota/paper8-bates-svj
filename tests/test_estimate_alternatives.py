@@ -190,3 +190,39 @@ def test_iterated_gls_refits_noise_from_gls_residuals():
     assert noise.correlation == 0 and history[1]["common_correlation"] == 0
     assert _errors(result.params).max() < .15
     np.testing.assert_allclose(result.variance, v0, rtol=.05)
+
+
+def test_weighted_panel_with_unit_weights_matches_prepared_panel():
+    from src.estimate_alternatives import _WeightedPanel
+    panel, _, _ = synthetic(SV_TRUE, n_days=4, trades=2)
+    base, weighted = _PreparedPanel(panel), _WeightedPanel(panel, np.ones(len(panel.day)))
+    for name in ("target", "sqrt_weight", "bs_variance"):
+        np.testing.assert_allclose(getattr(weighted, name), getattr(base, name), rtol=1e-12, atol=1e-15)
+    assert weighted.within_sse == pytest.approx(base.within_sse, rel=1e-12, abs=1e-18)
+    assert weighted.scale == base.scale
+    with pytest.raises(ValueError):
+        _WeightedPanel(panel, np.zeros(len(panel.day)))
+
+
+def test_estimate_py_is_unchanged_for_provenance_checks():
+    """WP2 (run_analysis.verify_simulations), CUDA and R7 checkpoints hash src/estimate.py."""
+    import hashlib
+    import json
+    import shutil
+    import subprocess
+    from pathlib import Path
+
+    root = Path(__file__).resolve().parents[1]
+    digest = hashlib.sha256((root / "src/estimate.py").read_bytes()).hexdigest()
+    checked = False
+    manifest = root / "results/btc_20261204/simulations/run_manifest.json"
+    if manifest.is_file():
+        assert json.loads(manifest.read_text())["code_sha256"]["src/estimate.py"] == digest
+        checked = True
+    if shutil.which("git"):
+        shown = subprocess.run(["git", "-C", str(root), "show", "main:src/estimate.py"], capture_output=True)
+        if shown.returncode == 0:
+            assert hashlib.sha256(shown.stdout).hexdigest() == digest
+            checked = True
+    if not checked:
+        pytest.skip("neither the WP2 manifest nor git ref main is available")
