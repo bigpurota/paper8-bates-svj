@@ -239,6 +239,7 @@ def inference(evidence, directory, config, values, raw, recovery, bound_dir, fit
             else "The constrained BTC jump size awaits both identification gates."
         ),
         "us.jump.profile_sentence": "The BTC jump-share profile is pending.",
+        "us.jump.null_summary": "pending",
         "us.jump.free_share_sentence": "The observed BTC jump-share comparison is pending.",
         "us.answer_sentence": "Option-implied variance is more volatile than its weekly series suggests. The joint restriction test is pending.",
     })
@@ -264,7 +265,7 @@ def inference(evidence, directory, config, values, raw, recovery, bound_dir, fit
                 if variant == "A" else "The historical panel does not meet the two preset criteria for the Bates SVC result."
             )
     values["iv.variants"] = forward_variant_sentence(forward_variants(directory)) if stage.is_file() else (
-        "Calibrated sensitivity across forward definitions is pending."
+        "Joint R7–R9 tests by forward definition were not run; R3–R6 point estimates are shown."
     )
     jump_dir = directory / "btc_jump_inference"
     stage = jump_dir / "manifest.json"
@@ -320,6 +321,14 @@ def inference(evidence, directory, config, values, raw, recovery, bound_dir, fit
                 f"{larger} of {completed} fitted-SV null draws as large, conditional p ≤ {numerator}/{denominator}."
             )
             status.update(btc_jump="conditional_upper_bound", btc_jump_p_upper=f"{numerator}/{denominator}")
+            values["us.jump.null_summary"] = (f"{larger} of {completed} null LRs reach the observed {observed_lr:,.0f}, "
+                                              f"p ≤ {numerator}/{denominator}")
+            shares = read_checked(archived / "archived_null_bound.json")["null_free_share_quantiles"]
+            values["us.jump.free_share_sentence"] = (
+                f"Under BTC-fitted SV, free-SVJD jump shares have median {shares['q50']:.1%} and 95th percentile "
+                f"{shares['q95']:.1%} across {completed} null draws.")
+            values["us.jump.profile_sentence"] = (
+                "The jump-share profile was not computed before the server release, so BTC jump size stays unreported.")
     values["us.jump.presence_sentence"] = values["us.jump.test_sentence"]
     return status
 
@@ -386,9 +395,94 @@ def upgrade_values(evidence, directory, history, values):
         "history.u2.iv": " / ".join(f"{numeric(prices[model], 'rmse_iv_pp'):.2f}" for model in ("BS", "SV", "SVJD")),
         "history.u2.hedges": " / ".join(f"{numeric(hedges[model], 'sd_btc'):.6f}" for model in ("BS", "SV", "SVJD")),
         "history.u2.unhedged": f"{numeric(hedges['unhedged'], 'sd_btc'):.6f}",
+        "history.u2.hedge_cut": "{:.0%}".format(1 - max(numeric(hedges[model], "sd_btc") for model in ("BS", "SV", "SVJD"))
+                                                / numeric(hedges["unhedged"], "sd_btc")),
     })
     return {"smile": smile_dir / "smile_example.pdf", "maturity": u1 / "maturity_excess_kurtosis.pdf",
             "hedge": u2 / "oos_hedge.pdf"}
+
+
+def p_text(p):
+    """Readable p-value: scientific below 0.001, three decimals otherwise."""
+    return f"{p:.1e}".replace("e-0", "e-") if p < 1e-3 else f"{p:.3f}"
+
+
+def wald_values(evidence, directory, prefix, values):
+    """Two-step Wald diagnostics of Table 5 with paired weekly-block bootstrap standard errors."""
+    table5 = read_csv(evidence.record(directory / "table5.csv"),
+                      {"model", "parameter", "wald_chi2_diagnostic", "p_wald_diagnostic", "bootstrap_successful",
+                       "bootstrap_requested"}, allow_empty={"wald_chi2_diagnostic", "p_wald_diagnostic",
+                                                          "bootstrap_successful", "bootstrap_requested"})
+    sv = {row["parameter"]: row for row in table5 if row["model"] == "SV"}
+    for parameter, tag in (("sigma_v", "sigma_v"), ("alpha", "alpha"), ("beta_star_vs_beta", "beta")):
+        row = sv[parameter]
+        chi2, p = numeric(row, "wald_chi2_diagnostic"), numeric(row, "p_wald_diagnostic")
+        if not (chi2 >= 0 and 0 <= p <= 1):
+            raise ValueError(f"Invalid Wald diagnostic for {parameter} in {directory}")
+        values[f"{prefix}.wald.{tag}.chi2"] = f"{chi2:.1f}"
+        values[f"{prefix}.wald.{tag}.p"] = p_text(p)
+    values[f"{prefix}.wald.draws"] = f"{int(numeric(sv['sigma_v'], 'bootstrap_successful'))}"
+
+
+def extra_values(evidence, directory, control_dir, values):
+    """Results computed by earlier stages that the slides need beyond the core tables."""
+    wald_values(evidence, directory, "history", values)
+    wald_values(evidence, control_dir, "control", values)
+    if values["us.lr.svc.p"] == "pending":
+        values["us.answer_sentence"] = (
+            f"Options need {values['us.sv.ratio']} times the volatility of variance seen in their own weekly series "
+            f"(Wald p = {values['history.wald.sigma_v.p']}), as Bates found for the mark.")
+
+    # BTC analogue of Table 6: no jumps in weekly futures returns given the option-implied SVJD variance.
+    t6 = RESULTS / "cpu-btc-table6-stock-20261204"
+    completion = evidence.json(t6 / "table6_stock_completion.json")
+    observed = evidence.json(t6 / "table6_observed_manifest.json")
+    evidence.outputs(t6, completion, "table6_bootstrap_lrs_incomplete.csv", key="output_sha256")
+    design = observed["design"]["input_sha256"]
+    if (design["option_params_svjd.yaml"] != sha256(directory / "option_params_svjd.yaml")
+            or design["variance_svjd.csv"] != sha256(directory / "variance_svjd.csv")
+            or design["config_historical.yaml"] != sha256(DESIGN)):
+        raise ValueError("The BTC Table 6 run refers to another historical fit")
+    draws = read_csv(t6 / "table6_bootstrap_lrs_incomplete.csv", {"replicate", "no_jumps_free_marks"})
+    registered = int(completion["registered_draws"])
+    lr = float(observed["r12"]["observed_lr"])
+    valid = [float(row["no_jumps_free_marks"]) for row in draws if math.isfinite(float(row["no_jumps_free_marks"]))]
+    failures = registered - len(valid)
+    if failures != completion["failed_draws"] or len(valid) != completion["successful_draws"]:
+        raise ValueError("The BTC Table 6 draws differ from their completion record")
+    larger = sum(value >= lr - 1e-9 for value in valid)
+    p = (1 + larger + failures) / (1 + registered)
+    values.update({
+        "history.t6.weeks": f"{observed['design']['n_weeks']}",
+        "history.t6.lr": f"{lr:.2f}",
+        "history.t6.p": f"{p:.2f}",
+        "history.t6.draws": f"{len(valid)}/{registered}",
+        "paper.t6.p_no_jumps": f"{load_yaml(ROOT / 'src/paper_numbers.yaml')['table6']['no_jumps_p']['SVJDC']:.3f}",
+    })
+
+    # U5: the mark with spot data, and currency implied variance (EVZ).
+    series = RESULTS / "timeseries"
+    t7 = {(row["series"], row["sample"]): row for row in read_csv(evidence.record(series / "table7.csv"), {
+        "series", "sample", "n", "lr", "p_bootstrap", "p_chi_bar", "excluded_date_end"},
+        allow_empty={"lr", "p_bootstrap", "p_chi_bar", "excluded_date_end"})}
+    spot, spot_ex = t7["USD_per_DM_spot_1984_1991", "all"], t7["USD_per_DM_spot_1984_1991", "without_largest_week"]
+    modern, modern_ex = t7["USD_per_DM_equivalent", "all"], t7["USD_per_DM_equivalent", "without_largest_week"]
+    cir = {row["series"]: row for row in read_csv(evidence.record(series / "cir_external.csv"), {
+        "series", "n", "date_start", "date_end", "sigma_v", "half_life_months"})}["EVZ"]
+    values.update({
+        "u5.spot.n": spot["n"], "u5.spot.lr": f"{numeric(spot, 'lr'):.2f}",
+        "u5.spot.p_boot": f"{numeric(spot, 'p_bootstrap'):.3f}", "u5.spot.p_chi": f"{numeric(spot, 'p_chi_bar'):.3f}",
+        "u5.spot.ex_date": spot_ex["excluded_date_end"], "u5.spot.ex_lr": f"{numeric(spot_ex, 'lr'):.2f}",
+        "u5.spot.ex_p": f"{numeric(spot_ex, 'p_bootstrap'):.2f}",
+        "u5.modern.n": modern["n"], "u5.modern.lr": f"{numeric(modern, 'lr'):.1f}",
+        "u5.modern.p_boot": f"{numeric(modern, 'p_bootstrap'):.3f}",
+        "u5.modern.ex_date": modern_ex["excluded_date_end"], "u5.modern.ex_lr": f"{numeric(modern_ex, 'lr'):.2f}",
+        "u5.modern.ex_p_chi": f"{numeric(modern_ex, 'p_chi_bar'):.2f}",
+        "u5.modern.period": "{}–{}".format(*(read_csv(evidence.record(series / "weekly_USD_per_DM_equivalent.csv"),
+                                                    {"date_end"})[index]["date_end"][:4] for index in (0, -1))),
+        "u5.evz.n": cir["n"], "u5.evz.period": f"{cir['date_start'][:4]}–{cir['date_end'][:4]}",
+        "u5.evz.sigma_v": f"{numeric(cir, 'sigma_v'):.3f}", "u5.evz.half_life": f"{numeric(cir, 'half_life_months'):.2f}",
+    })
 
 
 def publish_canonical_speech(speech, destination):
@@ -465,6 +559,7 @@ def build(main_id, control_id, output, bound_dir=None, *, canonical_speech=False
     status = inference(evidence, history_dir, config, values, raw, recovery, bound_dir, float(fits["SV"]["lnL"]))
 
     sources = upgrade_values(evidence, history_dir, history, values)
+    extra_values(evidence, history_dir, control_dir, values)
     power = RESULTS / "timeseries"
     for name in ("power.csv", "power_design.csv", "power.png"):
         evidence.record(power / name)
@@ -493,7 +588,12 @@ def build(main_id, control_id, output, bound_dir=None, *, canonical_speech=False
          f"{values['us.sv.sigma_v_options']} options / {values['us.sv.sigma_v_series']} series"),
         ("Option-to-series ratio", f"{values['paper.sv.ratio']:.2f}×", f"{ratio:.2f}×"),
         ("SV half-lives (months)", values["history.paper.halflives"], values["history.sv.halflives"]),
-        ("Joint SVC restriction", f"p {values['paper.svc.p']}", values["us.lr.svc.p"]),
+        ("Equal volatility of variance", f"Joint LR, p {values['paper.svc.p']}",
+         f"Two-step Wald χ² {values['history.wald.sigma_v.chi2']}, p = {values['history.wald.sigma_v.p']}"),
+        *([("Joint SVC restriction", f"p {values['paper.svc.p']}", values["us.lr.svc.p"])]
+          if values["us.lr.svc.p"] != "pending" else []),
+        ("No jumps, weekly futures", f"p = {values['paper.t6.p_no_jumps']}",
+         f"LR {values['history.t6.lr']}, p ≤ {values['history.t6.p']}"),
         ("Separate BTC presence test", "See Bates's joint test", {
             "pending": "Pending", "calibrated": f"p = {status.get('btc_jump_p')}",
             "conditional_upper_bound": f"Conditional p ≤ {status.get('btc_jump_p_upper')}",

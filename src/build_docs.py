@@ -32,7 +32,7 @@ FIGURE_SOURCES = {
 LATEX_LITERAL = {
     "\\": r"\textbackslash{}", "{": r"\{", "}": r"\}", "#": r"\#", "$": r"\$",
     "%": r"\%", "&": r"\&", "_": r"\_", "~": r"\textasciitilde{}", "^": r"\textasciicircum{}",
-    "≤": r"$\le$", "≥": r"$\ge$",
+    "≤": r"$\le$", "≥": r"$\ge$", "χ": r"$\chi$", "²": r"$^2$",
 }
 
 

@@ -48,7 +48,8 @@ David S. Bates, \emph{Review of Financial Studies}, 1996\par\vfill
 \begin{frame}{One volatility cannot fit every strike}
 \plot{smile}
 \ifdefined\historicalcontext
-\V{history.smile.scope}. Option-implied excess kurtosis \textbf{\V{us.smile.kurt_example}}.
+\V{history.smile.scope}. Option-implied excess kurtosis \textbf{\V{us.smile.kurt_example}}.\par\smallskip
+\textbf{What breaks in Black--Scholes:} a constant $\sigma$ and a continuous price path. Prices then misvalue the tails, and a delta hedge leaves risk.
 \source{Deribit archived trades. The benchmark uses the same implied volatility at every strike.}
 \else
 Example BTC smile implied excess kurtosis \textbf{\V{us.smile.kurt_example}}.
@@ -57,6 +58,7 @@ Example BTC smile implied excess kurtosis \textbf{\V{us.smile.kurt_example}}.
 \end{frame}
 
 \speaker{3}
+\ifdefined\historicalcontext
 \begin{frame}{Volatile volatility, jumps, or both?}
 \begin{columns}[T,onlytextwidth]
 \column{0.48\textwidth}
@@ -68,9 +70,33 @@ Variance has more time to move. The smile can become stronger with maturity.
 A single jump has a larger effect on the return distribution over a short horizon.
 \end{block}
 \end{columns}
-\vfill
+\medskip
 \textbf{Bates's test} \quad Compare the variance dynamics implied by the smile with the dynamics observed across weeks.
+
+\par\medskip
+\begin{block}{Claim and weakest step}
+Bates claims the mark smile reflects fear of rare large jumps rather than volatile volatility: SV fits it only with a volatility of variance twice the weekly series. The weakest steps are two maturity bins and a futures series with little power. We test both on bitcoin options with dozens of maturities.
+\end{block}
+\source{Black--Scholes (1973) $\to$ Merton (1976) jumps $\to$ Heston (1993) SV $\to$ \textbf{Bates (1996) both} $\to$ Bakshi--Cao--Chen (1997) price and hedge $\to$ Pan (2002) jump premia.}
+
 \end{frame}
+\else
+\begin{frame}{Volatile volatility, jumps, or both?}
+\begin{columns}[T,onlytextwidth]
+\column{0.48\textwidth}
+\begin{block}{Stochastic volatility}
+Variance has more time to move. The smile can become stronger with maturity.
+\end{block}
+\column{0.48\textwidth}
+\begin{block}{Rare jumps}
+A single jump has a larger effect on the return distribution over a short horizon.
+\end{block}
+\end{columns}
+\medskip
+\textbf{Bates's test} \quad Compare the variance dynamics implied by the smile with the dynamics observed across weeks.
+
+\end{frame}
+\fi
 
 \speaker{4}
 \begin{frame}{The model nests both mechanisms}
@@ -129,7 +155,7 @@ Free SVJD assigns \V{paper.free_jump_share} of long-run variance to jumps, with 
 \plot[0.43]{variance}
 \ifdefined\historicalcontext
 {\small \V{history.panel}.\par
-Option-to-series volatility-of-variance ratio \textbf{\V{us.sv.ratio}}. Joint SVC test \V{us.lr.svc.p}.\par
+Option-to-series volatility-of-variance ratio \textbf{\V{us.sv.ratio}}. Equal $\sigma_v$: Wald $\chi^2_1$ = \V{history.wald.sigma_v.chi2}, $p$ = \V{history.wald.sigma_v.p}.\par
 \V{us.jump.test_sentence}\par}
 \source{\V{history.archive} Variance divided by its sample mean. Bates, Figure 3, digitized from the scan.}
 \else
@@ -158,14 +184,23 @@ Option-to-series volatility-of-variance ratio \textbf{\V{us.sv.ratio}}. Joint SV
 \textbf{Excess kurtosis}\par\medskip
 DM \V{paper.t7.kurt_all} to \V{paper.t7.kurt_ex}\par
 BTC \V{us.t7.kurt_all} to \V{us.t7.kurt_ex}\par\medskip
-Each pair shows the full sample and the sample without the largest week.
 \ifdefined\historicalcontext
-\par\medskip Power under simulated Bates-scale jumps is \V{history.power.104} at 104 weeks and \V{history.power.385} at 385 weeks.
+{\small Full sample, then without the largest week.}\par\medskip
+\textbf{No-jump test} given option variance\par
+DM $p$ = \V{paper.t6.p_no_jumps}\par
+BTC LR \V{history.t6.lr}, $p \le$ \V{history.t6.p}\par\medskip
+Power for Bates-scale jumps: \V{history.power.104} at 104 weeks, \V{history.power.385} at 385.
+\else
+Each pair shows the full sample and the sample without the largest week.
 \fi
 \column{0.65\textwidth}
 \plot{power}
 \end{columns}
+\ifdefined\historicalcontext
+\source{Bates, Tables 6--7. BTC: \V{history.t6.weeks} weeks, bootstrap \V{history.t6.draws} draws, failures counted against the null. Power simulation uses the paper's jump sizes and known variance.}
+\else
 \source{Bates, Table 7, and run \V{run.id}. The power simulation uses the paper's jump sizes and known variance dynamics.}
+\fi
 \end{frame}
 
 \speaker{10}
@@ -187,6 +222,7 @@ Closest fitted model \textbf{\V{us.u1.closer_model}}. Profile errors \V{us.u1.er
 \ifdefined\historicalcontext
 \plot[0.53]{hedge}
 \textbf{\V{us.u2.best_price_model}} has the lowest conditional price RMSE. \textbf{\V{us.u2.best_hedge_model}} has the lowest gross hedge P\&L SD.\par
+{\small Every delta hedge removes at least \V{history.u2.hedge_cut} of the P\&L SD. The rest includes jump risk that futures cannot hedge.}\par
 \source{\V{history.u2.coverage}. Forecasts condition on the next forward. Hedge uses archived trades before costs.}
 \else
 \plot{hedge}
@@ -196,7 +232,34 @@ Best pricing model \textbf{\V{us.u2.best_price_model}}. Smallest hedge error \te
 \end{frame}
 
 \speaker{12}
+\ifdefined\historicalcontext
 \begin{frame}{What can move the conclusion?}
+
+{\small
+\begin{columns}[T,onlytextwidth]
+\column{0.53\textwidth}
+\textbf{Weak steps in the paper}
+\begin{itemize}
+\item Two maturity bins identify SV against jumps. Our U1 uses six bands up to one year.
+\item Frequency and size trade off: free SVJD \V{paper.free_jump_frequency}/yr with $\delta$ \V{paper.free_jump_size}, restricted \V{paper.jumps.frequency}/yr with \V{paper.jumps.size}.
+\item $\lambda^*$ is risk-neutral. One Plaza week, a scheduled G5 meeting, cannot separate a jump premium from a peso problem.
+\item $\lambda^*=0$ lies on the boundary and trade errors are correlated, so $\chi^2$ and $p<10^{-16}$ overstate precision.
+\end{itemize}
+\column{0.43\textwidth}
+\textbf{Missing baselines, limits}
+\begin{itemize}
+\item Kou asymmetric jumps; two-factor variance. Merton without SV is DVJD here.
+\item One variance factor misses the term structure; parameters move across subsamples.
+\item A currency result. Bitcoin is a third asset class; the S\&P 500 needs its own test.
+\end{itemize}
+\end{columns}\par\medskip
+\textbf{Our position.} Both mechanisms: SV alone needs $\sigma_v$ \V{us.sv.ratio}$\times$ the series value, and BTC options reject zero jumps. Neither the options nor the weekly series pin down the jump size.}
+\source{Bates, Tables 2, 4, 5 and 7; footnote 17. Lecture 4: do not carry the kurtosis result to index options.}
+
+\end{frame}
+\else
+\begin{frame}{What can move the conclusion?}
+
 \begin{tabularx}{\linewidth}{@{}Xrr@{}}
 \toprule
 Bates specification & Intensity $\lambda^*$ per year & Jump-size SD $\delta$ \\
@@ -211,15 +274,35 @@ Frequent small jumps and rare large jumps can have similar variance effects. The
 \end{block}
 Two maturity bins limit the comparison across horizons. One scheduled Plaza week drives the historical futures tails.
 \source{Bates, Tables 2, 5 and 7. The option estimates use risk-neutral jump intensities.}
+
 \end{frame}
+\fi
 
 \speaker{13}
-\begin{frame}{Could this be overfitted?}
 \ifdefined\historicalcontext
-Panels generated with zero jumps under the original 104-Wednesday design.\par\medskip
+\begin{frame}{Could this be overfitted?}
+
+{\small
+\begin{tabularx}{\linewidth}{@{}p{0.36\linewidth}X@{}}
+\toprule
+Risk & Bates's check / our check \\
+\midrule
+Nested models always raise in-sample fit & Bates: nested LR tests. Us: one-week-ahead prices, RMSE BS / SV / SVJD \V{history.u2.prices} ticks \\
+LR at the boundary $\lambda^*=0$ & Null simulated from BTC-fitted SV: \V{us.jump.null_summary} \\
+False jumps when there are none & False rejections in known-truth SV panels: \V{us.sims.SV.lr_count}; 95\% CI \V{us.sims.SV.lr_ci} \\
+Jump size fitted to noise & Known-truth SV: SVJDC jump size above cutoff in \V{us.sims.SV.constrained_count}; no BTC size reported \\
+\V{us.n_trades} trades with correlated errors & Bootstrap by whole weeks, \V{history.wald.draws} draws, for SEs and the Wald test \\
+Specification search & Bates: time series as outside check. Us: design frozen before BTC fits, every change dated in DEVIATIONS \\
+Unstable parameters & Bates: Table 4 subsamples. Us: half-year halves too sparse early on; two calendars agree \\
+\bottomrule
+\end{tabularx}}
+\source{Simulations: original 104-Wednesday design. Bootstrap and U2: historical BTC panel.}
+
+\end{frame}
 \else
+\begin{frame}{Could this be overfitted?}
+
 Panels generated with stochastic volatility and zero jumps.\par\medskip
-\fi
 \begin{tabularx}{\linewidth}{@{}Xl@{}}
 \toprule
 Diagnostic & Result \\
@@ -235,9 +318,12 @@ SVJDC fits with $\sqrt{V_{\mathrm{jump}}}>$ \V{us.sims.SV.constrained_cutoff} & 
 \V{us.sims.SV.recovery_sentence} \V{us.jump.presence_sentence}
 \end{block}
 \source{Simulation outputs, constrained\_recovery/identification.json and frequency\_size.csv.}
+
 \end{frame}
+\fi
 
 \speaker{14}
+\ifdefined\historicalcontext
 \begin{frame}{What did we learn and what would we test next?}
 \begin{block}{Answer for bitcoin}
 \V{us.answer_sentence}
@@ -245,12 +331,32 @@ SVJDC fits with $\sqrt{V_{\mathrm{jump}}}>$ \V{us.sims.SV.constrained_cutoff} & 
 \V{us.jump.test_sentence}\par\smallskip
 \V{us.jump.size_sentence}
 \vfill
+
+\textbf{With three more months}
+\begin{itemize}
+\item Two variance factors, short-run and persistent, to fit the term structure.
+\item Asymmetric (Kou) jumps and a likelihood profile of the BTC jump size.
+\item The same test on ETH and S\&P 500 options to compare jump premia across asset classes.
+\end{itemize}
+
+\end{frame}
+\else
+\begin{frame}{What did we learn and what would we test next?}
+\begin{block}{Answer for bitcoin}
+\V{us.answer_sentence}
+\end{block}
+\V{us.jump.test_sentence}\par\smallskip
+\V{us.jump.size_sentence}
+\vfill
+
 \begin{itemize}
 \item Let short-run and persistent variance move separately.
 \item Fit an asymmetric jump distribution.
 \item Compare jump risk premia in currency and index options.
 \end{itemize}
+
 \end{frame}
+\fi
 
 \appendix
 \renewcommand{\currentspeaker}{}
@@ -349,39 +455,96 @@ Estimated structural parameters can shift while the full-sample smile remains we
 \fi
 \end{frame}
 
+\ifdefined\historicalcontext
 \begin{frame}{Does the estimator matter?}
+\frametitle{B7. Why NL-OLS rather than Bates's NL-GLS?}
 \begin{itemize}
 \item Panel NL-OLS concentrates out weekly variance states.
 \item NL-GLS models within-group dependence and the weekly persistence of group shocks.
 \item An implied-volatility loss changes the relative weight on different options.
+
+\item Bates, footnote 17: under OLS his jumps were economically insignificant, so the estimator can move the jump conclusion.
+\item We keep OLS fixed in advance and handle dependence through whole-week bootstrap draws instead of a GLS weight matrix.
+
 \end{itemize}
 \end{frame}
+\else
+\begin{frame}{Does the estimator matter?}
 
+\begin{itemize}
+\item Panel NL-OLS concentrates out weekly variance states.
+\item NL-GLS models within-group dependence and the weekly persistence of group shocks.
+\item An implied-volatility loss changes the relative weight on different options.
+
+\end{itemize}
+\end{frame}
+\fi
+
+\ifdefined\historicalcontext
 \begin{frame}{The mark today}
+
+\frametitle{B8. The mark with spot data}
+{\small
+\begin{tabular}{@{}lrrrr@{}}
+\toprule
+No-jump test, Bates's jump marks & Weeks & LR & $p$ bootstrap & $p$ $\bar\chi^2$ \\
+\midrule
+BIS spot \$/DM, 1984--1991 & \V{u5.spot.n} & \V{u5.spot.lr} & \V{u5.spot.p_boot} & \V{u5.spot.p_chi} \\
+\quad without Plaza week (\V{u5.spot.ex_date}) & & \V{u5.spot.ex_lr} & \V{u5.spot.ex_p} & \\
+EUR/USD $\div$ 1.95583, \V{u5.modern.period} & \V{u5.modern.n} & \V{u5.modern.lr} & \V{u5.modern.p_boot} & \\
+\quad without week of \V{u5.modern.ex_date} & & \V{u5.modern.ex_lr} & & \V{u5.modern.ex_p_chi} \\
+\bottomrule
+\end{tabular}\par\medskip
+Bates's futures test: $p$ = \V{paper.t6.p_no_jumps}. In both periods, dropping a single week removes the jump evidence.\par\smallskip
+EVZ implied variance, \V{u5.evz.period} (\V{u5.evz.n} weeks): $\sigma_v$ \V{u5.evz.sigma_v}, half-life \V{u5.evz.half_life} months. Bates's series: \V{paper.sv.series} and \V{paper.sv.series_half_life}.}
+\source{Constant-variance Merton test with Table 5 marks. The trimmed bootstrap drops the largest week from each simulated sample.}
+
+\end{frame}
+\else
+\begin{frame}{The mark today}
+
 Weekly USD per EUR divided by the fixed euro-to-mark conversion evaluates the post-euro currency series in comparable units.\par\medskip
 EVZ provides a separate series of currency implied variance.
-\end{frame}
 
+\end{frame}
+\fi
+
+\ifdefined\historicalcontext\else
 \begin{frame}{Volatility risk premium}
 Pricing-measure variance dynamics describe how options value risk. Historical variance dynamics describe how variance evolves.\par\medskip
 Comparing futures returns and option-implied variance also requires matching the horizons.
 \end{frame}
+\fi
 
+\ifdefined\historicalcontext
 \begin{frame}{Reading the source tables}
+
+\frametitle{B9. Inconsistencies in the paper}
+\begin{itemize}
+\item Table 4, SV, 1984--1991: $\alpha$ = .051 and $\beta^*$ = 1.50 contradict the printed $\sqrt{\alpha/\beta^*}$ = .155 and half-life 6.4 months, which match Table 2 (.031, 1.30).
+\item Table 4 labels the full-period SVJD row 1985--1991; its numbers equal Table 2 for 1984--1991.
+\item Table 5 prints the SVJD jump dispersion as 0.19; Table 2 gives .019 (SE .001).
+\item The sample ends on 19 June 1991 in the text and on 19 July 1991 in the notes to Tables 2 and 6.
+\end{itemize}
+\source{Bates (1996), text p.~81 and Tables 2, 4, 5 and 6, checked against the scans.}
+
+\end{frame}
+\else
+\begin{frame}{Reading the source tables}
+
 \begin{itemize}
 \item The printed SV row in Table 4 disagrees with some of its derived quantities.
 \item Table 5's jump dispersion should be read alongside the SVJD estimate in Table 2.
 \item The sample end date in the text differs from the end date printed in the table notes.
 \end{itemize}
-\end{frame}
 
-\begin{frame}{ETH robustness}
-\ifdefined\historicalcontext
-\frametitle{B11. Planned ETH robustness}
-The BTC conclusions on these slides use the primary BTC panel. The ETH replication would keep the window, expiry rule and moneyness groups and estimate its own initial ATM scale.
-\else
-Apply the fixed window, expiry rule and moneyness groups to ETH. Recalibrate only the initial ATM moneyness scale for that asset.
-\fi
 \end{frame}
+\fi
+
+\ifdefined\historicalcontext\else
+\begin{frame}{ETH robustness}
+Apply the fixed window, expiry rule and moneyness groups to ETH. Recalibrate only the initial ATM moneyness scale for that asset.
+\end{frame}
+\fi
 
 \end{document}
