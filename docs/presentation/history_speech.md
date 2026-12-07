@@ -2,7 +2,7 @@
 
 Team 12 · Paper 8 · English speaker notes
 
-The slide budgets total 14 minutes 25 seconds, with 35 seconds in reserve. Use the remaining time on each slide to explain the figure or table.
+The slide budgets total 14 minutes 30 seconds, with 30 seconds in reserve. Use the remaining time on each slide to explain the figure or table.
 
 ## 1. Jumps and stochastic volatility (0:15) · {{team.speaker.1}}
 
@@ -28,9 +28,9 @@ Bates uses {{paper.trades}} trades on {{paper.wednesdays}} Wednesdays. He estima
 
 For the Deutsche mark, the volatility of variance is {{paper.sv.options}} from option prices and {{paper.sv.series}} from the weekly series. The corresponding half-lives are {{history.paper.halflives}} months. Bates rejects equality of the variance parameters. His joint restriction changes the inferred jump process substantially. We will come back to that change when we discuss how to interpret the Bitcoin fit.
 
-## 7. The variance distribution in the paper and in bitcoin (1:10) · {{team.speaker.7}}
+## 7. The variance distribution in the paper and in bitcoin (1:15) · {{team.speaker.7}}
 
-Our historical fit uses {{history.panel}}. Searches start on {{history.schedule.start}}. {{history.archive}} The fitted sample uses eligible observations from the available windows and has gaps. For Bitcoin, volatility of variance from the option panel is {{us.sv.sigma_v_options}}. From the weekly variance series it is {{us.sv.sigma_v_series}}, a ratio of {{us.sv.ratio}}. The histograms divide each variance by its own sample mean. A two-step Wald test of equal volatility of variance, with standard errors from {{history.wald.draws}} whole-week bootstrap draws, gives chi-square {{history.wald.sigma_v.chi2}} and p = {{history.wald.sigma_v.p}}. The two-year control gives p = {{control.wald.sigma_v.p}}. So bitcoin repeats Bates’s inconsistency, and more strongly. {{us.jump.test_sentence}}
+Our historical fit uses {{history.panel}}. Searches start on {{history.schedule.start}}. {{history.archive}} The fitted sample uses eligible observations from the available windows and has gaps. For Bitcoin, volatility of variance from the option panel is {{us.sv.sigma_v_options}}. From the weekly variance series it is {{us.sv.sigma_v_series}}, a ratio of {{us.sv.ratio}}. The histograms divide each variance by its own sample mean. A two-step Wald test of equal volatility of variance, with standard errors from {{history.wald.draws}} whole-week bootstrap draws, gives chi-square {{history.wald.sigma_v.chi2}} and p = {{history.wald.sigma_v.p}}. The two-year control gives p = {{control.wald.sigma_v.p}}. {{control.r7.sentence}} So bitcoin repeats Bates’s inconsistency, and more strongly. {{us.jump.test_sentence}}
 
 ## 8. Evidence side by side (1:30) · {{team.speaker.8}}
 

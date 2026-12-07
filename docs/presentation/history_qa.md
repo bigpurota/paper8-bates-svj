@@ -45,7 +45,7 @@ A: Free public history covers only parts of the archive before late 2024. {{hist
 A: We fixed concentrated nonlinear least squares in advance and handle correlated errors by resampling whole weeks. Bates notes that his own OLS version made jumps economically insignificant, so the estimator can matter; we show this in backup B7 rather than claim the jump size.
 
 **Q11. What exactly is the time-series test?**
-A: The weekly variance estimates from options should follow the square-root process with the same volatility of variance. We fit that process to the series and compare: options give {{us.sv.sigma_v_options}}, the series {{us.sv.sigma_v_series}}. A two-step Wald test with whole-week bootstrap errors gives p = {{history.wald.sigma_v.p}}.
+A: The weekly variance estimates from options should follow the square-root process with the same volatility of variance. We fit that process to the series and compare: options give {{us.sv.sigma_v_options}}, the series {{us.sv.sigma_v_series}}. A two-step Wald test with whole-week bootstrap errors gives p = {{history.wald.sigma_v.p}}. {{control.r7.sentence}}
 
 **Q12. Why is the no-jump test on the boundary a problem, and what did you do?**
 A: Zero intensity sits on the edge of the parameter space and jump sizes are unidentified there, so chi-square p-values are wrong. We simulated 200 option panels from the fitted no-jump model on the real BTC design and refitted both models each time: {{us.jump.null_summary}}.

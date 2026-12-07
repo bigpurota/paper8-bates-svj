@@ -426,6 +426,37 @@ def wald_values(evidence, directory, prefix, values):
     values[f"{prefix}.wald.draws"] = f"{int(numeric(sv['sigma_v'], 'bootstrap_successful'))}"
 
 
+def control_r7(evidence, control_dir, values):
+    """Joint SVC likelihood-ratio test (R7) calibrated on the reproduced two-year control panel."""
+    values.update({"control.r7.available": "", "control.r7.lr": "", "control.r7.p": "", "control.r7.draws": "",
+                   "control.r7.sentence": "The joint SVC likelihood-ratio test was not calibrated."})
+    out = control_dir / "r7_calibration"
+    if not (out / "r7_summary.json").is_file():
+        return
+    summary = read_checked(evidence.record(out / "r7_summary.json"))
+    if summary["status"] != "ok":
+        return
+    if summary["observed_sha256"] != sha256(evidence.record(out / "observed.json")):
+        raise ValueError("The R7 summary does not match its observed fit")
+    identity = summary["identity"]
+    manifest = json.loads((control_dir / "analysis_manifest.json").read_bytes())
+    if (identity["run_id"] != control_dir.name
+            or any(manifest["input_sha256"].get(key) != digest for key, digest in identity["cache_sha256"].items())
+            or identity["source_sha256"]["r7_calibration.py"] != sha256(ROOT / "src/r7_calibration.py")):
+        raise ValueError("The R7 calibration refers to another panel or source")
+    p = summary["p_bootstrap"]
+    values.update({
+        "control.r7.available": "yes",
+        "control.r7.lr": f"{summary['statistic_r7']:.1f}",
+        "control.r7.p": f"{p:.3f}",
+        "control.r7.draws": f"{summary['exceedances']} of {summary['successful_draws']}",
+        "control.r7.sentence": (
+            f"On the reproduced two-year control, Bates's joint SVC restriction gives LR {summary['statistic_r7']:.1f}; "
+            f"{summary['exceedances']} of {summary['successful_draws']} draws simulated under SVC reach it, "
+            f"bootstrap p = {p:.3f}."),
+    })
+
+
 def extra_values(evidence, directory, control_dir, values):
     """Results computed by earlier stages that the slides need beyond the core tables."""
     wald_values(evidence, directory, "history", values)
@@ -434,6 +465,8 @@ def extra_values(evidence, directory, control_dir, values):
         values["us.answer_sentence"] = (
             f"Options need {values['us.sv.ratio']} times the volatility of variance seen in their own weekly series "
             f"(Wald p = {values['history.wald.sigma_v.p']}), as Bates found for the mark.")
+
+    control_r7(evidence, control_dir, values)
 
     # BTC analogue of Table 6: no jumps in weekly futures returns given the option-implied SVJD variance.
     t6 = RESULTS / "cpu-btc-table6-stock-20261204"
@@ -506,6 +539,9 @@ def readme_comparison(values, control, paper_ranking, paper_ratio, ratio, contro
         row("Equal volatility of variance", f"joint LR, p {values['paper.svc.p']}",
             f"two-step Wald χ² {values['history.wald.sigma_v.chi2']}, p = {values['history.wald.sigma_v.p']}",
             f"two-step Wald χ² {values['control.wald.sigma_v.chi2']}, p = {values['control.wald.sigma_v.p']}"),
+        row("Joint SVC restriction (R7)", f"p {values['paper.svc.p']}", "not calibrated",
+            f"LR {values['control.r7.lr']}, bootstrap p = {values['control.r7.p']}" if values["control.r7.available"]
+            else "not calibrated"),
         row("Zero jump intensity in options", "rejected (joint test)", f"bootstrap under fitted SV, {jump}", "not run"),
         row("No jumps in weekly futures returns", f"p = {values['paper.t6.p_no_jumps']}",
             f"LR {values['history.t6.lr']}, p ≤ {values['history.t6.p']} ({values['history.t6.weeks']} weeks)", "not run"),
@@ -520,8 +556,8 @@ def readme_comparison(values, control, paper_ranking, paper_ratio, ratio, contro
         "and forwards come from the index and dated futures within the same Wednesday window. The qualitative result reproduces: options need a far more volatile variance than "
         "their own weekly series shows, and a weekly return series cannot detect option-sized jumps.",
         "",
-        f"Jump size is not reported: constrained recovery failed in known-truth simulations. The joint SVC test (R7) is "
-        f"{'p = ' + values['us.lr.svc.p'] if values['us.lr.svc.p'] != 'pending' else 'not calibrated'}; see DEVIATIONS.md. "
+        f"Jump size is not reported: constrained recovery failed in known-truth simulations. "
+        f"{values['control.r7.sentence']} See DEVIATIONS.md. "
         f"[Full historical tables](results/{run_id}/paper_vs_us.md) · [Defense slides](results/{run_id}/defense/Paper8_Defense.pdf) "
         f"· [Speaker notes](results/{run_id}/defense/SPEECH_EN.md)",
     ]
@@ -646,6 +682,9 @@ def build(main_id, control_id, output, bound_dir=None, *, canonical_speech=False
          f"Two-step Wald χ² {values['history.wald.sigma_v.chi2']}, p = {values['history.wald.sigma_v.p']}"),
         *([("Joint SVC restriction", f"p {values['paper.svc.p']}", values["us.lr.svc.p"])]
           if values["us.lr.svc.p"] != "pending" else []),
+        *([("Joint SVC restriction", f"p {values['paper.svc.p']}",
+            f"Two-year control: LR {values['control.r7.lr']}, p = {values['control.r7.p']}")]
+          if values["control.r7.available"] and values["us.lr.svc.p"] == "pending" else []),
         ("No jumps, weekly futures", f"p = {values['paper.t6.p_no_jumps']}",
          f"LR {values['history.t6.lr']}, p ≤ {values['history.t6.p']}"),
         ("Separate BTC presence test", "See Bates's joint test", {
