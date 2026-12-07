@@ -195,6 +195,39 @@ def conditional_jump_bound(evidence, root, repetitions, fitted_sv, n_weeks):
     return numerator, denominator
 
 
+def archived_jump_bound(evidence, root, repetitions, fitted_sv):
+    """Recompute the conditional bound from the archived worker part kept after the server release."""
+    from src.btc_jump_null_archive import STATUS, LOGLIK_TOLERANCE
+    from src.btc_jump_inference import LR_TOLERANCE, MIN_COMPLETION
+
+    path = root / "archived_null_bound.json"
+    bound = read_checked(evidence.record(path))
+    evidence.outputs(root, bound, "null_draws.csv", "worker_part.json", "initial_observed_lr.json",
+                     "observed_grid_identity.json")
+    receipt = read_checked(root / "worker_part.json")
+    initial = read_checked(root / "initial_observed_lr.json")
+    if (bound["status"] != STATUS or receipt != bound["worker_receipt"] or sha256(root / "null_draws.csv") != receipt["sha256"]
+            or receipt["point_sha256"] != initial["q0_point_sha256"] or bound["config_sha256"] != sha256(DESIGN)
+            or bound["stock_source_sha256"] != sha256(ROOT / "src/btc_jump_inference.py")
+            or not math.isclose(float(initial["observed_sv_loglik"]), fitted_sv, rel_tol=0, abs_tol=LOGLIK_TOLERANCE)):
+        raise ValueError(f"{path} does not match its archived worker part or the historical SV fit")
+    draws = read_csv(root / "null_draws.csv", {"replication", "share_fixed", "lr", "restricted_success", "free_success"})
+    observed_lr = float(initial["observed_initial_lr"])
+    good = [float(row["lr"]) for row in draws if row["restricted_success"] == "True" and row["free_success"] == "True"
+            and math.isfinite(float(row["lr"]))]
+    failures = repetitions - len(good)
+    larger = sum(lr >= observed_lr - LR_TOLERANCE for lr in good)
+    numerator, denominator = 1 + failures + larger, 1 + repetitions
+    if (len(draws) != repetitions or [int(row["replication"]) for row in draws] != list(range(1, denominator))
+            or any(float(row["share_fixed"]) != 0 for row in draws)
+            or bound["exceedances_at_initial_lr"] != larger or bound["failures"] != failures
+            or bound["p_upper_bound_fraction"] != f"{numerator}/{denominator}"):
+        raise ValueError(f"{path} does not reproduce from the archived draws")
+    if len(good) < math.ceil(MIN_COMPLETION * repetitions):
+        return None
+    return numerator, denominator, observed_lr, larger, len(good)
+
+
 def inference(evidence, directory, config, values, raw, recovery, bound_dir, fitted_sv):
     status = {"svc": "pending", "btc_jump": "pending", "speech_variant": None}
     values.update({
@@ -272,6 +305,19 @@ def inference(evidence, directory, config, values, raw, recovery, bound_dir, fit
             values["us.jump.test_sentence"] = (
                 f"The BTC bootstrap has a conditional upper bound p ≤ {numerator}/{denominator}, "
                 "assuming successful final inference on the frozen CPU panel."
+            )
+            status.update(btc_jump="conditional_upper_bound", btc_jump_p_upper=f"{numerator}/{denominator}")
+    archived = directory / "btc_jump_null_archive"
+    if status["btc_jump"] == "pending" and bound_dir is None and (archived / "archived_null_bound.json").is_file():
+        repetitions = config["reporting"]["calibration"]["repetitions"]
+        bound = archived_jump_bound(evidence, archived, repetitions, fitted_sv)
+        if bound is not None:
+            numerator, denominator, observed_lr, larger, completed = bound
+            cutoff = Decimal(str(config["reporting"]["jump_test_alpha"]))
+            action = "rejects" if Decimal(numerator) / Decimal(denominator) < cutoff else "does not reject"
+            values["us.jump.test_sentence"] = (
+                f"The separate BTC bootstrap {action} zero jump intensity: LR {observed_lr:,.0f}, "
+                f"{larger} of {completed} fitted-SV null draws as large, conditional p ≤ {numerator}/{denominator}."
             )
             status.update(btc_jump="conditional_upper_bound", btc_jump_p_upper=f"{numerator}/{denominator}")
     values["us.jump.presence_sentence"] = values["us.jump.test_sentence"]
