@@ -2,7 +2,7 @@
 
 Team 12 · Paper 8 · English speaker notes
 
-The slide budgets total 14 minutes 30 seconds, with 30 seconds in reserve. Use the remaining time on each slide to explain the figure or table.
+The slide budgets total 14 minutes 40 seconds, with 20 seconds in reserve. Use the remaining time on each slide to explain the figure or table.
 
 ## 1. Jumps and stochastic volatility (0:15) · {{team.speaker.1}}
 
@@ -56,9 +56,9 @@ We estimate parameters and variance from the previous completed Wednesday cross-
 
 For the hedge we hold the same option through the following Wednesday. The model and sizing input precede the opening executions. We use same-expiry futures trades and the inverse contract payoff. Gross P&L standard deviations in the same model order are {{history.u2.hedges}} BTC, against {{history.u2.unhedged}} BTC unhedged. {{us.u2.best_price_model}} prices best and {{us.u2.best_hedge_model}} has the lowest gross hedge dispersion. Every model’s delta hedge removes at least {{history.u2.hedge_cut}} of the unhedged dispersion. What remains includes jump risk that a futures hedge cannot remove. That is the answer to lecture 4’s question about the hedge: the better pricing model is not the better hedge here. {{history.u2.coverage}}. The ranks are descriptive and exclude fees and trading costs.
 
-## 12. What can move the conclusion? (1:30) · {{team.speaker.12}}
+## 12. What can move the conclusion? (1:40) · {{team.speaker.12}}
 
-The paper’s free options fit in Table 2 estimates {{paper.free_jump_frequency}} jumps a year with jump-size dispersion of {{paper.free_jump_size}}. Table 5, with a joint restriction, estimates {{paper.jumps.frequency}} a year with dispersion of {{paper.jumps.size}}. In the free model, jumps account for {{paper.free_jump_share}} of stationary variance. Frequency and size can trade off, even when both specifications describe the same options. The paper also has only two maturity bins, and its futures tails are sensitive to the Plaza week. That week was a scheduled G5 meeting, and one event cannot separate a jump risk premium from a peso problem. The likelihood-ratio tests sit on the boundary of the parameter space with correlated errors, so a p-value below ten to the minus sixteen overstates precision. Missing baselines are asymmetric Kou jumps and a second variance factor. And this is a currency result; lecture 4 warns against carrying it to index options, and bitcoin is a third asset class. Our position: both mechanisms matter. Stochastic volatility alone needs {{us.sv.ratio}} times the series value, and bitcoin options reject zero jumps, but neither options nor the weekly series pin down the jump size.
+The paper’s free options fit in Table 2 estimates {{paper.free_jump_frequency}} jumps a year with jump-size dispersion of {{paper.free_jump_size}}. Table 5, with a joint restriction, estimates {{paper.jumps.frequency}} a year with dispersion of {{paper.jumps.size}}. In the free model, jumps account for {{paper.free_jump_share}} of stationary variance. Frequency and size can trade off, even when both specifications describe the same options. On bitcoin, changing only the estimator moves the jump intensity from {{u3.lam.min}} to {{u3.lam.max}} a year, while the option-to-series ratio stays between {{u3.ratio.min}} and {{u3.ratio.max}}. The paper also has only two maturity bins, and its futures tails are sensitive to the Plaza week. That week was a scheduled G5 meeting, and one event cannot separate a jump risk premium from a peso problem. The likelihood-ratio tests sit on the boundary of the parameter space with correlated errors, so a p-value below ten to the minus sixteen overstates precision. Missing baselines are asymmetric Kou jumps and a second variance factor. And this is a currency result; lecture 4 warns against carrying it to index options, and bitcoin is a third asset class. Our position: both mechanisms matter. Stochastic volatility alone needs {{us.sv.ratio}} times the series value, and bitcoin options reject zero jumps, but neither options nor the weekly series pin down the jump size.
 
 ## 13. Could this be overfitted? (1:20) · {{team.speaker.13}}
 
@@ -78,7 +78,7 @@ Nested models always raise in-sample fit, so we also price one week ahead, where
 
 **B6 · Extra diagnostics.** {{history.stability}}. {{iv.variants}} The narrower common forward support should be read alongside counts from each method’s own support. The point estimates are in `results/{{run.id}}/forward_points/r3_r6.csv`.
 
-**B7 · Estimator.** Bates’s footnote 17 says his jumps were economically insignificant under OLS. We fixed NL-OLS in advance and handle error dependence with whole-week bootstrap draws instead of a GLS weight matrix.
+**B7 · Estimator.** Bates’s footnote 17 says his jumps were economically insignificant under OLS. On the two-year control, NL-OLS, Bates-style NL-GLS and IV-weighted NL-OLS give option-to-series ratios {{u3.ols.ratio}}, {{u3.gls.ratio}} and {{u3.iv_weighted.ratio}}, but jump intensities {{u3.ols.lam}}, {{u3.gls.lam}} and {{u3.iv_weighted.lam}} a year.
 
 **B8 · The mark with spot data.** On BIS spot data for 1984–1991, the no-jump test with Bates’s jump marks gives LR {{u5.spot.lr}}, bootstrap p = {{u5.spot.p_boot}} and chi-bar-square p = {{u5.spot.p_chi}}. Without the Plaza week ending {{u5.spot.ex_date}} the LR is {{u5.spot.ex_lr}}. For {{u5.modern.period}} the LR is {{u5.modern.lr}}, and dropping the week of {{u5.modern.ex_date}} leaves {{u5.modern.ex_lr}}. EVZ implied variance has half-life {{u5.evz.half_life}} months, close to Bates’s {{paper.sv.series_half_life}}.
 

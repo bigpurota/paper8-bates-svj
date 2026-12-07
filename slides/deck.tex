@@ -241,7 +241,7 @@ Best pricing model \textbf{\V{us.u2.best_price_model}}. Smallest hedge error \te
 \textbf{Weak steps in the paper}
 \begin{itemize}
 \item Two maturity bins identify SV against jumps. Our U1 uses six bands up to one year.
-\item Frequency and size trade off: free SVJD \V{paper.free_jump_frequency}/yr with $\delta$ \V{paper.free_jump_size}, restricted \V{paper.jumps.frequency}/yr with \V{paper.jumps.size}.
+\item Frequency and size trade off: free SVJD \V{paper.free_jump_frequency}/yr with $\delta$ \V{paper.free_jump_size}, restricted \V{paper.jumps.frequency}/yr with \V{paper.jumps.size}. On BTC the estimator alone moves $\lambda^*$ from \V{u3.lam.min} to \V{u3.lam.max}/yr (B7).
 \item $\lambda^*$ is risk-neutral. One Plaza week, a scheduled G5 meeting, cannot separate a jump premium from a peso problem.
 \item $\lambda^*=0$ lies on the boundary and trade errors are correlated, so $\chi^2$ and $p<10^{-16}$ overstate precision.
 \end{itemize}
@@ -464,16 +464,10 @@ Estimated structural parameters can shift while the full-sample smile remains we
 \fi
 \ifdefined\historicalcontext
 \begin{frame}{Does the estimator matter?}
-\frametitle{B7. Why NL-OLS rather than Bates's NL-GLS?}
-\begin{itemize}
-\item Panel NL-OLS concentrates out weekly variance states.
-\item NL-GLS models within-group dependence and the weekly persistence of group shocks.
-\item An implied-volatility loss changes the relative weight on different options.
-
-\item Bates, footnote 17: under OLS his jumps were economically insignificant, so the estimator can move the jump conclusion.
-\item We keep OLS fixed in advance and handle dependence through whole-week bootstrap draws instead of a GLS weight matrix.
-
-\end{itemize}
+\frametitle{B7. Does the estimator change the answer? (U3)}
+\relax{\small\input{gen/estimators.tex}}\par\medskip
+{\small The SV inconsistency survives every estimator: options need \V{u3.ratio.min}--\V{u3.ratio.max} times the series volatility of variance. The jump decomposition does not: $\lambda^*$ ranges from \V{u3.lam.min} to \V{u3.lam.max} per year. Bates's footnote 17 reports the same sensitivity, which is why we do not report a BTC jump size.}
+\source{Two-year control, \V{history.control.panel}. GLS: group-day shocks AR(1) across weeks, diagonal $\Sigma$ plus one common correlation (104 weeks are too few for a full $\Sigma$), two-step feasible GLS from the OLS fit. IV weights: Black vega at the first-step fitted price. Point estimates without bootstrap.}
 \end{frame}
 \else
 \begin{frame}{Does the estimator matter?}

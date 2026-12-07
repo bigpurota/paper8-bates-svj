@@ -42,7 +42,7 @@ A: Free public history covers only parts of the archive before late 2024. {{hist
 ## Estimation and tests
 
 **Q10. Why least squares and not Bates's GLS?**
-A: We fixed concentrated nonlinear least squares in advance and handle correlated errors by resampling whole weeks. Bates notes that his own OLS version made jumps economically insignificant, so the estimator can matter; we show this in backup B7 rather than claim the jump size.
+A: We fixed concentrated nonlinear least squares in advance and handle correlated errors by resampling whole weeks. Bates notes that his own OLS version made jumps economically insignificant. We refitted with his GLS and with IV weights: the option-to-series ratio stays between {{u3.ratio.min}} and {{u3.ratio.max}}, but the jump intensity moves from {{u3.lam.min}} to {{u3.lam.max}} a year. So the SV result is robust and the jump size is not, which is why we report jump presence only.
 
 **Q11. What exactly is the time-series test?**
 A: The weekly variance estimates from options should follow the square-root process with the same volatility of variance. We fit that process to the series and compare: options give {{us.sv.sigma_v_options}}, the series {{us.sv.sigma_v_series}}. A two-step Wald test with whole-week bootstrap errors gives p = {{history.wald.sigma_v.p}}. {{control.r7.sentence}}

@@ -506,6 +506,41 @@ def spec_table(evidence, control_dir, values):
     return "\n".join([*lines, r"\bottomrule", r"\end{tabularx}", ""])
 
 
+U3_LABELS = {"ols": "NL-OLS (main)", "gls": "NL-GLS, Bates eqs. 23–26", "iv_weighted": "IV-weighted NL-OLS"}
+
+
+def estimator_table(evidence, control_dir, values):
+    """U3: SV consistency and SVJD jump decomposition under the three registered estimators."""
+    out = control_dir / "estimator_comparison"
+    manifest = evidence.json(out / "manifest.json")
+    if manifest.get("complete") is not True or manifest["identity"]["run_id"] != control_dir.name:
+        raise ValueError("The estimator comparison is incomplete or refers to another panel")
+    evidence.outputs(out, manifest, "estimator_comparison.csv")
+    rows = {(row["estimator"], row["model"]): row for row in read_csv(out / "estimator_comparison.csv", {
+        "estimator", "model", "status", "at_bounds", "lnL", "sigma_v_ratio_options_over_series", "lam", "delta",
+        "jump_share"}, allow_empty={"at_bounds", "lam", "delta", "jump_share", "sigma_v_ratio_options_over_series"})}
+    if any(row["status"] != "ok" for row in rows.values()):
+        raise ValueError("An estimator-comparison fit did not converge")
+    table_rows = []
+    for estimator, label in U3_LABELS.items():
+        sv, svjd = rows[estimator, "SV"], rows[estimator, "SVJD"]
+        bound = f" ({svjd['at_bounds'].replace('_', ' ')} at bound)" if svjd["at_bounds"] else ""
+        table_rows.append((label, f"{numeric(sv, 'sigma_v_ratio_options_over_series'):.2f}",
+                           f"{numeric(svjd, 'lam'):.1f}{bound}", f"{numeric(svjd, 'delta'):.1%}",
+                           f"{numeric(svjd, 'jump_share'):.1%}"))
+        values[f"u3.{estimator}.ratio"] = f"{numeric(sv, 'sigma_v_ratio_options_over_series'):.2f}"
+        values[f"u3.{estimator}.lam"] = f"{numeric(svjd, 'lam'):.1f}"
+        values[f"u3.{estimator}.delta"] = f"{numeric(svjd, 'delta'):.1%}"
+    lams = [numeric(rows[e, "SVJD"], "lam") for e in U3_LABELS]
+    ratios = [numeric(rows[e, "SV"], "sigma_v_ratio_options_over_series") for e in U3_LABELS]
+    values.update({"u3.lam.min": f"{min(lams):.1f}", "u3.lam.max": f"{max(lams):.0f}",
+                   "u3.ratio.min": f"{min(ratios):.2f}", "u3.ratio.max": f"{max(ratios):.2f}"})
+    lines = [r"\begin{tabularx}{\linewidth}{@{}Xrrrr@{}}", r"\toprule",
+             r"Estimator & SV: $\sigma_v$ ratio & SVJD: $\lambda^*$ & $\delta$ & Jump share \\", r"\midrule"]
+    lines += [" & ".join(format_latex(cell) for cell in row) + r" \\" for row in table_rows]
+    return "\n".join([*lines, r"\bottomrule", r"\end{tabularx}", ""])
+
+
 def extra_values(evidence, directory, control_dir, values):
     """Results computed by earlier stages that the slides need beyond the core tables."""
     wald_values(evidence, directory, "history", values)
@@ -770,6 +805,7 @@ def build(main_id, control_id, output, bound_dir=None, *, canonical_speech=False
     ])
 
     robustness_table = spec_table(evidence, control_dir, values)
+    u3_table = estimator_table(evidence, control_dir, values)
     readme_block = readme_comparison(values, control, paper["R3"]["paper"], float(values["paper.sv.ratio"]), ratio,
                                      control_ratio, status, history_dir.name)
     template = evidence.record(ROOT / "slides/deck.tex")
@@ -799,7 +835,7 @@ def build(main_id, control_id, output, bound_dir=None, *, canonical_speech=False
         (gen / "values.tex").write_text("\\def\\historicalcontext{1}\n" + latex_macros(values), encoding="utf-8")
         for filename, content in (("table1", benchmark), ("replication_table", comparison_table),
                                   ("history_comparison", control_table), ("history_forward", forward_table),
-                                  ("robustness_specs", robustness_table)):
+                                  ("robustness_specs", robustness_table), ("estimators", u3_table)):
             (gen / f"{filename}.tex").write_text(content, encoding="utf-8")
         shutil.copyfile(template, slides / "deck.tex")
         pdf = slides / "Paper8_Defense.pdf"
