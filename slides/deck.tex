@@ -188,12 +188,12 @@ Option-to-series volatility-of-variance ratio \textbf{\V{us.sv.ratio}}. Equal $\
 \textbf{Excess kurtosis}\par\smallskip
 DM \V{paper.t7.kurt_all} to \V{paper.t7.kurt_ex}; BTC \V{us.t7.kurt_all} to \V{us.t7.kurt_ex}\par\medskip
 \ifdefined\historicalcontext
-{\small Full sample, then without the largest week.}\par\medskip
-\textbf{No-jump test} given option variance\par
+\textbf{No-jump test}\par
 DM $p$ = \V{paper.t6.p_no_jumps_svjd} (SVJD), \V{paper.t6.p_no_jumps} (SVJDC)\par
 BTC LR \V{history.t6.lr}, $p \le$ \V{history.t6.p}\par\smallskip
-{\small BTC fit gives option variance zero weight ($c_{v1}$ = \V{history.t6.cv1}; Bates \V{paper.t6.cv1}), so it is in effect a constant-variance test.}\par\medskip
-\textbf{Power}, Bates-scale jumps, known variance: \V{history.power.104} at 104 weeks, \V{history.power.385} at \V{paper.t6.n}.
+{\small BTC gives option variance zero weight ($c_{v1}$ = \V{history.t6.cv1}; Bates \V{paper.t6.cv1}).}\par\medskip
+\textbf{Power} (upper bound)\par
+\V{history.power.104} at 104 weeks, \V{history.power.385} at \V{paper.t6.n}
 \else
 Each pair shows the full sample and the sample without the largest week.
 \fi
@@ -201,8 +201,8 @@ Each pair shows the full sample and the sample without the largest week.
 \plot[0.52]{power}
 \end{columns}
 \ifdefined\historicalcontext
-\par\smallskip{\small\textbf{At Bates's \V{paper.t6.n} weeks the fixed-mark, known-variance test has power \V{history.power.385} (upper bound):} his $p$ = \V{paper.t6.p_no_jumps} means either fewer physical jumps than options imply ($\lambda<\lambda^*$: a jump premium or a peso problem), or power lost by estimating the variance and the marks. Two years give \V{history.power.104}.}
-\source{Bates, Tables 6--7. BTC: \V{history.t6.weeks} weeks, \V{history.t6.period}; bootstrap \V{history.t6.draws} draws, failures counted against the null; $c_{v1}=0$: LR \V{history.t6.r13.lr}, $p$ = \V{history.t6.r13.p}. Power: paper's jump sizes as fixed marks, known variance (an upper bound).}
+\par\smallskip{\small\textbf{Bates's $p$ = \V{paper.t6.p_no_jumps} despite high power:} fewer physical jumps than options imply ($\lambda<\lambda^*$), or power lost to estimated variance.}
+\source{Kurtosis: full sample, then without the largest week. Bates, Tables 6--7. BTC: \V{history.t6.weeks} weeks, \V{history.t6.period}; bootstrap \V{history.t6.draws} draws, failures counted against the null; $c_{v1}=0$: LR \V{history.t6.r13.lr}, $p$ = \V{history.t6.r13.p}. Power: paper's jump sizes as fixed marks, known variance (an upper bound).}
 \else
 \source{Bates, Table 7, and run \V{run.id}. The power simulation uses the paper's jump sizes and known variance dynamics.}
 \fi
