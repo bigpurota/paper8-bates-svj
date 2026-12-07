@@ -245,7 +245,9 @@ def test_stored_fits_reproduce_direct_evaluate_with_real_estimator(market):
     assert model_rows == direct_rows
     assert metrics == [row for row in direct_metrics if row["id"] in spec_points.METRICS]
     values = {(row["id"], row["metric"]): row["value"] for row in metrics}
-    assert values["R3", "ascending_pseudo_loglikelihood_order"].count("<") == 4
+    order = values["R3", "ascending_pseudo_loglikelihood_order"]
+    # DV can collapse to BS on this small synthetic panel, so ties are allowed; all five models must be ranked.
+    assert order.count("<") + order.count("=") == 4
     assert values["R5", "option_sigma_v"] is not None
 
 
