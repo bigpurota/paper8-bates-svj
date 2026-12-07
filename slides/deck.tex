@@ -154,7 +154,7 @@ Free SVJD assigns \V{paper.free_jump_share} of long-run variance to jumps, with 
 \begin{frame}{The variance distribution in the paper and in bitcoin}
 \plot[0.43]{variance}
 \ifdefined\historicalcontext
-{\small \V{history.panel}.\par
+{\small \V{history.panel} (\V{overlap.span}).\par
 Option-to-series volatility-of-variance ratio \textbf{\V{us.sv.ratio}}. Equal $\sigma_v$: Wald $\chi^2_1$ = \V{history.wald.sigma_v.chi2} ($z$ = \V{history.wald.sigma_v.z}, SE from \V{history.wald.draws} week-block draws), $p$ \V{history.wald.sigma_v.pr}.\par
 \V{us.jump.test_sentence}\par}
 \source{\V{history.archive} Variance divided by its sample mean. Bates, Figure 3, digitized from the scan.}
@@ -201,7 +201,7 @@ Each pair shows the full sample and the sample without the largest week.
 \plot[0.52]{power}
 \end{columns}
 \ifdefined\historicalcontext
-\par\smallskip{\small\textbf{At Bates's \V{paper.t6.n} weeks the test has power \V{history.power.385}:} his $p$ = \V{paper.t6.p_no_jumps} points to fewer physical jumps than options imply ($\lambda<\lambda^*$), not only to low power. Two years give \V{history.power.104}.}
+\par\smallskip{\small\textbf{At Bates's \V{paper.t6.n} weeks the fixed-mark, known-variance test has power \V{history.power.385} (upper bound):} his $p$ = \V{paper.t6.p_no_jumps} means either fewer physical jumps than options imply ($\lambda<\lambda^*$: a jump premium or a peso problem), or power lost by estimating the variance and the marks. Two years give \V{history.power.104}.}
 \source{Bates, Tables 6--7. BTC: \V{history.t6.weeks} weeks, \V{history.t6.period}; bootstrap \V{history.t6.draws} draws, failures counted against the null; $c_{v1}=0$: LR \V{history.t6.r13.lr}, $p$ = \V{history.t6.r13.p}. Power: paper's jump sizes as fixed marks, known variance (an upper bound).}
 \else
 \source{Bates, Table 7, and run \V{run.id}. The power simulation uses the paper's jump sizes and known variance dynamics.}
@@ -300,7 +300,7 @@ False jumps when there are none & Known-truth SV panels: \V{us.sims.SV.lr_count}
 Jump size fitted to noise & Known-truth SV: SVJDC jump size above cutoff in \V{us.sims.SV.constrained_count}; no BTC size reported \\
 Parameters at bounds & Historical SVJD $\beta^*$ at its lower bound \V{table2.svjd_beta} (B5a); null refits share the bounds \\
 \V{us.n_trades} trades with correlated errors & Bootstrap by whole weeks, \V{history.wald.draws} draws, for SEs and the Wald test \\
-Specification search & Design frozen before BTC fits; changes dated in DEVIATIONS; specifications listed in README \\
+Specification search & Design frozen before BTC fits; changes dated in DEVIATIONS; \V{spec.count} panel specifications fitted (\V{spec.count.history} historical, \V{spec.count.control} control), listed in README \\
 Unstable parameters & Bates: Table 4. Us: \V{history.stab.k} full halves reject equal $\sigma_v$ ($p$ \V{history.stab.sigma_v.p}) and $\beta^*$ ($p$ \V{history.stab.beta.p}); the control shares \V{overlap.weeks} of \V{overlap.total} weeks, yet its half-lives differ (B5) \\
 \bottomrule
 \end{tabularx}}
@@ -488,7 +488,7 @@ The replication table tracks fit ordering, option-to-series volatility of varian
 \ifdefined\historicalcontext
 \begin{frame}{B5a. Option-panel parameters: Bates Table 2 and historical BTC}
 \relax{\scriptsize\renewcommand{\arraystretch}{1.0}\setlength{\tabcolsep}{3pt}\input{gen/table2.tex}}\par\smallskip
-{\small Cluster SEs in parentheses. SVJD $\beta^*$ sits at its lower bound \V{table2.svjd_beta}, so its SE, half-life and $\sqrt{\alpha/\beta^*}$ are not estimates. The bound can only lower the SVJD fit, so the jump LR is conservative. Jump size is not interpreted (B4, B7).}
+{\small Cluster SEs in parentheses. SVJD $\beta^*$ sits at its lower bound \V{table2.svjd_beta}, so its SE, half-life and $\sqrt{\alpha/\beta^*}$ are not estimates. The bound can only lower the SVJD fit, so the jump LR is conservative. n.r.: BTC jump size ($\bar k^*$, $\delta$) not reported, since the constrained model fails the known-truth size check (B4); $\lambda^*$ as on B7.}
 \source{Historical panel, \V{us.n_trades} trades on \V{us.n_wednesdays} Wednesdays, concentrated NL-OLS pseudo-likelihood; Bates: NL-GLS log-likelihood, so lnL levels are not comparable. Bootstrap SEs: table2.csv.}
 \end{frame}
 \fi

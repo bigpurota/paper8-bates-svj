@@ -104,7 +104,24 @@ def table(title, data, widths="lXX"):
     return "\n".join([*lines, r"\bottomrule", r"\end{tabularx}", ""])
 
 
-def forward_point_values(evidence, directory, values):
+def specification(calendar, *, currency="BTC", window="primary", forward="primary_index_times_basis",
+                  support="method_specific", estimator="ols"):
+    """One fitted panel design; the same design reached from two result files is the same specification."""
+    return calendar, currency, window, forward, support, estimator
+
+
+def specification_values(specs):
+    """How many distinct panel designs were fitted with the option models (slide 13, README)."""
+    if specification("historical") not in specs or specification("control") not in specs:
+        raise ValueError("The specification count must include both primary panels")
+    by_calendar = {calendar: sum(spec[0] == calendar for spec in specs) for calendar in ("historical", "control")}
+    if sum(by_calendar.values()) != len(specs):
+        raise ValueError("Unknown calendar in the specification count")
+    return {"spec.count": f"{len(specs)}", "spec.count.history": f"{by_calendar['historical']}",
+            "spec.count.control": f"{by_calendar['control']}"}
+
+
+def forward_point_values(evidence, directory, values, specs=None):
     stage = directory / "forward_points"
     manifest_path = stage / "manifest.json"
     values["history.forward.speech"] = "The point-estimate comparison across four forwards is pending."
@@ -126,6 +143,8 @@ def forward_point_values(evidence, directory, values):
     ordering = "ascending_pseudo_loglikelihood_order"
     ranking = {(method, support): metrics[method, support, "R3", ordering] for method in FORWARD_LABELS
                for support in ("method_specific", "common")}
+    if specs is not None:
+        specs.update(specification("historical", forward=method, support=support) for method, support in ranking)
     sizes = {(int(row["trades"]), int(row["wednesdays"])) for (_, support), row in ranking.items()
              if support == "common"}
     (trades, weeks), = sizes
@@ -677,7 +696,7 @@ SPEC_LABELS = {"btc_primary_window": "BTC 14–17 UTC (control refit)", "btc_rob
                "eth_primary_window": "ETH 14–17 UTC", "eth_robustness_window": "ETH 08–11 UTC"}
 
 
-def spec_table(evidence, control_dir, values):
+def spec_table(evidence, control_dir, values, specs=None):
     """R3–R6 point estimates for the registered window and currency robustness specifications."""
     out = control_dir / "spec_points"
     manifest = evidence.json(out / "manifest.json")
@@ -694,6 +713,8 @@ def spec_table(evidence, control_dir, values):
     rows, ratios = [], {}
     for spec, label in SPEC_LABELS.items():
         case = by[spec]
+        if specs is not None:
+            specs.add(specification("control", currency=spec.split("_")[0].upper(), window=spec.split("_")[1]))
         ratios[spec] = float(case["sigma_v_ratio"])
         rows.append((label, f"{case['trades']:,}", case["ascending_pseudo_loglikelihood_order"],
                      f"{float(case['option_sigma_v']):.2f} / {float(case['series_sigma_v']):.2f}", f"{ratios[spec]:.2f}",
@@ -725,7 +746,7 @@ def spec_table(evidence, control_dir, values):
 U3_LABELS = {"ols": "NL-OLS (main)", "gls": "NL-GLS, Bates eqs. 23–26", "iv_weighted": "IV-weighted NL-OLS"}
 
 
-def estimator_table(evidence, control_dir, values):
+def estimator_table(evidence, control_dir, values, specs=None):
     """U3: SV consistency and SVJD jump decomposition under the three registered estimators."""
     out = control_dir / "estimator_comparison"
     manifest = evidence.json(out / "manifest.json")
@@ -740,6 +761,8 @@ def estimator_table(evidence, control_dir, values):
     table_rows = []
     for estimator, label in U3_LABELS.items():
         sv, svjd = rows[estimator, "SV"], rows[estimator, "SVJD"]
+        if specs is not None:
+            specs.add(specification("control", estimator=estimator))
         bound = f" ({svjd['at_bounds'].replace('sigma_v', 'σv').replace('_', ' ')} at bound)" if svjd["at_bounds"] else ""
         table_rows.append((label, f"{numeric(sv, 'sigma_v_ratio_options_over_series'):.2f}",
                            f"{numeric(svjd, 'lam'):.1f}{bound}"))
@@ -766,7 +789,7 @@ R7_FORWARDS = {"primary_index_times_basis": "Index × basis", "nearest_futures_t
                "crossfit_iv_implied": "Cross-fitted IV", "call_put_parity": "Call–put parity"}
 
 
-def r7_forward_table(evidence, control_dir, values):
+def r7_forward_table(evidence, control_dir, values, specs=None):
     """Joint SVC test (R7) on the two-year control for each registered forward and support."""
     cases = control_dir / "r7_calibration_cases"
     rows, null_max, calibrated, uncalibrated, repetitions = [], 0., [], [], set()
@@ -812,6 +835,8 @@ def r7_forward_table(evidence, control_dir, values):
             else:
                 status = "not calibrated (small panel)"
                 uncalibrated.append(0)
+            if specs is not None:
+                specs.add(specification("control", forward=method, support=support))
             rows.append((label, "own" if support == "method_specific" else "common", f"{trades} / {weeks}",
                          f"{observed['statistic_r7']:.1f}", status))
     (draws_planned,) = repetitions
@@ -956,10 +981,14 @@ def extra_values(evidence, directory, control_dir, values):
 TABLE2_COLUMNS = (("alpha", r"$\alpha$", 3), ("beta_star", r"$\beta^*$", 2), ("sigma_v", r"$\sigma_v$", 3),
                   ("rho", r"$\rho$", 3), ("lam", r"$\lambda^*$", 2), ("kbar", r"$\bar k^*$", 3), ("delta", r"$\delta$", 3))
 DERIVED_COLUMNS = (("half_life_months", "Half-life, months", 1),)
+# Jump-size parameters withheld for BTC under the jump-interpretation rule (config.yaml reporting
+# publish_jump_size_requires); λ* is shown, as on B7.
+TABLE2_WITHHELD = ("kbar", "delta")
 
 
-def table2_backup(fits_path, paper_table2, values):
-    """Bates Table 2 next to the historical BTC fit; parameters at a bound get no SE and no derived quantities."""
+def table2_backup(fits_path, paper_table2, values, withheld=TABLE2_WITHHELD):
+    """Bates Table 2 next to the historical BTC fit; parameters at a bound get no SE and no derived quantities,
+    and BTC jump-size parameters are not reported."""
     btc = rows(fits_path, "model", {"model", "status", "at_bounds", "lnL"}, allow_empty={"at_bounds"})
 
     def cell(text, se=""):
@@ -982,6 +1011,8 @@ def table2_backup(fits_path, paper_table2, values):
                                f"{value:.{digits}f}" if value is not None else "")
             if not ours.get(key, "").strip():
                 our_cells.append("")
+            elif key in withheld:
+                our_cells.append("n.r.")
             elif key in bounds:
                 our_cells.append(cell(f"{float(ours[key]):g}", "at bound"))
                 flagged.append((model, key, float(ours[key])))
@@ -1129,6 +1160,9 @@ def readme_comparison(values, control, paper_ranking, paper_ratio, ratio, contro
         "the jump bound is conditional on the unrun stock reducer.",
         "- Post-hoc additions after the data: the half-year Wald on complete halves, the U1 band t-statistics, the panel "
         "overlap count and the U2 date ranges.",
+        f"- Specifications fitted with the option models: {values['spec.count']} distinct panel designs (calendar, "
+        f"currency, window, forward, support and estimator), {values['spec.count.history']} on the historical calendar "
+        f"and {values['spec.count.control']} on the two-year control; they are listed under Specifications below.",
         "",
         f"{values['us.jump.size_sentence']} "
         f"{values['control.r7.sentence']} {values['control.r9.sentence']} See DEVIATIONS.md. "
@@ -1218,6 +1252,10 @@ def build(main_id, control_id, output, bound_dir=None, *, canonical_speech=False
         "overlap.trades": f"{overlap['shared_trades']:,}", "overlap.history_trades": f"{overlap['history_trades']:,}",
         "overlap.share": f"{overlap['shared_trades'] / overlap['history_trades']:.1%}",
         "overlap.other": f"{overlap['history_weeks'] - overlap['shared_weeks']}",
+        "overlap.first": overlap["first_shared"], "overlap.last": overlap["last_shared"],
+        "overlap.span": (f"{overlap['shared_weeks']} of {overlap['history_weeks']} Wednesdays and "
+                         f"{overlap['shared_trades'] / overlap['history_trades']:.1%} of trades fall in "
+                         f"{overlap['first_shared']} to {overlap['last_shared']}"),
         "overlap.sentence": (
             f"The two-year control is not an independent sample: all {overlap['shared_weeks']} of its Wednesdays are "
             f"among the historical {overlap['history_weeks']}, carrying {overlap['shared_trades']:,} of "
@@ -1263,7 +1301,8 @@ def build(main_id, control_id, output, bound_dir=None, *, canonical_speech=False
         values["history.stability"] += f"; registered test status {statuses['SV']['status']}"
     paper = {row["id"]: row for row in read_comparisons(history_dir)}
     values["history.residual_sd"] = paper["R10"]["ours"].split(";")[0].replace("тиков", "ticks")
-    forward_table = forward_point_values(evidence, history_dir, values)
+    specs = {specification("historical")}
+    forward_table = forward_point_values(evidence, history_dir, values, specs)
 
     recovery_dir = RESULTS / "constrained_recovery"
     record = evidence.json(recovery_dir / "run_manifest.json")
@@ -1342,9 +1381,11 @@ def build(main_id, control_id, output, bound_dir=None, *, canonical_speech=False
     ])
     table2_table = table2_backup(history_dir / "table2.csv", paper_numbers["table2"], values)
 
-    robustness_table = spec_table(evidence, control_dir, values)
-    u3_table = estimator_table(evidence, control_dir, values)
-    r7_table = r7_forward_table(evidence, control_dir, values)
+    specs.add(specification("control"))
+    robustness_table = spec_table(evidence, control_dir, values, specs)
+    u3_table = estimator_table(evidence, control_dir, values, specs)
+    r7_table = r7_forward_table(evidence, control_dir, values, specs)
+    values.update(specification_values(specs))
     readme_block = readme_comparison(values, control, paper["R3"]["paper"], float(values["paper.sv.ratio"]), ratio,
                                      control_ratio, status, history_dir.name)
     template = evidence.record(ROOT / "slides/deck.tex")

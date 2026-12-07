@@ -144,6 +144,7 @@ def test_panel_overlap_counts_shared_wednesdays_and_trades():
     assert overlap["history_weeks"] == 3 and overlap["shared_weeks"] == 2
     assert overlap["history_trades"] == 160 and overlap["shared_trades"] == 150
     assert overlap["control_only_weeks"] == 0
+    assert (overlap["first_shared"], overlap["last_shared"]) == ("2024-12-04", "2024-12-11")
 
 
 def test_u1_band_t_is_two_way_clustered_and_signed():
@@ -201,6 +202,46 @@ def test_table2_backup_does_not_print_estimates_for_parameters_at_bounds(tmp_pat
 
     assert "8317" not in latex and "n/a" in latex and "at bound" in latex and "(0.380)" not in latex
     assert values["table2.svjd_beta"] == "0.001"
+
+
+def test_table2_backup_withholds_btc_jump_size_but_keeps_intensity(tmp_path):
+    from src.build_history_deck import table2_backup
+    path = tmp_path / "table2.csv"
+    header = ("model,status,at_bounds,lnL,alpha,alpha_se_cluster,beta_star,beta_star_se_cluster,sigma_v,"
+              "sigma_v_se_cluster,rho,rho_se_cluster,lam,lam_se_cluster,kbar,kbar_se_cluster,delta,delta_se_cluster,"
+              "half_life_months\n")
+    body = "".join(f"{m},ok,,{i},,,,,,,,,,,,,,,\n" for i, m in enumerate(("BS", "DV", "SV")))
+    body += "DVJD,ok,,5,,,,,,,,,7.77,1.11,-0.289,0.044,0.952,0.081,\n"
+    body += "SVJD,ok,,10,0.28,0.05,0.5,0.1,2.1,0.17,-0.09,0.06,20.28,3.757,-0.022,0.0061,0.067,0.0062,8.0\n"
+    path.write_text(header + body)
+    paper = {m: {"lnL": 1.0} for m in ("BS", "DV", "DVJD", "SV")}
+    paper["SVJD"] = {"lnL": 2.0, "delta": 0.333, "delta_se": 0.01}
+
+    latex = table2_backup(path, paper, {})
+
+    btc_rows = [line for line in latex.splitlines() if line.startswith(" & BTC")]
+    assert len(btc_rows) == 5
+    for number in ("-0.289", "0.952", "0.044", "0.081", "-0.022", "0.067", "0.006"):
+        assert all(number not in line for line in btc_rows), number
+    assert sum(line.count("n.r.") for line in btc_rows) == 4
+    assert "20.28" in latex and "7.77" in latex and "0.333" in latex
+
+
+def test_specification_count_merges_designs_reached_twice():
+    from src.build_history_deck import specification, specification_values
+    specs = {specification("historical"), specification("control")}
+    specs |= {specification("historical", forward=f, support=s) for f in ("primary_index_times_basis", "parity")
+              for s in ("method_specific", "common")}
+    specs |= {specification("control", forward=f, support=s) for f in ("primary_index_times_basis", "parity")
+              for s in ("method_specific", "common")}
+    specs |= {specification("control", currency=c, window=w) for c in ("BTC", "ETH") for w in ("primary", "robustness")}
+    specs |= {specification("control", estimator=e) for e in ("ols", "gls", "iv_weighted")}
+
+    values = specification_values(specs)
+
+    assert (values["spec.count"], values["spec.count.history"], values["spec.count.control"]) == ("13", "4", "9")
+    with pytest.raises(ValueError):
+        specification_values({specification("historical")})
 
 
 def test_speech_budgets_fit_fifteen_minutes():
