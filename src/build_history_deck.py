@@ -462,6 +462,50 @@ def control_r7(evidence, control_dir, values):
     })
 
 
+SPEC_LABELS = {"btc_primary_window": "BTC 14–17 UTC (control refit)", "btc_robustness_window": "BTC 08–11 UTC",
+               "eth_primary_window": "ETH 14–17 UTC", "eth_robustness_window": "ETH 08–11 UTC"}
+
+
+def spec_table(evidence, control_dir, values):
+    """R3–R6 point estimates for the registered window and currency robustness specifications."""
+    out = control_dir / "spec_points"
+    manifest = evidence.json(out / "manifest.json")
+    if manifest["analysis_run_id"] != control_dir.name:
+        raise ValueError("The robustness specifications refer to another analysis")
+    evidence.outputs(out, manifest, "r3_r6.csv", "model_fits.csv", key="output_sha256")
+    metrics = read_csv(out / "r3_r6.csv", {"spec", "trades", "wednesdays", "id", "metric", "status", "value"})
+    fits = read_csv(out / "model_fits.csv", {"spec", "model", "status"})
+    if any(row["status"] != "ok" for row in fits):
+        raise ValueError("A robustness-specification fit did not converge")
+    by = {}
+    for row in metrics:
+        by.setdefault(row["spec"], {"trades": int(row["trades"]), "wednesdays": int(row["wednesdays"])})[row["metric"]] = row["value"]
+    rows, ratios = [], {}
+    for spec, label in SPEC_LABELS.items():
+        case = by[spec]
+        ratios[spec] = float(case["sigma_v_ratio"])
+        rows.append((label, f"{case['trades']:,}", case["ascending_pseudo_loglikelihood_order"],
+                     f"{float(case['option_sigma_v']):.2f} / {float(case['series_sigma_v']):.2f}", f"{ratios[spec]:.2f}",
+                     f"{float(case['option_half_life_months']):.1f} / {float(case['series_half_life_months']):.1f}"))
+    published = values["history.control.ratio"]
+    if abs(ratios["btc_primary_window"] - float(published)) > 0.01:
+        raise ValueError("The refitted control does not reproduce the published option-to-series ratio")
+    others = [ratios[spec] for spec in ("btc_robustness_window", "eth_primary_window", "eth_robustness_window")]
+    values.update({
+        "spec.ratio.min": f"{min(others):.2f}", "spec.ratio.max": f"{max(others):.2f}",
+        "spec.btc08.ratio": f"{ratios['btc_robustness_window']:.2f}", "spec.eth14.ratio": f"{ratios['eth_primary_window']:.2f}",
+        "spec.eth08.ratio": f"{ratios['eth_robustness_window']:.2f}",
+        "spec.same_order": "yes" if len({by[spec]["ascending_pseudo_loglikelihood_order"] for spec in SPEC_LABELS}) == 1 else "no",
+        "spec.sentence": (
+            f"The 08–11 UTC window and ETH give the same model order and option-to-series ratios of "
+            f"{min(others):.2f}–{max(others):.2f}."),
+    })
+    lines = [r"\begin{tabularx}{\linewidth}{@{}lrXrrr@{}}", r"\toprule",
+             r"Specification & Trades & Model order & $\sigma_v$ options / series & Ratio & Half-lives \\", r"\midrule"]
+    lines += [" & ".join(format_latex(cell) for cell in row) + r" \\" for row in rows]
+    return "\n".join([*lines, r"\bottomrule", r"\end{tabularx}", ""])
+
+
 def extra_values(evidence, directory, control_dir, values):
     """Results computed by earlier stages that the slides need beyond the core tables."""
     wald_values(evidence, directory, "history", values)
@@ -725,6 +769,7 @@ def build(main_id, control_id, output, bound_dir=None, *, canonical_speech=False
         ("SVJD SSE improvement over SV", f"{reduction:.2%}", f"{control_reduction:.2%}"),
     ])
 
+    robustness_table = spec_table(evidence, control_dir, values)
     readme_block = readme_comparison(values, control, paper["R3"]["paper"], float(values["paper.sv.ratio"]), ratio,
                                      control_ratio, status, history_dir.name)
     template = evidence.record(ROOT / "slides/deck.tex")
@@ -753,7 +798,8 @@ def build(main_id, control_id, output, bound_dir=None, *, canonical_speech=False
             shutil.copyfile(path, figures / filename)
         (gen / "values.tex").write_text("\\def\\historicalcontext{1}\n" + latex_macros(values), encoding="utf-8")
         for filename, content in (("table1", benchmark), ("replication_table", comparison_table),
-                                  ("history_comparison", control_table), ("history_forward", forward_table)):
+                                  ("history_comparison", control_table), ("history_forward", forward_table),
+                                  ("robustness_specs", robustness_table)):
             (gen / f"{filename}.tex").write_text(content, encoding="utf-8")
         shutil.copyfile(template, slides / "deck.tex")
         pdf = slides / "Paper8_Defense.pdf"

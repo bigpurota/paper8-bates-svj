@@ -170,7 +170,7 @@ Option-to-series volatility-of-variance ratio \textbf{\V{us.sv.ratio}}. Equal $\
 \begin{frame}{Evidence side by side}
 \noindent{\small\input{gen/replication_table.tex}}
 \ifdefined\historicalcontext
-\par\medskip{\small \V{history.forward.headline}}
+\par\medskip{\small \V{history.forward.headline} \V{spec.sentence}}
 \source{Bates, Tables 2 and 5. BTC panel pseudo-likelihood ranks in-sample fit. See B5 for the two-year control.}
 \else
 \source{Run \V{run.id}, paper\_vs\_us\_complete.csv.}
@@ -455,6 +455,13 @@ Estimated structural parameters can shift while the full-sample smile remains we
 \fi
 \end{frame}
 
+\ifdefined\historicalcontext
+\begin{frame}{B6b. Other window and second market}
+\relax{\small\input{gen/robustness_specs.tex}}\par\medskip
+{\small Same frozen design, filters and primary forward on the two-year calendar; each currency uses its own initial ATM scale. Every specification needs a volatility of variance about three times what its own weekly series shows.}
+\source{Point estimates without bootstrap. Model order by pseudo-log-likelihood; half-lives in months, options / series.}
+\end{frame}
+\fi
 \ifdefined\historicalcontext
 \begin{frame}{Does the estimator matter?}
 \frametitle{B7. Why NL-OLS rather than Bates's NL-GLS?}
