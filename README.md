@@ -25,21 +25,35 @@ The default run ID is `replication`. Set `RUN_ID` to a new name after changing t
 | Measure | Bates, Deutsche mark | BTC, available history | BTC, original two-year control |
 |---|---|---|---|
 | Wednesdays with fitted prices | 372 | 117 | 104 |
+| Wednesdays shared with the historical panel | — | — | all 104 (47,801 of 50,593 historical trades, 94.5%) |
 | Option trades | 19,689 | 50,593 | 45,684 |
 | In-sample model order | BS < DV < DVJD < SV < SVJD | BS < DV < SV < DVJD < SVJD | BS < DV < SV < DVJD < SVJD |
 | Volatility of variance, options / series | 0.285 / 0.140 | 1.374 / 0.4308 | 1.42 / 0.4348 |
 | Option-to-series ratio | 2.04 | 3.19 | 3.27 |
-| Equal volatility of variance | joint LR, p < 1e-16 | two-step Wald χ² 93.3, p = 4.6e-22 | two-step Wald χ² 59.7, p = 1.1e-14 |
-| Joint SVC restriction (R7) | p < 1e-16 | not calibrated | LR 157.3, bootstrap p = 0.040 |
+| SV half-lives, months, options / series | 6.4 / 2.3 | 20.04 / 10.10 | 8.63 / 1.91 |
+| Equal volatility of variance | joint LR, p < 1e-16 | two-step Wald χ² 93.3 (z = 9.7), p < 0.001 | two-step Wald χ² 59.7 (z = 7.7), p < 0.001 |
+| Joint SVC restriction (R7) | p < 1e-16 | not calibrated | LR 157.3, bootstrap p = 0.040 (floor 8/200; rejects at 5% but not at the preregistered 1% criterion) |
 | Jumps given the restriction (R9) | p < 1e-16 | not calibrated | LR 5,047, bootstrap p = 0.020 |
-| Zero jump intensity in options | rejected (joint test) | bootstrap under fitted SV, p ≤ 2/201 | not run |
-| No jumps in weekly futures returns | p = 0.117 | LR 3.35, p ≤ 0.31 (105 weeks) | not run |
+| Zero jump intensity in options | rejected (joint test) | bootstrap under fitted SV, conditional p ≤ 2/201 | not run |
+| No jumps in weekly futures returns | p = 0.343 (SVJD variance), 0.117 (SVJDC) | LR 3.35, p ≤ 0.31 (105 weeks, 2024-11-27 to 2026-12-02) | not run |
+| Option variance informative in weekly returns (cv1 = 0) | cv1 = 0.61, p = 0.001 | fitted cv1 = 0: LR 0.00, p = 1.00; the weekly test is effectively constant-variance | not run |
+| SVJD residual SD | about 2–12 ticks (NL-GLS) | 7.799–67.53 ticks | — |
+| Half-year parameter stability | rejected, p < 1e-16 | registered test incomplete; 4 complete halves 2025-H1 to 2026-H2: σv χ²(3) = 13.3, p = 0.004, β* χ²(3) = 28.8, p < 0.001 | shares those halves |
 | Excess kurtosis of weekly returns, all / without largest week | 1.00 / 0.08 | 1.20 / 0.88 | — |
 | Table 1 Fourier prices | published | 25/25 within 0.000496 cents | same code |
 
-Why the numbers differ: BTC options are European and coin-settled, while Bates used American PHLX options on the mark; bitcoin variance is far higher and more persistent; we fit by concentrated NL-OLS where Bates used NL-GLS; the main fit uses quarterly expiries, while the maturity study (U1) uses every listed expiry instead of two bins; and forwards come from the index and dated futures within the same Wednesday window. The qualitative result reproduces: options need a far more volatile variance than their own weekly series shows, and a weekly return series cannot detect option-sized jumps.
+Why the numbers differ: BTC options are European and coin-settled, while Bates used American PHLX options on the mark; bitcoin variance is far higher, and its persistence is imprecisely estimated and depends on the sample (SV half-lives 20.04 and 10.10 months historically, 8.63 and 1.91 on the two-year control); we fit by concentrated NL-OLS where Bates used NL-GLS; the main fit uses quarterly expiries, while the maturity study (U1) uses every listed expiry instead of two bins; and forwards come from the index and dated futures within the same Wednesday window. The qualitative result reproduces: options need a far more volatile variance than their own weekly series shows. Neither weekly futures series rejects no jumps (DM p = 0.117, BTC p ≤ 0.31). A simulation of the fixed-mark, known-variance test at Bates's DM parameters gives 54.4% power at 104 weeks and 90.4% at 385, Bates's sample length, an upper bound; power at BTC variance and jump scale was not simulated. The two-year control shares all its Wednesdays with the historical panel, so it is a sensitivity check, not independent confirmation.
 
-Jump size is not reported: constrained recovery failed in known-truth simulations. On the reproduced two-year control, Bates's joint SVC restriction gives LR 157.3; 0 of 192 converged draws simulated under SVC reach it, and the 7 non-converged draws count against the null, so bootstrap p = 0.040. Given that restriction, jumps are still needed: the SVJDC-versus-SVC LR is 5,047, 0 of 196 converged null draws reach it and 3 failed draws count against the null, so bootstrap p = 0.020. See DEVIATIONS.md. [Server comparison R1–R11, Russian notes](results/cuda-btc-historical-20261204/paper_vs_us.md) · [Defense slides](results/cuda-btc-historical-20261204/defense/Paper8_Defense.pdf) · [Speaker notes](results/cuda-btc-historical-20261204/defense/SPEECH_EN.md)
+Main deviations (details and dates in DEVIATIONS.md):
+
+- The historical panel reports the two-step Wald test of equal volatility of variance; the joint R7 and R9 tests are calibrated only on the two-year control.
+- Estimation is concentrated NL-OLS (NL-GLS and IV weights are robustness fits on the control, slide B7).
+- The forward is the Deribit index times the median futures basis; three alternative forwards are reported (B6, B6c).
+- BTC jump size is not reported, because the constrained model fails the known-truth size check.
+- The BTC jump-presence bound and the R7 calibration were completed after the compute servers were released; the jump bound is conditional on the unrun stock reducer.
+- Post-hoc additions after the data: the half-year Wald on complete halves, the U1 band t-statistics, the panel overlap count and the U2 date ranges.
+
+Constrained BTC jump size remains unidentified: with no jumps in the simulated truth, the constrained model still reports sizeable jumps in 72/98 panels (limit 20%), although it recovers jump intensity and size in 20/20 and 20/20 panels with jumps. On the reproduced two-year control, Bates's joint SVC restriction gives LR 157.3; 0 of 192 converged draws simulated under SVC reach it, and the 7 non-converged draws count against the null, so bootstrap p = 0.040. That rejects at 5% but not at our preregistered 1% criterion for the joint test. With 7 failed draws counted against the null, 8/200 = 0.040 is the smallest p this run could give. Given that restriction, jumps are still needed: the SVJDC-versus-SVC LR is 5,047, 0 of 196 converged null draws reach it and 3 failed draws count against the null, so bootstrap p = 0.020. See DEVIATIONS.md. [Original server comparison, Russian, 4 December (R7, R9 and R12–R14 were completed later and appear above)](results/cuda-btc-historical-20261204/paper_vs_us.md) · [Defense slides](results/cuda-btc-historical-20261204/defense/Paper8_Defense.pdf) · [Speaker notes](results/cuda-btc-historical-20261204/defense/SPEECH_EN.md) · [Q&A](results/cuda-btc-historical-20261204/defense/QA_EN.md)
 
 <!-- END GENERATED COMPARISON -->
 
