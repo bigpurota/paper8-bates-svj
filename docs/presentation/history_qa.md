@@ -29,7 +29,7 @@ A: Deribit publishes every option and futures trade with timestamps, across doze
 A: It removes the early-exercise approximation from our side, so our pricing error is pure model error. We reproduce Bates's European Fourier prices in Table 1 exactly. We did not implement his American approximation.
 
 **Q7. What is the forward for each option trade?**
-A: The Deribit index at the trade times the median futures basis for that expiry in the window. Three other forwards — nearest futures within five minutes, call–put parity and a cross-fitted IV forward — give the same model order on the {{history.forward.common_trades}} trades they share.
+A: The Deribit index at the trade times the median futures basis for that expiry in the window. Three other forwards — nearest futures within five minutes, call–put parity and a cross-fitted IV forward — give the same model order on the {{history.forward.common_trades}} trades they share. On the two-year control the joint SVC test gives LRs of {{r7fwd.lr.min}}–{{r7fwd.lr.max}} under every forward, while no simulated null LR exceeds {{r7fwd.null.max}}; a formal p-value ({{control.r7.p}}) exists for the two large panels where the null refits converge (B6c).
 *Почему:* слайд 8 и B6.
 
 **Q8. How do you know you read Deribit prices correctly?**

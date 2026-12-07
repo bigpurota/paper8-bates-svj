@@ -541,6 +541,60 @@ def estimator_table(evidence, control_dir, values):
     return "\n".join([*lines, r"\bottomrule", r"\end{tabularx}", ""])
 
 
+R7_FORWARDS = {"primary_index_times_basis": "Index × basis", "nearest_futures_trade_5min": "Nearest futures",
+               "crossfit_iv_implied": "Cross-fitted IV", "call_put_parity": "Call–put parity"}
+
+
+def r7_forward_table(evidence, control_dir, values):
+    """Joint SVC test (R7) on the two-year control for each registered forward and support."""
+    cases = control_dir / "r7_calibration_cases"
+    rows, null_max = [], 0.
+    for method, label in R7_FORWARDS.items():
+        for support in ("method_specific", "common"):
+            if method == "primary_index_times_basis" and support == "method_specific":
+                case = control_dir / "r7_calibration"
+                trades, weeks = values["history.control.panel"].split(" trades on ")[0], "104"
+            else:
+                case = cases / f"{method}__{support}"
+                if not (case / "observed.json").is_file():
+                    continue
+                info = evidence.json(case / "case.json")
+                if info["method"] != method or info["support"] != support:
+                    raise ValueError(f"{case} has another forward or support")
+                trades, weeks = f"{info['n_trades']:,}", f"{info['n_wednesdays']}"
+            observed = read_checked(evidence.record(case / "observed.json"))
+            if observed["identity"]["run_id"] != control_dir.name:
+                raise ValueError(f"{case} refers to another analysis")
+            summary_path = case / "r7_summary.json"
+            draws = [read_checked(path) for path in sorted((case / "draws").glob("*.json"))]
+            failed = sum(draw["lr"] is None for draw in draws)
+            null_max = max([null_max, *(draw["lr"] for draw in draws if draw["lr"] is not None)])
+            if summary_path.is_file():
+                summary = read_checked(evidence.record(summary_path))
+                if summary["observed_sha256"] != sha256(case / "observed.json"):
+                    raise ValueError(f"{summary_path} does not match its observed fit")
+                missing = summary["repetitions"] - summary["successful_draws"]
+                if summary["status"] == "ok":
+                    status = (f"p = {summary['p_bootstrap']:.3f}; {summary['exceedances']} of "
+                              f"{summary['successful_draws']} reach it, {missing} failed")
+                else:
+                    status = (f"p undefined: {missing} of {summary['repetitions']} null fits failed; "
+                              f"{summary['exceedances']} of {summary['successful_draws']} reach it")
+            elif draws:
+                status = f"not calibrated: {failed} of the first {len(draws)} null fits failed"
+            else:
+                status = "not calibrated (small panel)"
+            rows.append((label, "own" if support == "method_specific" else "common", f"{trades} / {weeks}",
+                         f"{observed['statistic_r7']:.1f}", status))
+    lines = [r"\begin{tabularx}{\linewidth}{@{}llrrX@{}}", r"\toprule",
+             r"Forward & Support & Trades / weeks & LR & Bootstrap under SVC (199 draws) \\", r"\midrule"]
+    lines += [" & ".join(format_latex(cell) for cell in row) + r" \\" for row in rows]
+    values["r7fwd.null.max"] = f"{null_max:.1f}"
+    values["r7fwd.lr.min"] = f"{min(float(row[3]) for row in rows):.1f}"
+    values["r7fwd.lr.max"] = f"{max(float(row[3]) for row in rows):.1f}"
+    return "\n".join([*lines, r"\bottomrule", r"\end{tabularx}", ""])
+
+
 def extra_values(evidence, directory, control_dir, values):
     """Results computed by earlier stages that the slides need beyond the core tables."""
     wald_values(evidence, directory, "history", values)
@@ -806,6 +860,7 @@ def build(main_id, control_id, output, bound_dir=None, *, canonical_speech=False
 
     robustness_table = spec_table(evidence, control_dir, values)
     u3_table = estimator_table(evidence, control_dir, values)
+    r7_table = r7_forward_table(evidence, control_dir, values)
     readme_block = readme_comparison(values, control, paper["R3"]["paper"], float(values["paper.sv.ratio"]), ratio,
                                      control_ratio, status, history_dir.name)
     template = evidence.record(ROOT / "slides/deck.tex")
@@ -835,7 +890,8 @@ def build(main_id, control_id, output, bound_dir=None, *, canonical_speech=False
         (gen / "values.tex").write_text("\\def\\historicalcontext{1}\n" + latex_macros(values), encoding="utf-8")
         for filename, content in (("table1", benchmark), ("replication_table", comparison_table),
                                   ("history_comparison", control_table), ("history_forward", forward_table),
-                                  ("robustness_specs", robustness_table), ("estimators", u3_table)):
+                                  ("robustness_specs", robustness_table), ("estimators", u3_table),
+                                  ("r7_forwards", r7_table)):
             (gen / f"{filename}.tex").write_text(content, encoding="utf-8")
         shutil.copyfile(template, slides / "deck.tex")
         pdf = slides / "Paper8_Defense.pdf"

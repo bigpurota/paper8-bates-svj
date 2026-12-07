@@ -463,6 +463,13 @@ Estimated structural parameters can shift while the full-sample smile remains we
 \end{frame}
 \fi
 \ifdefined\historicalcontext
+\begin{frame}{B6c. Joint SVC test by forward}
+\relax{\scriptsize\input{gen/r7_forwards.tex}}\par\medskip
+{\small Observed LRs range from \V{r7fwd.lr.min} to \V{r7fwd.lr.max}; no simulated null LR in any case exceeds \V{r7fwd.null.max}. The registered p-value exists only where at least 90\% of null refits converge: the two large panels, both rejecting. On small panels and for the cross-fitted forward the refits fail too often, so no p-value is claimed.}
+\source{Two-year control. Common support: trades priced under all four forwards. Failed draws count against the null; at least 90\% must converge.}
+\end{frame}
+\fi
+\ifdefined\historicalcontext
 \begin{frame}{Does the estimator matter?}
 \frametitle{B7. Does the estimator change the answer? (U3)}
 \relax{\small\input{gen/estimators.tex}}\par\medskip
