@@ -47,10 +47,10 @@ Jump size is not reported: constrained recovery failed in known-truth simulation
 | Specification | Role | Status |
 |---|---|---|
 | BTC, 14:00–17:00 UTC, quarterly options | Primary panel | Fitted on the historical and the two-year calendars |
-| 08:00–11:00 UTC window | Window robustness | Used in the IV and native-forward audits; not refitted |
+| 08:00–11:00 UTC window | Window robustness | R3–R6 point estimates for BTC and ETH on the two-year calendar (`spec_points`, slide B6b) |
 | Nearest futures within five minutes, call–put parity, cross-fitted IV forward | Forward-price robustness | R3–R6 point estimates on own and shared support; joint R7–R9 not run |
-| ETH with a separately calibrated ATM scale | Market robustness | Not run |
-| NL-GLS and IV-weighted NL-OLS | Estimator checks | Not run |
+| ETH with a separately calibrated ATM scale | Market robustness | R3–R6 point estimates on the two-year calendar (`spec_points`, slide B6b) |
+| NL-GLS and IV-weighted NL-OLS | Estimator checks | SV and SVJD point estimates on the two-year control (`estimator_comparison`, slide B7) |
 
 See the [original specification](docs/preregistration/config.yaml), [reporting rules frozen before the BTC fit](docs/preregistration/config_pre_btc.yaml), [deviation log](DEVIATIONS.md), and [slide plan](docs/presentation/slides_plan.md).
 
