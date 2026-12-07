@@ -419,7 +419,8 @@ class _FourierGroup:
 
 
 class _PreparedPanel:
-    def __init__(self, panel):
+    def __init__(self, panel, row_weight=None):
+        """row_weight multiplies each trade's squared premium residual (None: OLS)."""
         self.panel = panel
         self.days, self.row_day = np.unique(panel.day, return_inverse=True)
         self.ndays = len(self.days)
@@ -436,10 +437,20 @@ class _PreparedPanel:
         self.state = state.astype(int)
         self.log_strike = np.log(self.strike)
         y = panel.premium_over_forward - self.intrinsic
-        weight = np.bincount(self.row_cell, weights=self.discount**2)
-        self.sqrt_weight = np.sqrt(weight)
-        self.target = np.bincount(self.row_cell, weights=self.discount * y) / weight
-        self.within_sse = float(np.sum((y - self.discount * self.target[self.row_cell])**2))
+        if row_weight is None:
+            weight = np.bincount(self.row_cell, weights=self.discount**2)
+            self.sqrt_weight = np.sqrt(weight)
+            self.target = np.bincount(self.row_cell, weights=self.discount * y) / weight
+            self.within_sse = float(np.sum((y - self.discount * self.target[self.row_cell])**2))
+        else:
+            # Weighted least squares: sum_i w_i (y_i - discount_i * price_cell)^2.
+            row_weight = np.asarray(row_weight, dtype=float)
+            if row_weight.shape != y.shape or not np.all(np.isfinite(row_weight) & (row_weight > 0)):
+                raise ValueError("row weights must be finite, positive and one per trade")
+            weight = np.bincount(self.row_cell, weights=row_weight * self.discount**2)
+            self.sqrt_weight = np.sqrt(weight)
+            self.target = np.bincount(self.row_cell, weights=row_weight * self.discount * y) / weight
+            self.within_sse = float(np.sum(row_weight * (y - self.discount * self.target[self.row_cell])**2))
         self.bs_variance, _, _ = self.profile(BatesParams(), np.full(self.ndays, .36))
         self.scale = float(np.median(self.bs_variance))
         time_days = 365 * self.time
