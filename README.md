@@ -30,7 +30,7 @@ The default run ID is `replication`. Set `RUN_ID` to a new name after changing t
 | Volatility of variance, options / series | 0.285 / 0.140 | 1.374 / 0.4308 | 1.42 / 0.4348 |
 | Option-to-series ratio | 2.04 | 3.19 | 3.27 |
 | Equal volatility of variance | joint LR, p < 1e-16 | two-step Wald χ² 93.3, p = 4.6e-22 | two-step Wald χ² 59.7, p = 1.1e-14 |
-| Joint SVC restriction (R7) | p < 1e-16 | not calibrated | not calibrated |
+| Joint SVC restriction (R7) | p < 1e-16 | not calibrated | LR 157.3, bootstrap p = 0.040 |
 | Zero jump intensity in options | rejected (joint test) | bootstrap under fitted SV, p ≤ 2/201 | not run |
 | No jumps in weekly futures returns | p = 0.117 | LR 3.35, p ≤ 0.31 (105 weeks) | not run |
 | Excess kurtosis of weekly returns, all / without largest week | 1.00 / 0.08 | 1.20 / 0.88 | — |
@@ -38,7 +38,7 @@ The default run ID is `replication`. Set `RUN_ID` to a new name after changing t
 
 Why the numbers differ: BTC options are European and coin-settled, while Bates used American PHLX options on the mark; bitcoin variance is far higher and more persistent; we fit by concentrated NL-OLS where Bates used NL-GLS; the main fit uses quarterly expiries, while the maturity study (U1) uses every listed expiry instead of two bins; and forwards come from the index and dated futures within the same Wednesday window. The qualitative result reproduces: options need a far more volatile variance than their own weekly series shows, and a weekly return series cannot detect option-sized jumps.
 
-Jump size is not reported: constrained recovery failed in known-truth simulations. The joint SVC likelihood-ratio test was not calibrated. See DEVIATIONS.md. [Server comparison R1–R11, Russian notes](results/cuda-btc-historical-20261204/paper_vs_us.md) · [Defense slides](results/cuda-btc-historical-20261204/defense/Paper8_Defense.pdf) · [Speaker notes](results/cuda-btc-historical-20261204/defense/SPEECH_EN.md)
+Jump size is not reported: constrained recovery failed in known-truth simulations. On the reproduced two-year control, Bates's joint SVC restriction gives LR 157.3; 0 of 192 converged draws simulated under SVC reach it, and the 7 non-converged draws count against the null, so bootstrap p = 0.040. See DEVIATIONS.md. [Server comparison R1–R11, Russian notes](results/cuda-btc-historical-20261204/paper_vs_us.md) · [Defense slides](results/cuda-btc-historical-20261204/defense/Paper8_Defense.pdf) · [Speaker notes](results/cuda-btc-historical-20261204/defense/SPEECH_EN.md)
 
 <!-- END GENERATED COMPARISON -->
 

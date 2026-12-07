@@ -431,6 +431,7 @@ def wald_values(evidence, directory, prefix, values):
 def control_r7(evidence, control_dir, values):
     """Joint SVC likelihood-ratio test (R7) calibrated on the reproduced two-year control panel."""
     values.update({"control.r7.available": "", "control.r7.lr": "", "control.r7.p": "", "control.r7.draws": "",
+                   "control.r7.failed": "",
                    "control.r7.sentence": "The joint SVC likelihood-ratio test was not calibrated."})
     out = control_dir / "r7_calibration"
     if not (out / "r7_summary.json").is_file():
@@ -452,10 +453,12 @@ def control_r7(evidence, control_dir, values):
         "control.r7.lr": f"{summary['statistic_r7']:.1f}",
         "control.r7.p": f"{p:.3f}",
         "control.r7.draws": f"{summary['exceedances']} of {summary['successful_draws']}",
+        "control.r7.failed": f"{summary['repetitions'] - summary['successful_draws']}",
         "control.r7.sentence": (
             f"On the reproduced two-year control, Bates's joint SVC restriction gives LR {summary['statistic_r7']:.1f}; "
-            f"{summary['exceedances']} of {summary['successful_draws']} draws simulated under SVC reach it, "
-            f"bootstrap p = {p:.3f}."),
+            f"{summary['exceedances']} of {summary['successful_draws']} converged draws simulated under SVC reach it, and "
+            f"the {summary['repetitions'] - summary['successful_draws']} non-converged draws count against the null, "
+            f"so bootstrap p = {p:.3f}."),
     })
 
 

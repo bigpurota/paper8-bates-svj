@@ -44,3 +44,7 @@ The registered Table 6 bootstrap needed 500 finite likelihood ratios. Draws 119 
 ## Slides report the two-step Wald test while the joint R7 test is unavailable — after data, 7 December 2026
 
 The joint SVC likelihood-ratio test (R7) was not calibrated before the server release. Table 5 already contains the preregistered two-step Wald diagnostic for equal volatility of variance in options and the weekly series, with standard errors from 200 paired weekly-block bootstrap draws. The slides and speech report it as "two-step Wald" and keep Bates's joint LR labelled as his test. The two tests answer related but different questions (see the first section of this file).
+
+## Joint SVC test (R7) calibrated on the reproduced two-year control — after data, 7 December 2026
+
+The two-year trade cache was rebuilt from the Deribit history API on 7 December 2026 and matched the published control run byte for byte (`deribit_trades.parquet` a8cb812c…, coverage 6abe5f27…). The historical cache could not be rebuilt byte for byte, so R7 is reported for the two-year control only. `src/r7_calibration.py` runs the R7 half of `joint_fit.joint_comparison`: the same SeedSequence(20261204).spawn(199) draws, SVC simulation and SVC/free-SV refits, without the SVJDC refits that only R9 needs; a test checks equality with `joint_comparison`'s R7 draws. Result: LR 157.3; none of 192 converged draws reach it; 7 draws whose null fit did not converge count against the null, as in `_summarize_lr`; bootstrap p = 8/200 = 0.040. The χ²(2) value is shown only as a diagnostic.
