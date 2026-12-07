@@ -5,6 +5,6 @@ team:
   - Marat Bineman
   - Alexia Fox
 # Add the URL after the repository is available.
-repository_url: null
+repository_url: https://github.com/bigpurota/paper8-bates-svj
 # Assign confirmed speakers by slide number.
 speakers: {}

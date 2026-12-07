@@ -1,5 +1,7 @@
 # Team 12 · Paper 8 · Bates (1996)
 
+Andrey Tsember, Sofya Shapovalova, Ksenia Stepanova, Marat Bineman, Alexia Fox · [Slides (PDF)](results/cuda-btc-historical-20261204/defense/Paper8_Defense.pdf) · [Speaker notes](results/cuda-btc-historical-20261204/defense/SPEECH_EN.md) · [Q&A](results/cuda-btc-historical-20261204/defense/QA_EN.md)
+
 Bates uses Deutsche mark option prices to ask whether stochastic variance, jumps, or both can explain the volatility smile. This project reproduces his Fourier pricing benchmark and applies his option-versus-time-series test to Deribit BTC options. The empirical design uses fixed intraday Wednesday windows and quarterly maturities. The extensions ask how the smile changes with maturity, what a short futures history can detect, and whether a better pricing model helps a weekly hedge.
 
 ## Reproduce
