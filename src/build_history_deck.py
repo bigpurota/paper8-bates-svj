@@ -23,6 +23,7 @@ from src.run_manifest import ROOT, run_dir, sha256
 
 
 SPEECH = ROOT / "docs/presentation/history_speech.md"
+QA = ROOT / "docs/presentation/history_qa.md"
 DESIGN = ROOT / HISTORICAL_CONFIG
 COMPARISON = ROOT / COMPARISON_CONFIG
 RESULTS = ROOT / "results"
@@ -141,6 +142,7 @@ def forward_point_values(evidence, directory, values):
         else "All four forwards give the same order." if agreement else "Model order varies across forwards."
     )
     values["history.forward.short"] = f"Point estimates use {trades:,} common trades across {weeks} Wednesdays."
+    values["history.forward.common_trades"] = f"{trades:,}"
     values["history.forward.headline"] = f"{values['history.forward.short']} {summary}"
     ratio_sentence = f"The option-to-series ratio ranges from {min(common_ratios):.3f} to {max(common_ratios):.3f}."
     fixed_proxy = deltas[primary, "method_specific"] < 0 < deltas[primary, "common"]
@@ -668,6 +670,10 @@ def build(main_id, control_id, output, bound_dir=None, *, canonical_speech=False
     speech = evidence.record(SPEECH).read_text(encoding="utf-8")
     missing_values(PLACEHOLDER.findall(speech), values)
     speech = PLACEHOLDER.sub(lambda match: str(values[match[1]]), speech).replace(" · \n", "\n")
+    values.setdefault("paper.sv.ratio_text", f"{float(values['paper.sv.ratio']):.2f}")
+    qa = evidence.record(QA).read_text(encoding="utf-8")
+    missing_values(PLACEHOLDER.findall(qa), values)
+    qa = PLACEHOLDER.sub(lambda match: str(values[match[1]]), qa)
     for path in (Path(__file__), ROOT / "src/build_docs.py", ROOT / "src/paper_numbers.yaml",
                  ROOT / "slides/meta.yaml"):
         evidence.record(path)
@@ -704,16 +710,17 @@ def build(main_id, control_id, output, bound_dir=None, *, canonical_speech=False
         if warnings:
             raise ValueError("Check slide layout and fonts: " + "\n".join(warnings))
         (slides / "SPEECH_EN.md").write_text(speech, encoding="utf-8")
+        (slides / "QA_EN.md").write_text(qa, encoding="utf-8")
         manifest = {
             "history_run": main_id, "original_control_run": control_id, "inference": status,
             "input_sha256": evidence.recorded_inputs(),
-            "output_sha256": {name: sha256(slides / name) for name in (pdf.name, "SPEECH_EN.md")},
+            "output_sha256": {name: sha256(slides / name) for name in (pdf.name, "SPEECH_EN.md", "QA_EN.md")},
         }
         if canonical_speech:
             manifest["canonical_speech"] = publish_canonical_speech(slides / "SPEECH_EN.md", ROOT / "slides/SPEECH.md")
             update_readme(readme_block)
         (slides / "manifest.json").write_text(json.dumps(manifest, indent=2, sort_keys=True) + "\n", encoding="utf-8")
-        for name in (pdf.name, "SPEECH_EN.md", "manifest.json"):
+        for name in (pdf.name, "SPEECH_EN.md", "QA_EN.md", "manifest.json"):
             (slides / name).replace(output / name)
     return status
 
