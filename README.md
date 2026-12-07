@@ -23,15 +23,21 @@ The default run ID is `replication`. Set `RUN_ID` to a new name after changing t
 <!-- BEGIN GENERATED COMPARISON -->
 
 | Measure | Bates, Deutsche mark | BTC, available history | BTC, original two-year control |
-|---|---:|---:|---:|
+|---|---|---|---|
 | Wednesdays with fitted prices | 372 | 117 | 104 |
 | Option trades | 19,689 | 50,593 | 45,684 |
-| Volatility of variance from options | 0.285 | 1.374 | 1.420 |
-| Volatility of variance from the series | 0.140 | 0.431 | 0.435 |
+| In-sample model order | BS < DV < DVJD < SV < SVJD | BS < DV < SV < DVJD < SVJD | BS < DV < SV < DVJD < SVJD |
+| Volatility of variance, options / series | 0.285 / 0.140 | 1.374 / 0.4308 | 1.42 / 0.4348 |
 | Option-to-series ratio | 2.04 | 3.19 | 3.27 |
-| Relative fit of SV and DVJD | SV ranks higher | DVJD ranks higher | DVJD ranks higher |
+| Equal volatility of variance | joint LR, p < 1e-16 | two-step Wald χ² 93.3, p = 4.6e-22 | two-step Wald χ² 59.7, p = 1.1e-14 |
+| Zero jump intensity in options | rejected (joint test) | bootstrap under fitted SV, p ≤ 2/201 | not run |
+| No jumps in weekly futures returns | p = 0.117 | LR 3.35, p ≤ 0.31 (105 weeks) | not run |
+| Excess kurtosis of weekly returns, all / without largest week | 1.00 / 0.08 | 1.20 / 0.88 | — |
+| Table 1 Fourier prices | published | 25/25 within 0.000496 cents | same code |
 
-Both BTC panels completed 200 weekly block-bootstrap replications. The historical calendar begins in 2016, with a priceable primary panel from May 2019 through December 2026. Missing forward observations limit early coverage. On the 2,420 trades with all four forward definitions, SV ranks above DVJD for each definition. The separate jump test calibrates its reference distribution under BTC-fitted SV. [Full historical tables](results/cuda-btc-historical-20261204/paper_vs_us.md) · [Calendar comparison](results/historical_sources/calendar_comparison.csv) · [Four forward estimates](results/cuda-btc-historical-20261204/forward_points/r3_r6.csv)
+Why the numbers differ: BTC options are European and coin-settled, while Bates used American PHLX options on the mark; bitcoin variance is far higher and more persistent; we fit by concentrated NL-OLS where Bates used NL-GLS; the main fit uses quarterly expiries, while the maturity study (U1) uses every listed expiry instead of two bins; and forwards come from the index and dated futures within the same Wednesday window. The qualitative result reproduces: options need a far more volatile variance than their own weekly series shows, and a weekly return series cannot detect option-sized jumps.
+
+Jump size is not reported: constrained recovery failed in known-truth simulations. The joint SVC test (R7) is not calibrated; see DEVIATIONS.md. [Full historical tables](results/cuda-btc-historical-20261204/paper_vs_us.md) · [Defense slides](results/cuda-btc-historical-20261204/defense/Paper8_Defense.pdf) · [Speaker notes](results/cuda-btc-historical-20261204/defense/SPEECH_EN.md)
 
 <!-- END GENERATED COMPARISON -->
 

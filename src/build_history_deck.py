@@ -485,6 +485,58 @@ def extra_values(evidence, directory, control_dir, values):
     })
 
 
+def readme_comparison(values, control, paper_ranking, paper_ratio, ratio, control_ratio, status, run_id):
+    """Markdown 'paper versus us' block for README, from the same values as the slides."""
+    def row(*cells):
+        return "| " + " | ".join(str(cell) for cell in cells) + " |"
+    jump = {"pending": "pending", "calibrated": f"p = {status.get('btc_jump_p')}",
+            "conditional_upper_bound": f"p ≤ {status.get('btc_jump_p_upper')}"}[status["btc_jump"]]
+    lines = [
+        row("Measure", "Bates, Deutsche mark", "BTC, available history", "BTC, original two-year control"),
+        "|---|---|---|---|",
+        row("Wednesdays with fitted prices", values["paper.wednesdays"], values["us.n_wednesdays"], control["us.n_wednesdays"]),
+        row("Option trades", values["paper.trades"], values["us.n_trades"], control["us.n_trades"]),
+        row("In-sample model order", paper_ranking, values["us.lnL.ranking_text"], control["us.lnL.ranking_text"]),
+        row("Volatility of variance, options / series", f"{values['paper.sv.options']} / {values['paper.sv.series']}",
+            f"{values['us.sv.sigma_v_options']} / {values['us.sv.sigma_v_series']}",
+            f"{control['us.sv.sigma_v_options']} / {control['us.sv.sigma_v_series']}"),
+        row("Option-to-series ratio", f"{paper_ratio:.2f}", f"{ratio:.2f}", f"{control_ratio:.2f}"),
+        row("Equal volatility of variance", f"joint LR, p {values['paper.svc.p']}",
+            f"two-step Wald χ² {values['history.wald.sigma_v.chi2']}, p = {values['history.wald.sigma_v.p']}",
+            f"two-step Wald χ² {values['control.wald.sigma_v.chi2']}, p = {values['control.wald.sigma_v.p']}"),
+        row("Zero jump intensity in options", "rejected (joint test)", f"bootstrap under fitted SV, {jump}", "not run"),
+        row("No jumps in weekly futures returns", f"p = {values['paper.t6.p_no_jumps']}",
+            f"LR {values['history.t6.lr']}, p ≤ {values['history.t6.p']} ({values['history.t6.weeks']} weeks)", "not run"),
+        row("Excess kurtosis of weekly returns, all / without largest week",
+            f"{values['paper.t7.kurt_all']} / {values['paper.t7.kurt_ex']}", f"{values['us.t7.kurt_all']} / {values['us.t7.kurt_ex']}", "—"),
+        row("Table 1 Fourier prices", "published", f"{values['history.table1.n']}/25 within {values['us.table1.maxdiff']} cents", "same code"),
+    ]
+    notes = [
+        "Why the numbers differ: BTC options are European and coin-settled, while Bates used American PHLX options on the mark; "
+        "bitcoin variance is far higher and more persistent; we fit by concentrated NL-OLS where Bates used NL-GLS; "
+        "the main fit uses quarterly expiries, while the maturity study (U1) uses every listed expiry instead of two bins; "
+        "and forwards come from the index and dated futures within the same Wednesday window. The qualitative result reproduces: options need a far more volatile variance than "
+        "their own weekly series shows, and a weekly return series cannot detect option-sized jumps.",
+        "",
+        f"Jump size is not reported: constrained recovery failed in known-truth simulations. The joint SVC test (R7) is "
+        f"{'p = ' + values['us.lr.svc.p'] if values['us.lr.svc.p'] != 'pending' else 'not calibrated'}; see DEVIATIONS.md. "
+        f"[Full historical tables](results/{run_id}/paper_vs_us.md) · [Defense slides](results/{run_id}/defense/Paper8_Defense.pdf) "
+        f"· [Speaker notes](results/{run_id}/defense/SPEECH_EN.md)",
+    ]
+    return "\n".join([*lines, "", *notes])
+
+
+def update_readme(block):
+    from src.build_docs import COMPARISON_BEGIN, COMPARISON_END
+    readme = ROOT / "README.md"
+    text = readme.read_text(encoding="utf-8")
+    if text.count(COMPARISON_BEGIN) != 1 or text.count(COMPARISON_END) != 1:
+        raise ValueError("README.md must contain one generated comparison block")
+    prefix, _, rest = text.partition(COMPARISON_BEGIN)
+    _, _, suffix = rest.partition(COMPARISON_END)
+    readme.write_text(prefix + COMPARISON_BEGIN + "\n\n" + block + "\n\n" + COMPARISON_END + suffix, encoding="utf-8")
+
+
 def publish_canonical_speech(speech, destination):
     with TemporaryDirectory(prefix=".history-speech-", dir=destination.parent) as temp:
         copy = Path(temp) / destination.name
@@ -610,6 +662,8 @@ def build(main_id, control_id, output, bound_dir=None, *, canonical_speech=False
         ("SVJD SSE improvement over SV", f"{reduction:.2%}", f"{control_reduction:.2%}"),
     ])
 
+    readme_block = readme_comparison(values, control, paper["R3"]["paper"], float(values["paper.sv.ratio"]), ratio,
+                                     control_ratio, status, history_dir.name)
     template = evidence.record(ROOT / "slides/deck.tex")
     speech = evidence.record(SPEECH).read_text(encoding="utf-8")
     missing_values(PLACEHOLDER.findall(speech), values)
@@ -657,6 +711,7 @@ def build(main_id, control_id, output, bound_dir=None, *, canonical_speech=False
         }
         if canonical_speech:
             manifest["canonical_speech"] = publish_canonical_speech(slides / "SPEECH_EN.md", ROOT / "slides/SPEECH.md")
+            update_readme(readme_block)
         (slides / "manifest.json").write_text(json.dumps(manifest, indent=2, sort_keys=True) + "\n", encoding="utf-8")
         for name in (pdf.name, "SPEECH_EN.md", "manifest.json"):
             (slides / name).replace(output / name)
