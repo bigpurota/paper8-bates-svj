@@ -8,7 +8,7 @@ The historical defense can be rebuilt offline from the supplied aggregate tables
 
 To refit the market models, reconstruct the cache on a compute server using the registered requests and archive coverage. Some exchange endpoints have limited historical retention. [Data sources and replay commands](results/historical_sources/README.md) · [Historical run instructions](docs/RUNTIME.md)
 
-For the original two-year design, install `uv` and use the reconstructed inputs in `data/cache/`.
+For the original two-year design, install `uv` and place the processed two-year cache in `data/cache/`. The cache (about 300 MB; `deribit_trades.parquet` alone is about 250 MB) is not in git and not in the code ZIP, and Deribit's rolling history can no longer return all of its weeks, so it is distributed separately as a data archive. The SHA-256 of every cache file is recorded under `input_sha256` in `results/cuda-btc-comparison-20261204/analysis_manifest.json`; `make data` checks the unpacked files offline.
 
 ```sh
 make all
