@@ -1,4 +1,9 @@
+import ast
 import json
+import os
+from pathlib import Path
+import subprocess
+import sys
 from types import SimpleNamespace
 
 import numpy as np
@@ -189,6 +194,8 @@ def test_forward_primary_panel_must_equal_the_r7_panel_and_small_supports_are_sk
 
 
 def test_driver_runs_two_cases_in_one_pool_resumes_and_matches_r7_calibration(tmp_path, monkeypatch):
+    for variable in cases.THREAD_VARIABLES:
+        monkeypatch.setenv(variable, "1")
     frame = _frame()
     panel = option_panel(frame, OptionPanel)
     sv_loglik = fit(panel, "SV", compute_se=False).loglik
@@ -225,6 +232,8 @@ def test_driver_runs_two_cases_in_one_pool_resumes_and_matches_r7_calibration(tm
         assert r7.sha256(out / name) == digest
     assert len([name for name in manifest["output_sha256"] if "/draws/" in name]) == 4
     assert manifest["input_sha256"]["data/cache/deribit_trades.parquet"] == "a" * 64
+    assert manifest["thread_environment"] == dict.fromkeys(cases.THREAD_VARIABLES, "1")
+    assert manifest["workers"] == 2
 
     # Resume: nothing is recomputed.
     stamps = {path: path.stat().st_mtime_ns for path in out.rglob("draws/*.json")}
@@ -235,9 +244,73 @@ def test_driver_runs_two_cases_in_one_pool_resumes_and_matches_r7_calibration(tm
     rows, record = cases.summarize_only(out, selected, 2)
     assert [row["status"] for row in rows] == ["ok", "ok"] and record["mode"] == "summarize_only"
     assert record["input_sha256"] == manifest["input_sha256"]
+    assert record["thread_environment"] == manifest["thread_environment"] and record["workers"] == 2
 
     # Each driver accepts the other's primary checkpoints.
     r7.run(config_path, tmp_path, analysis, primary_dir, repetitions=2, limit=0)
     rows = cases.run(config_path, tmp_path, analysis, tmp_path / "other", [cases.PRIMARY_CASE], repetitions=2,
                      workers=1, limit=0, primary_dir=legacy)
     assert rows[0]["status"] == "incomplete" and rows[0]["completed_draws"] == 0
+
+
+def test_thread_limits_precede_every_numeric_import():
+    """The script guard must run before NumPy, pandas or any project module loads a BLAS pool."""
+    tree = ast.parse(Path(cases.__file__).read_text(encoding="utf-8"))
+    body = tree.body
+    guard = next(index for index, node in enumerate(body) if isinstance(node, ast.If)
+                 and ast.unparse(node.test) == "__name__ == '__main__'" and "THREAD_VARIABLES" in ast.unparse(node))
+    stdlib = {"argparse", "concurrent", "dataclasses", "fcntl", "heapq", "json", "os", "pathlib", "time"}
+    for index, node in enumerate(body):
+        if isinstance(node, ast.ImportFrom):
+            modules = {"." * node.level + (node.module or "")}
+        elif isinstance(node, ast.Import):
+            modules = {alias.name for alias in node.names}
+        else:
+            continue
+        if index < guard:
+            assert {name.split(".")[0] for name in modules} <= stdlib, modules
+    assert ast.unparse(body[guard]).count("setdefault") == 1
+    assert set(cases.THREAD_VARIABLES) == {"OPENBLAS_NUM_THREADS", "OMP_NUM_THREADS", "MKL_NUM_THREADS",
+                                           "VECLIB_MAXIMUM_THREADS"}
+
+
+PROBE = """
+import importlib.abc, json, os, runpy, sys
+names = {names!r}
+seen = {{}}
+
+class Probe(importlib.abc.MetaPathFinder):
+    def find_spec(self, name, path, target=None):
+        if name == "numpy" and name not in seen:
+            seen[name] = {{v: os.environ.get(v) for v in names}}
+        return None
+
+sys.meta_path.insert(0, Probe())
+sys.argv = ["r7_forward_cases", "--help"]
+try:
+    runpy.run_module("src.r7_forward_cases", run_name="__main__", alter_sys=True)  # what python -m does
+except SystemExit:
+    pass
+print(json.dumps(seen["numpy"]))
+"""
+
+
+def test_script_sets_unset_thread_limits_before_numpy_and_keeps_explicit_ones():
+    environment = {key: value for key, value in os.environ.items() if key not in cases.THREAD_VARIABLES}
+    environment["OMP_NUM_THREADS"] = "3"
+    root = Path(cases.__file__).resolve().parents[1]
+    probe = subprocess.run([sys.executable, "-c", PROBE.format(names=cases.THREAD_VARIABLES)], cwd=root,
+                           env=environment, capture_output=True, text=True, timeout=120)
+    assert probe.returncode == 0, probe.stderr
+    # The environment NumPy (and every pool worker, which inherits it) sees when it first loads.
+    assert json.loads(probe.stdout.strip().splitlines()[-1]) == {
+        "OPENBLAS_NUM_THREADS": "1", "OMP_NUM_THREADS": "3", "MKL_NUM_THREADS": "1", "VECLIB_MAXIMUM_THREADS": "1"}
+
+    # Imported as a module (tests, other drivers), it leaves the environment alone.
+    imported = subprocess.run(
+        [sys.executable, "-c", "import json, os, src.r7_forward_cases as c;"
+                               "print(json.dumps(c.thread_environment()))"],
+        cwd=root, env=environment, capture_output=True, text=True, timeout=120)
+    assert imported.returncode == 0, imported.stderr
+    assert json.loads(imported.stdout.strip().splitlines()[-1]) == {
+        "OPENBLAS_NUM_THREADS": None, "OMP_NUM_THREADS": "3", "MKL_NUM_THREADS": None, "VECLIB_MAXIMUM_THREADS": None}

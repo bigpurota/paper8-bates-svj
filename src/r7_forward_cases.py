@@ -17,6 +17,12 @@ seven cases have no published Table 2 row. Their identity adds the forward
 method, the support, the panel size and the hashes of the forward amendment
 and the panel-construction code. Every completed observed fit and draw is a
 checked JSON file, so an interrupted run resumes without repeating them.
+
+Run as a script, the driver limits BLAS and OpenMP to one thread per process
+before NumPy loads, unless those variables are already set: each pool worker
+runs one fit, and 128 workers that each start a BLAS pool per core would
+oversubscribe the server. Pool workers inherit the environment under fork,
+forkserver and spawn. The manifest records the four variables.
 """
 
 import argparse
@@ -26,8 +32,16 @@ from dataclasses import asdict, dataclass
 import fcntl
 import heapq
 import json
+import os
 from pathlib import Path
 from time import perf_counter
+
+THREAD_VARIABLES = ("OPENBLAS_NUM_THREADS", "OMP_NUM_THREADS", "MKL_NUM_THREADS", "VECLIB_MAXIMUM_THREADS")
+
+# One single-threaded fit per pool worker. Must run before NumPy starts its BLAS pool.
+if __name__ == "__main__":
+    for variable in THREAD_VARIABLES:
+        os.environ.setdefault(variable, "1")
 
 import numpy as np
 import pandas as pd
@@ -235,7 +249,8 @@ def run(config_path, cache, analysis_dir, out, cases, *, repetitions=199, worker
     results = summarize(out, selected, repetitions)
     hashes = {_label(path): sha256(path) for path in sorted(inputs)} | dict(checked)
     write_manifest(out, results, [case.directory for case in selected], repetitions, config["seed"], hashes,
-                   mode="run", workers=workers, seconds=perf_counter() - started)
+                   mode="run", workers=workers, seconds=perf_counter() - started,
+                   threads=thread_environment())
     return results
 
 
@@ -338,7 +353,13 @@ def _label(path):
     return str(path)
 
 
-def write_manifest(out, rows, directories, repetitions, seed, input_hashes, *, mode, workers=None, seconds=None):
+def thread_environment():
+    """The BLAS and OpenMP thread limits this process and its pool workers run with (None: unset)."""
+    return {variable: os.environ.get(variable) for variable in THREAD_VARIABLES}
+
+
+def write_manifest(out, rows, directories, repetitions, seed, input_hashes, *, mode, workers=None, seconds=None,
+                   threads=None):
     """Hashes of the verified inputs and of every published output file."""
     outputs = {SUMMARY_TABLE: out / SUMMARY_TABLE}
     for directory in directories:
@@ -348,6 +369,7 @@ def write_manifest(out, rows, directories, repetitions, seed, input_hashes, *, m
                 outputs[path.relative_to(out).as_posix() if path.is_relative_to(out) else _label(path)] = path
     record = dict(scope="R7 joint SVC restriction bootstrap on the registered forward cases", mode=mode,
                   repetitions=repetitions, seed=seed, workers=workers, seconds=seconds,
+                  thread_environment=threads,
                   cases=[{key: row.get(key) for key in ("method", "support", "directory", "status", "n_trades",
                                                          "n_wednesdays", "panel_sha256", "observed_sha256")}
                          for row in rows],
@@ -357,7 +379,7 @@ def write_manifest(out, rows, directories, repetitions, seed, input_hashes, *, m
 
 
 def summarize_only(out, cases, repetitions, primary_dir=None):
-    """Re-summarize existing case directories; keep the inputs of the last run manifest."""
+    """Re-summarize existing case directories; keep the inputs and threads of the last run manifest."""
     selected = []
     for method, support in cases:
         directory = primary_dir if (method, support) == PRIMARY_CASE and primary_dir else out / case_name(method, support)
@@ -367,7 +389,8 @@ def summarize_only(out, cases, repetitions, primary_dir=None):
     rows = summarize(out, selected, repetitions)
     previous = json.loads((out / "manifest.json").read_text()) if (out / "manifest.json").exists() else {}
     record = write_manifest(out, rows, [case.directory for case in selected], repetitions, previous.get("seed"),
-                            previous.get("input_sha256", {}), mode="summarize_only")
+                            previous.get("input_sha256", {}), mode="summarize_only",
+                            workers=previous.get("workers"), threads=previous.get("thread_environment"))
     return rows, record
 
 
