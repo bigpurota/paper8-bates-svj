@@ -5,9 +5,9 @@ Timings follow the slide budgets in `results/cuda-btc-historical-20261204/defens
 | Block | Slides | Planned | Suggested speaker | Speaker |
 |---|---|---|---|---|
 | Problem: smile, what breaks in Black–Scholes, claim and literature | 1–3 | 2:20 | 1 | |
-| Method: model, variance series, Bates's answer | 4–6 | 2:05 | 2 | |
-| Results: Figure 3 side by side, paper versus us, weekly series and power | 7–9 | 3:55 | 3 | |
-| Upgrades: maturity profile (U1), price versus hedge (U2) | 10–11 | 2:20 | 4 | |
+| Method: model, variance series, Bates's answer | 4–6 | 1:55 | 2 | |
+| Results: Figure 3 side by side, paper versus us, weekly series and power | 7–9 | 4:10 | 3 | |
+| Upgrades: maturity profile (U1), price versus hedge (U2) | 10–11 | 2:15 | 4 | |
 | Critique and overfitting | 12–13 | 3:00 | 5 | |
 | Answer and next steps | 14 | 1:00 | 1 | |
 

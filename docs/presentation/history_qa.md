@@ -58,7 +58,7 @@ A: As a ranking of models, yes. As precision, no: tens of thousands of correlate
 A: In simulations with no jumps, the constrained model still found sizeable jumps in {{us.sims.SV.constrained_count}} of fits. With that failure we cannot trust a size estimate on real data, so we report only that jumps are present.
 
 **Q15. If the time series does not see jumps, why believe them?**
-A: Because it cannot see them even when they are there. With Bates-sized jumps, a weekly returns test has power {{history.power.104}} at 104 weeks and {{history.power.385}} at 385 weeks. On bitcoin the no-jump test gives p ≤ {{history.t6.p}}; the evidence for jumps comes from options.
+A: Because it cannot see them even when they are there. With Bates-sized jumps, a weekly returns test has power {{history.power.104}} at 104 weeks and {{history.power.385}} at 385 weeks. On bitcoin the no-jump test gives p ≤ {{history.t6.p}}; the evidence for jumps comes from options. Even after imposing the time-series restriction, adding jumps raises the joint likelihood by an LR of {{control.r9.lr}} (bootstrap p = {{control.r9.p}} on the two-year control).
 
 ## Results and interpretation
 

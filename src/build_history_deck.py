@@ -595,6 +595,32 @@ def r7_forward_table(evidence, control_dir, values):
     return "\n".join([*lines, r"\bottomrule", r"\end{tabularx}", ""])
 
 
+def control_r9(evidence, control_dir, values):
+    """R9: jumps given the time-series restriction (SVC null, SVJDC alternative) on the two-year control."""
+    values.update({"control.r9.available": "", "control.r9.lr": "", "control.r9.p": "",
+                   "control.r9.sentence": "The joint jump test given the restriction (R9) was not calibrated."})
+    out = control_dir / "r9_calibration"
+    if not (out / "r9_summary.json").is_file():
+        return
+    summary = read_checked(evidence.record(out / "r9_summary.json"))
+    if (summary["status"] != "ok" or summary["completed_draws"] != summary["repetitions"]
+            or summary["observed_null_sha256"] != sha256(evidence.record(out / "observed_null.json"))
+            or summary["observed_jump_sha256"] != sha256(evidence.record(out / "observed_jump.json"))
+            or summary["identity"]["run_id"] != control_dir.name):
+        raise ValueError("The R9 summary is incomplete or refers to other observed fits")
+    r9, r7 = summary["r9"], summary["r7_byproduct"]
+    failed = summary["repetitions"] - r9["successful_draws"]
+    paper = load_yaml(ROOT / "src/paper_numbers.yaml")["table5"]["lr_tests_p94"]["jumps_SVC_vs_SVJDC"]
+    values.update({
+        "control.r9.available": "yes", "control.r9.lr": f"{r9['statistic']:,.0f}", "control.r9.p": f"{r9['p_bootstrap']:.3f}",
+        "control.r9.r7_p": f"{r7['p_bootstrap']:.3f}", "paper.r9.p": paper.replace("p ", "").strip(),
+        "control.r9.sentence": (
+            f"Given that restriction, jumps are still needed: the SVJDC-versus-SVC LR is {r9['statistic']:,.0f}, "
+            f"{r9['exceedances']} of {r9['successful_draws']} converged null draws reach it and {failed} failed draws count "
+            f"against the null, so bootstrap p = {r9['p_bootstrap']:.3f}."),
+    })
+
+
 def extra_values(evidence, directory, control_dir, values):
     """Results computed by earlier stages that the slides need beyond the core tables."""
     wald_values(evidence, directory, "history", values)
@@ -605,6 +631,7 @@ def extra_values(evidence, directory, control_dir, values):
             f"(Wald p = {values['history.wald.sigma_v.p']}), as Bates found for the mark.")
 
     control_r7(evidence, control_dir, values)
+    control_r9(evidence, control_dir, values)
 
     # BTC analogue of Table 6: no jumps in weekly futures returns given the option-implied SVJD variance.
     t6 = RESULTS / "cpu-btc-table6-stock-20261204"
@@ -697,6 +724,9 @@ def readme_comparison(values, control, paper_ranking, paper_ratio, ratio, contro
         row("Joint SVC restriction (R7)", f"p {values['paper.svc.p']}", "not calibrated",
             f"LR {values['control.r7.lr']}, bootstrap p = {values['control.r7.p']}" if values["control.r7.available"]
             else "not calibrated"),
+        row("Jumps given the restriction (R9)", f"p {values['paper.r9.p']}", "not calibrated",
+            f"LR {values['control.r9.lr']}, bootstrap p = {values['control.r9.p']}" if values["control.r9.available"]
+            else "not calibrated"),
         row("Zero jump intensity in options", "rejected (joint test)", f"bootstrap under fitted SV, {jump}", "not run"),
         row("No jumps in weekly futures returns", f"p = {values['paper.t6.p_no_jumps']}",
             f"LR {values['history.t6.lr']}, p ≤ {values['history.t6.p']} ({values['history.t6.weeks']} weeks)", "not run"),
@@ -712,7 +742,7 @@ def readme_comparison(values, control, paper_ranking, paper_ratio, ratio, contro
         "their own weekly series shows, and a weekly return series cannot detect option-sized jumps.",
         "",
         f"Jump size is not reported: constrained recovery failed in known-truth simulations. "
-        f"{values['control.r7.sentence']} See DEVIATIONS.md. "
+        f"{values['control.r7.sentence']} {values['control.r9.sentence']} See DEVIATIONS.md. "
         f"[Server comparison R1–R11, Russian notes](results/{run_id}/paper_vs_us.md) · [Defense slides](results/{run_id}/defense/Paper8_Defense.pdf) "
         f"· [Speaker notes](results/{run_id}/defense/SPEECH_EN.md)",
     ]
@@ -840,6 +870,9 @@ def build(main_id, control_id, output, bound_dir=None, *, canonical_speech=False
         *([("Joint SVC restriction", f"p {values['paper.svc.p']}",
             f"Two-year control: LR {values['control.r7.lr']}, p = {values['control.r7.p']}")]
           if values["control.r7.available"] and values["us.lr.svc.p"] == "pending" else []),
+        *([("Jumps given the restriction", f"p {values['paper.r9.p']}",
+            f"Two-year control: LR {values['control.r9.lr']}, p = {values['control.r9.p']}")]
+          if values["control.r9.available"] else []),
         ("No jumps, weekly futures", f"p = {values['paper.t6.p_no_jumps']}",
          f"LR {values['history.t6.lr']}, p ≤ {values['history.t6.p']}"),
         ("Separate BTC presence test", "See Bates's joint test", {

@@ -16,7 +16,7 @@ These are actual trades for {{history.smile.scope}}. We aggregate {{history.smil
 
 Variance can change from week to week. Mixing returns from low- and high-variance states generates heavier tails. A jump gives us another way to generate a large return, even over a short horizon. These mechanisms can fit some of the same prices. Bates compares the amount of variance movement required by the smile with the movement measured from the weekly estimates. His claim is that the mark smile reflects fear of rare large jumps rather than volatile volatility, because stochastic volatility fits the smile only with a volatility of variance twice what the weekly series shows. The weakest steps are that he has only two maturity bins and a futures series with little power to see jumps. We test both on bitcoin options, which trade dozens of maturities. In the literature this sits between Heston’s stochastic volatility and Bakshi, Cao and Chen, who ask what the models mean for hedging.
 
-## 4. The model nests both mechanisms (0:45) · {{team.speaker.4}}
+## 4. The model nests both mechanisms (0:40) · {{team.speaker.4}}
 
 The diffusion has instantaneous variance V. The final term adds jumps with intensity lambda-star under the pricing measure. We compare five specifications. Black–Scholes has one volatility per Wednesday. DV lets variance evolve deterministically, and DVJD adds jumps to that model. SV allows variance to move randomly. SVJD adds jumps to SV. Using the same observations and price loss gives a meaningful comparison of in-sample fit.
 
@@ -24,13 +24,13 @@ The diffusion has instantaneous variance V. The final term adds jumps with inten
 
 Bates uses {{paper.trades}} trades on {{paper.wednesdays}} Wednesdays. He estimates shared structural parameters and one latent variance for each Wednesday. He can then compare the volatility-of-variance parameter implied by the option cross-section with a separate estimate from that variance series. We reproduce all {{history.table1.n}} of the paper’s Table 1 Fourier prices, with a maximum absolute error of {{us.table1.maxdiff}} cents. We fit the Bitcoin panel by concentrated nonlinear least squares. Bates models the dependence in grouped price errors with generalized least squares.
 
-## 6. Bates’s answer on the mark (0:35) · {{team.speaker.6}}
+## 6. Bates’s answer on the mark (0:30) · {{team.speaker.6}}
 
 For the Deutsche mark, the volatility of variance is {{paper.sv.options}} from option prices and {{paper.sv.series}} from the weekly series. The corresponding half-lives are {{history.paper.halflives}} months. Bates rejects equality of the variance parameters. His joint restriction changes the inferred jump process substantially. We will come back to that change when we discuss how to interpret the Bitcoin fit.
 
-## 7. The variance distribution in the paper and in bitcoin (1:15) · {{team.speaker.7}}
+## 7. The variance distribution in the paper and in bitcoin (1:30) · {{team.speaker.7}}
 
-Our historical fit uses {{history.panel}}. Searches start on {{history.schedule.start}}. {{history.archive}} The fitted sample uses eligible observations from the available windows and has gaps. For Bitcoin, volatility of variance from the option panel is {{us.sv.sigma_v_options}}. From the weekly variance series it is {{us.sv.sigma_v_series}}, a ratio of {{us.sv.ratio}}. The histograms divide each variance by its own sample mean. A two-step Wald test of equal volatility of variance, with standard errors from {{history.wald.draws}} whole-week bootstrap draws, gives chi-square {{history.wald.sigma_v.chi2}} and p = {{history.wald.sigma_v.p}}. The two-year control gives p = {{control.wald.sigma_v.p}}. {{control.r7.sentence}} So bitcoin repeats Bates’s inconsistency, and more strongly. {{us.jump.test_sentence}}
+Our historical fit uses {{history.panel}}. Searches start on {{history.schedule.start}}. {{history.archive}} The fitted sample uses eligible observations from the available windows and has gaps. For Bitcoin, volatility of variance from the option panel is {{us.sv.sigma_v_options}}. From the weekly variance series it is {{us.sv.sigma_v_series}}, a ratio of {{us.sv.ratio}}. The histograms divide each variance by its own sample mean. A two-step Wald test of equal volatility of variance, with standard errors from {{history.wald.draws}} whole-week bootstrap draws, gives chi-square {{history.wald.sigma_v.chi2}} and p = {{history.wald.sigma_v.p}}. The two-year control gives p = {{control.wald.sigma_v.p}}. {{control.r7.sentence}} So bitcoin repeats Bates’s inconsistency, and more strongly. {{control.r9.sentence}} {{us.jump.test_sentence}}
 
 ## 8. Evidence side by side (1:30) · {{team.speaker.8}}
 
@@ -46,7 +46,7 @@ Bates reports excess kurtosis of {{paper.t7.kurt_all}} before removing the Plaza
 
 In a simulation with the paper’s jump frequency and size and known variance dynamics, a weekly returns test has {{history.power.104}} power at 104 weeks and {{history.power.385}} at 385 weeks. {{us.power.years80_sentence}} Those are conditional simulation results for Bates-scale jumps. Bitcoin’s jump distribution and variance dynamics may differ.
 
-## 10. Which maturity profile does bitcoin show? (0:50) · {{team.speaker.10}}
+## 10. Which maturity profile does bitcoin show? (0:45) · {{team.speaker.10}}
 
 We compare the market and two fitted models on identical strike support. {{history.u1.levels}} At the shortest maturity the flat-volatility calculation on the same strikes gives {{history.u1.short_flat}}, compared with {{history.u1.short_market}} in market prices. In the baseline strip comparison, {{history.u1.short_result}}. {{history.u1.long_result}} Only {{history.u1.wide}} comparable strips pass the wide-strike rule, and convexity adjustment changes the shortest-horizon comparison. This limits what the short-maturity profile establishes about jumps.
 
