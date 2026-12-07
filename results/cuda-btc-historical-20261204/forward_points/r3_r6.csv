@@ -1,0 +1,89 @@
+method,support,trades,wednesdays,id,metric,value,status
+primary_index_times_basis,common,2420,70,R3,ascending_pseudo_loglikelihood_order,BS < DV < DVJD < SV < SVJD,ok
+primary_index_times_basis,common,2420,70,R4,sv_minus_dvjd_pseudo_loglikelihood,40.010053413543574,ok
+primary_index_times_basis,common,2420,70,R4,sv_above_dvjd,True,ok
+primary_index_times_basis,common,2420,70,R5,option_sigma_v,1.9597883007958623,ok
+primary_index_times_basis,common,2420,70,R5,series_sigma_v,0.6719845533356315,ok
+primary_index_times_basis,common,2420,70,R5,sigma_v_ratio,2.916418675202822,ok
+primary_index_times_basis,common,2420,70,R5,ratio_above_one,True,ok
+primary_index_times_basis,common,2420,70,R6,option_half_life_months,1.5661296578446293,ok
+primary_index_times_basis,common,2420,70,R6,series_half_life_months,6.857366063263167,ok
+primary_index_times_basis,common,2420,70,R6,half_life_ratio,0.22838647425209296,ok
+primary_index_times_basis,common,2420,70,R6,ratio_above_one,False,ok
+nearest_futures_trade_5min,common,2420,70,R3,ascending_pseudo_loglikelihood_order,BS < DV < DVJD < SV < SVJD,ok
+nearest_futures_trade_5min,common,2420,70,R4,sv_minus_dvjd_pseudo_loglikelihood,35.37125673816081,ok
+nearest_futures_trade_5min,common,2420,70,R4,sv_above_dvjd,True,ok
+nearest_futures_trade_5min,common,2420,70,R5,option_sigma_v,2.00410664086639,ok
+nearest_futures_trade_5min,common,2420,70,R5,series_sigma_v,0.6940981308378666,ok
+nearest_futures_trade_5min,common,2420,70,R5,sigma_v_ratio,2.8873534617463568,ok
+nearest_futures_trade_5min,common,2420,70,R5,ratio_above_one,True,ok
+nearest_futures_trade_5min,common,2420,70,R6,option_half_life_months,1.5217742374259529,ok
+nearest_futures_trade_5min,common,2420,70,R6,series_half_life_months,6.82548845805983,ok
+nearest_futures_trade_5min,common,2420,70,R6,half_life_ratio,0.22295462761042054,ok
+nearest_futures_trade_5min,common,2420,70,R6,ratio_above_one,False,ok
+call_put_parity,common,2420,70,R3,ascending_pseudo_loglikelihood_order,BS < DV < DVJD < SV < SVJD,ok
+call_put_parity,common,2420,70,R4,sv_minus_dvjd_pseudo_loglikelihood,37.29346882370737,ok
+call_put_parity,common,2420,70,R4,sv_above_dvjd,True,ok
+call_put_parity,common,2420,70,R5,option_sigma_v,1.9753771041403423,ok
+call_put_parity,common,2420,70,R5,series_sigma_v,0.6833750686147709,ok
+call_put_parity,common,2420,70,R5,sigma_v_ratio,2.890619214634962,ok
+call_put_parity,common,2420,70,R5,ratio_above_one,True,ok
+call_put_parity,common,2420,70,R6,option_half_life_months,1.5753174325002088,ok
+call_put_parity,common,2420,70,R6,series_half_life_months,6.979859998814576,ok
+call_put_parity,common,2420,70,R6,half_life_ratio,0.22569470344215395,ok
+call_put_parity,common,2420,70,R6,ratio_above_one,False,ok
+crossfit_iv_implied,common,2420,70,R3,ascending_pseudo_loglikelihood_order,BS < DV < DVJD < SV < SVJD,ok
+crossfit_iv_implied,common,2420,70,R4,sv_minus_dvjd_pseudo_loglikelihood,28.78808498674698,ok
+crossfit_iv_implied,common,2420,70,R4,sv_above_dvjd,True,ok
+crossfit_iv_implied,common,2420,70,R5,option_sigma_v,1.948597934021411,ok
+crossfit_iv_implied,common,2420,70,R5,series_sigma_v,0.6704817452680738,ok
+crossfit_iv_implied,common,2420,70,R5,sigma_v_ratio,2.9062654543149677,ok
+crossfit_iv_implied,common,2420,70,R5,ratio_above_one,True,ok
+crossfit_iv_implied,common,2420,70,R6,option_half_life_months,1.5945278225672361,ok
+crossfit_iv_implied,common,2420,70,R6,series_half_life_months,6.91262687866716,ok
+crossfit_iv_implied,common,2420,70,R6,half_life_ratio,0.23066886880413845,ok
+crossfit_iv_implied,common,2420,70,R6,ratio_above_one,False,ok
+primary_index_times_basis,method_specific,50593,117,R3,ascending_pseudo_loglikelihood_order,BS < DV < SV < DVJD < SVJD,ok
+primary_index_times_basis,method_specific,50593,117,R4,sv_minus_dvjd_pseudo_loglikelihood,-859.6162870106928,ok
+primary_index_times_basis,method_specific,50593,117,R4,sv_above_dvjd,False,ok
+primary_index_times_basis,method_specific,50593,117,R5,option_sigma_v,1.3743530168797002,ok
+primary_index_times_basis,method_specific,50593,117,R5,series_sigma_v,0.4307703720975435,ok
+primary_index_times_basis,method_specific,50593,117,R5,sigma_v_ratio,3.1904539074671834,ok
+primary_index_times_basis,method_specific,50593,117,R5,ratio_above_one,True,ok
+primary_index_times_basis,method_specific,50593,117,R6,option_half_life_months,20.041832938724557,ok
+primary_index_times_basis,method_specific,50593,117,R6,series_half_life_months,10.104391249194538,ok
+primary_index_times_basis,method_specific,50593,117,R6,half_life_ratio,1.9834775242221714,ok
+primary_index_times_basis,method_specific,50593,117,R6,ratio_above_one,True,ok
+nearest_futures_trade_5min,method_specific,50437,117,R3,ascending_pseudo_loglikelihood_order,BS < DV < SV < DVJD < SVJD,ok
+nearest_futures_trade_5min,method_specific,50437,117,R4,sv_minus_dvjd_pseudo_loglikelihood,-843.5192095579987,ok
+nearest_futures_trade_5min,method_specific,50437,117,R4,sv_above_dvjd,False,ok
+nearest_futures_trade_5min,method_specific,50437,117,R5,option_sigma_v,1.383377606717991,ok
+nearest_futures_trade_5min,method_specific,50437,117,R5,series_sigma_v,0.4306562642298003,ok
+nearest_futures_trade_5min,method_specific,50437,117,R5,sigma_v_ratio,3.2122546950340283,ok
+nearest_futures_trade_5min,method_specific,50437,117,R5,ratio_above_one,True,ok
+nearest_futures_trade_5min,method_specific,50437,117,R6,option_half_life_months,19.176758031069557,ok
+nearest_futures_trade_5min,method_specific,50437,117,R6,series_half_life_months,10.106687500324798,ok
+nearest_futures_trade_5min,method_specific,50437,117,R6,half_life_ratio,1.89743256932138,ok
+nearest_futures_trade_5min,method_specific,50437,117,R6,ratio_above_one,True,ok
+call_put_parity,method_specific,3081,98,R3,ascending_pseudo_loglikelihood_order,BS < DV < DVJD < SV < SVJD,ok
+call_put_parity,method_specific,3081,98,R4,sv_minus_dvjd_pseudo_loglikelihood,29.227251495640303,ok
+call_put_parity,method_specific,3081,98,R4,sv_above_dvjd,True,ok
+call_put_parity,method_specific,3081,98,R5,option_sigma_v,2.5489145774550828,ok
+call_put_parity,method_specific,3081,98,R5,series_sigma_v,0.9173566207789962,ok
+call_put_parity,method_specific,3081,98,R5,sigma_v_ratio,2.7785427386904438,ok
+call_put_parity,method_specific,3081,98,R5,ratio_above_one,True,ok
+call_put_parity,method_specific,3081,98,R6,option_half_life_months,73.84314291842279,ok
+call_put_parity,method_specific,3081,98,R6,series_half_life_months,3.8722255199870013,ok
+call_put_parity,method_specific,3081,98,R6,half_life_ratio,19.06994893176332,ok
+call_put_parity,method_specific,3081,98,R6,ratio_above_one,True,ok
+crossfit_iv_implied,method_specific,33709,211,R3,ascending_pseudo_loglikelihood_order,BS < DV < SV < DVJD < SVJD,ok
+crossfit_iv_implied,method_specific,33709,211,R4,sv_minus_dvjd_pseudo_loglikelihood,-158.04458241448447,ok
+crossfit_iv_implied,method_specific,33709,211,R4,sv_above_dvjd,False,ok
+crossfit_iv_implied,method_specific,33709,211,R5,option_sigma_v,1.4915781467442903,ok
+crossfit_iv_implied,method_specific,33709,211,R5,series_sigma_v,1.26957149195939,ok
+crossfit_iv_implied,method_specific,33709,211,R5,sigma_v_ratio,1.1748673912347127,ok
+crossfit_iv_implied,method_specific,33709,211,R5,ratio_above_one,True,ok
+crossfit_iv_implied,method_specific,33709,211,R6,option_half_life_months,51.334448698969354,ok
+crossfit_iv_implied,method_specific,33709,211,R6,series_half_life_months,2.463937030541476,ok
+crossfit_iv_implied,method_specific,33709,211,R6,half_life_ratio,20.83431843535712,ok
+crossfit_iv_implied,method_specific,33709,211,R6,ratio_above_one,True,ok

@@ -1,0 +1,15 @@
+{
+  "status": "historical_documented_gaps",
+  "config_sha256": "03c3c5f8c0786f2b2170fc2b81da3261b097e905516ff265e1d75904ac8570d8",
+  "deribit_coverage_sha256": "3e6bb8c8f510e51e12e38338daa6c4320cca5dd010f9de6fd68778c86dcb84ac",
+  "counts": {
+    "archived_empty_windows": 0,
+    "archived_windows": 1243,
+    "archived_windows_with_sequence_gaps": 0,
+    "documented_partial_windows_with_rows": 0,
+    "documented_unavailable_windows": 2941,
+    "expected_windows": 4184,
+    "scheduled_wednesdays": 523,
+    "unverified_windows": 0
+  }
+}

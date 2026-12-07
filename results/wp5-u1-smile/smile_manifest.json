@@ -1,0 +1,42 @@
+{
+  "run_id": "wp5-u1-smile",
+  "u1_run_id": "wp5-u1-shape",
+  "summary": {
+    "symbol_chain": "BTC-29JAN27",
+    "trade_date_utc": "2026-12-02",
+    "expiry_utc": "2027-01-29T08:00:00+00:00",
+    "window_utc": "14:00\u201317:00",
+    "median_maturity_days": 57.69586758101852,
+    "n_trades": 1029,
+    "n_strike_side_points": 34,
+    "n_distinct_strikes": 33,
+    "atm_iv_decimal": 0.44084843474067903,
+    "forward_source": "same_expiry_future",
+    "min_strike_usd": 35000.0,
+    "max_strike_usd": 88000.0,
+    "median_forward_usd": 59937.58754789016,
+    "min_median_premium_btc": 0.0016,
+    "max_median_premium_btc": 0.069,
+    "min_median_premium_usd": 94.940432,
+    "max_median_premium_usd": 4097.61675,
+    "market_strip_excess_kurtosis": 1.880386986044292,
+    "convex_strip_excess_kurtosis": 1.8604275669182107,
+    "price_space_convex_monotone": false
+  },
+  "inputs": {
+    "deribit_trades.parquet": "1c717944a46da4b7027350c516d3328d736d39c559abba41f91883971234ef1a",
+    "fred.parquet": "bf5be32b2952a54d30ef140f9a462347346ad5aece8d3535c43162f63f1a0dc2",
+    "config_historical.yaml": "03c3c5f8c0786f2b2170fc2b81da3261b097e905516ff265e1d75904ac8570d8",
+    "wp5_u1.yaml": "66078c0a238580d8ca4269ebe04728bd81a61ab9ced1e5124be3f28e2f94b4ef",
+    "expiry_moments.csv": "e24ecbd29f13b3a05e2ee0502412241793831e6ad62637847cd06be9c3b863ea"
+  },
+  "u1_manifest_sha256": "a851352cb76bb2689f24968ef49182b8fa4611a87447ff0241a040ca578658c3",
+  "rule_sha256": "aae56adbe2f44045ac168ea07b8f13c50e58cda2c3ffdf3ffe98d571b7a33c72",
+  "code_sha256": "78ab6b4afbe47dd7dffc108b38b4232257a753ad77dd77ebb3e281db441ed8a7",
+  "outputs": {
+    "smile_example.pdf": "41a4fc9468f0cee8a5262dc5d934e64a13473e3cc53fb5e289dd9554da2f71fc",
+    "smile_example.png": "7da509f451f4a4f3d0cef3502ef7d451945c1a04918876de461d815c5f58cbd1",
+    "smile_example.csv": "a21dedaeb179b250e3ebbd5b24f1428d88f68c84d773466307365bde87051319",
+    "smile_example_summary.csv": "8881af41e94f84d16ff53e13d10300782b4583d74e0faf812602d9a6dc3a0b8b"
+  }
+}

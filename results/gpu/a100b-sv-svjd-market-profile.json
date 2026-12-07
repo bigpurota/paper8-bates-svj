@@ -1,0 +1,101 @@
+{
+  "nquotes": 50593,
+  "ndays": 117,
+  "npoints": 44736,
+  "first_day": "2019-05-01",
+  "last_day": "2026-12-02",
+  "premium_source": "provided market premiums",
+  "precision": "float64",
+  "timing": "single cold fit per backend per model, one BLAS thread, cProfile active",
+  "input_file_sha256": "05099cba8e5926bb03fbf524120f57ffd5cbc2e594ae0302bf2c77694a0f6b06",
+  "device": {
+    "device": "NVIDIA A100-SXM4-40GB",
+    "compute_capability": "8.0",
+    "cupy": "14.2.0",
+    "cuda_driver": 12080,
+    "cuda_runtime": 12090,
+    "pci_bus_id": "0000:01:00.0",
+    "nvml_name": "NVIDIA A100-PCIE-40GB",
+    "gpu_uuid": "GPU-955b7ab1-01f2-d7b6-78eb-9b7998794116"
+  },
+  "profiles_sha256": {
+    "a100b-sv-cpu-profile.log": "3c5b9161309fa125ae58a9f2f5492150b4f6c87b332675ba37e828e2d9757ec4",
+    "a100b-sv-gpu-profile.log": "8d8daad6707a7e42bf36c5a9e78f33f15586d07e04f28ab38c43473fdb2b37f8"
+  },
+  "cpu": {
+    "SV": {
+      "model": "SV",
+      "seconds": 28.482072873041034,
+      "nfev": 6,
+      "converged": true,
+      "loglik": 230732.5247351127,
+      "projection_seconds": 26.032,
+      "affine_log_cf_seconds": 0.828
+    },
+    "SVJD": {
+      "model": "SVJD",
+      "seconds": 489.81511908600805,
+      "nfev": 53,
+      "converged": true,
+      "loglik": 233652.47728377872,
+      "projection_seconds": 447.483,
+      "affine_log_cf_seconds": 15.709
+    }
+  },
+  "cuda": {
+    "SV": {
+      "model": "SV",
+      "seconds": 4.446028188976925,
+      "nfev": 6,
+      "params": {
+        "alpha": 0.4345442344598142,
+        "beta": 0.41502023454002984,
+        "sigma_v": 1.3743530171366214,
+        "rho": -0.16511911141777003,
+        "lam": 0.0,
+        "kbar": 0.0,
+        "delta": 0.0
+      },
+      "converged": true,
+      "loglik": 230732.52473511276,
+      "dispatch": {
+        "project_cuda": 2354,
+        "project_cpu": 96
+      },
+      "projection_seconds": 2.077,
+      "surface_kernel_seconds": 1.193,
+      "affine_log_cf_seconds": 0.837
+    },
+    "SVJD": {
+      "model": "SVJD",
+      "seconds": 68.05120201403042,
+      "nfev": 53,
+      "params": {
+        "alpha": 0.28408591605322325,
+        "beta": 0.0010000000000009782,
+        "sigma_v": 2.1458948238826063,
+        "rho": -0.09084223376519995,
+        "lam": 20.281574670614948,
+        "kbar": -0.02236607720296562,
+        "delta": 0.06671488720292866
+      },
+      "converged": true,
+      "loglik": 233652.47728377872,
+      "dispatch": {
+        "project_cuda": 27107,
+        "project_cpu": 1118
+      },
+      "projection_seconds": 26.979,
+      "surface_kernel_seconds": 20.974,
+      "affine_log_cf_seconds": 15.841
+    }
+  },
+  "speedup": {
+    "SV": 6.4061836008275606,
+    "SVJD": 7.197743825083657
+  },
+  "loglik_abs_error": {
+    "SV": 5.820766091346741e-11,
+    "SVJD": 0.0
+  }
+}

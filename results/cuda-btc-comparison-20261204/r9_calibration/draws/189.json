@@ -1,0 +1,48 @@
+{
+  "checkpoint_sha256": "18860d63c7d2ad82d0347629e8e37ea3e8d5a1542362753533478e9ee3e6f36c",
+  "cir_start": true,
+  "cpu_seconds": 3795.880024062,
+  "draw": 189,
+  "fits": {
+    "sv_option": {
+      "loglik": 209793.99864548157,
+      "success": true
+    },
+    "sv_unrestricted": {
+      "at_bounds": [],
+      "iterations": 52,
+      "joint_loglik": 209696.7975392172,
+      "success": true
+    },
+    "svc": {
+      "at_bounds": [],
+      "iterations": 27,
+      "joint_loglik": 209696.29707433953,
+      "success": true
+    },
+    "svjd_option": {
+      "loglik": 209794.2689335875,
+      "success": true
+    },
+    "svjdc": {
+      "at_bounds": [],
+      "delta": 0.023863406737876635,
+      "iterations": 91,
+      "joint_loglik": 209696.375163533,
+      "kbar": 0.038112149541424,
+      "lam": 0.035497717095225714,
+      "success": true
+    }
+  },
+  "identity_sha256": "7391b2817029913339d84d83f537b85ff77ee501b154ddc2d43db9c8fd0c16d7",
+  "r7": 1.0009297553333454,
+  "r9": 0.15617838694015518,
+  "seconds": {
+    "simulate": 2.6999707210052293,
+    "sv_option": 198.19694760799757,
+    "svc_and_free_sv": 251.07407166399935,
+    "svjd_option": 2594.3553046009984,
+    "svjdc": 749.6724504430022,
+    "total": 3795.9988150459976
+  }
+}

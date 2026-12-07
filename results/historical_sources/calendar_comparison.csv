@@ -1,0 +1,12 @@
+metric,all_available_history,original_two_year_control
+trades,50593,45684
+observed_wednesdays,117,104
+atm_calibration_trades,3,2690
+atm_volatility,0.8277,0.4543396282527881
+model_order_by_pseudo_loglik,BS < DV < SV < DVJD < SVJD,BS < DV < SV < DVJD < SVJD
+sv_minus_dvjd_pseudo_loglik,-859.6162870106346,-914.3967899787531
+svjd_reduction_in_sse_vs_sv_pct,10.901627054414387,10.887119708808457
+sv_sigma_v_options,1.3743530171366214,1.419923729133545
+sv_sigma_v_series,0.4307703722174352,0.43482686526734887
+sv_sigma_v_ratio,3.190453907175641,3.265492182182716
+completed_weekly_draws_sv,200,200

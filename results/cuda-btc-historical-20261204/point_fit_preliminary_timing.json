@@ -1,0 +1,10 @@
+{
+  "run_id": "cuda-btc-historical-20261204",
+  "scope": "analysis stage start through publication of all preliminary model fits",
+  "analysis_stage_started_at_utc": "2026-12-04T15:41:02.226897+00:00",
+  "preliminary_fit_updated_at_utc": "2026-12-04T15:43:01.040953+00:00",
+  "elapsed_seconds_including_checks_and_loading": 118.814056,
+  "optimizer_nfev": null,
+  "optimizer_nfev_status": "not recorded in the preliminary outputs",
+  "point_checkpoint_sha256": "603f6f82b61dcd9eef26a54b8d8d25e331f7df45c06332ce886e0293071e1003"
+}

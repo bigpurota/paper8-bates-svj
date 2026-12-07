@@ -1,0 +1,12 @@
+{
+  "checkpoint_sha256": "490c2c91a26d4f928246483ba6411f423759dc459d4d9d691cb10ac270b88235",
+  "fit_sha256": "78b719ab29940eb6f5891a9965b8b234ed1899f3a440093e6255d2a3c5144d7f",
+  "observed_initial_free_loglik": 233652.47729393354,
+  "observed_initial_lr": 5839.905117641669,
+  "observed_sv_loglik": 230732.5247351127,
+  "panel_sha256": "04329650497e0b425c947a9e1f426ddb7849c71423b788b96de721d28607f9b0",
+  "q0_point_sha256": "a58818f36855e465db0c547900cb2673e8cb8f7d39148b78023d6a66a1fefd90",
+  "source": "verified_parallel_initial_free_fit",
+  "stock_key": "2eb89282601d060553ab27b362a4440819d5b3f94f5c1d1ae1413d5bfdcb7631",
+  "stock_source_sha256": "1f6c2320caaba24a89214df46f0df22792fbdcace070c3a55f950e542386adfe"
+}

@@ -1,0 +1,3 @@
+model,method,status,statistic,df,p
+SV,cluster_robust_wald_disjoint_half_years,estimate_at_bound,,,
+SVJD,cluster_robust_wald_disjoint_half_years,estimate_at_bound,,,

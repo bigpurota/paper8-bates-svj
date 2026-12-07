@@ -1,0 +1,14 @@
+[
+  {
+    "elapsed_seconds": 85.28084810602013,
+    "error": "ArithmeticError: Table 6 optimization failed for unbiased",
+    "index": 119,
+    "success": false
+  },
+  {
+    "elapsed_seconds": 106.66066919203149,
+    "error": "ArithmeticError: Table 6 optimization failed for unbiased",
+    "index": 452,
+    "success": false
+  }
+]

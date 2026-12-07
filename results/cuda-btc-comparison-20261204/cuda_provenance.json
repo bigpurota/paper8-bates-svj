@@ -1,0 +1,60 @@
+{
+  "benchmark_speedup": {
+    "SV": 0.9240912554718033,
+    "SVJD": 0.9266864024404385,
+    "daily_profile": 0.9151845277753324,
+    "first_surface": 0.15978938249953084,
+    "prepare": 1.097680107411798,
+    "price": 0.9071871837612103,
+    "price_vega": 0.9425498619985202,
+    "weighted_corrections": 0.9933076593760134
+  },
+  "hardware": {
+    "compute_capability": "8.0",
+    "cuda_driver": 12080,
+    "cuda_runtime": 12090,
+    "cupy": "14.2.0",
+    "device": "NVIDIA A100-SXM4-40GB"
+  },
+  "jobs": 8,
+  "memory_per_process_mib": 2560,
+  "merton": {
+    "benchmark_speedup": 19.2602704912726,
+    "hardware": {
+      "compute_capability": "8.0",
+      "cuda_driver": 12080,
+      "cuda_runtime": 12090,
+      "cupy": "14.2.0",
+      "device": "NVIDIA A100-SXM4-40GB",
+      "gpu_uuid": "GPU-955b7ab1-01f2-d7b6-78eb-9b7998794116",
+      "nvml_name": "NVIDIA A100-PCIE-40GB",
+      "pci_bus_id": "0000:01:00.0"
+    },
+    "settings": {
+      "device": 0,
+      "min_work": 100000
+    },
+    "source_sha256": {
+      "cuda_estimate.py": "779e2a972f45c8aa06201a37348ab56a1670f27bc9292918b9418dd4f499fde0",
+      "cuda_merton.py": "e0ee1b1dd8ceb32ef0354497bb5b34c25cdd69d371a97f8a16ed22cf2c239294",
+      "cuda_merton_benchmark.py": "9e5b7ad0858c3ff3dd3279efac49d72db4d558b4651dd6e0cf208ef4ced2ad3c",
+      "estimate.py": "5d9d657b66911d98ad645e3889fb42e7952e6c18614ea67c56607e0a665cb07f",
+      "pricing.py": "77ba27ea1b1538de3c5349520ffdce5228a2261d33360310cfa0c75379808936"
+    },
+    "validation_sha256": "6269d7b9499cbf6c5733c9975c9e5debca0ac2780f95f2675699d94f07e44e53"
+  },
+  "precision": "float64",
+  "settings": {
+    "cache_mib": 256,
+    "device": 0,
+    "min_work": 1000000
+  },
+  "source_sha256": {
+    "src/cuda_benchmark.py": "4a3b62caf23b72ae6200f90597f2ae64db388d6fd30acebf00d511375a56b93b",
+    "src/cuda_estimate.py": "779e2a972f45c8aa06201a37348ab56a1670f27bc9292918b9418dd4f499fde0",
+    "src/estimate.py": "5d9d657b66911d98ad645e3889fb42e7952e6c18614ea67c56607e0a665cb07f",
+    "src/joint_fit.py": "624e4f59119cbb9d20309b1bf0b3cd97de13408629bd4c8805996ee9472112c1",
+    "src/pricing.py": "77ba27ea1b1538de3c5349520ffdce5228a2261d33360310cfa0c75379808936"
+  },
+  "validation_sha256": "3c6df4eea7cd846a71cb4a7fc588242235132c24512f9c29cf532d0fc7c1a18d"
+}

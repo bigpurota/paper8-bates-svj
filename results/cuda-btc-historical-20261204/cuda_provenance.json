@@ -1,0 +1,35 @@
+{
+  "benchmark_speedup": {
+    "SV": 2.8921611159186313,
+    "SVJD": 2.665342194089788,
+    "daily_profile": 3.269103226985387,
+    "first_surface": 0.2844078848538595,
+    "prepare": 1.2060764822229346,
+    "price": 2.501667256087752,
+    "price_vega": 2.8098065167935107,
+    "weighted_corrections": 1.210506512652545
+  },
+  "hardware": {
+    "compute_capability": "8.0",
+    "cuda_driver": 13000,
+    "cuda_runtime": 12090,
+    "cupy": "14.2.0",
+    "device": "NVIDIA A100-SXM4-40GB"
+  },
+  "jobs": 4,
+  "memory_per_process_mib": 4096,
+  "precision": "float64",
+  "settings": {
+    "cache_mib": 256,
+    "device": 0,
+    "min_work": 1000000
+  },
+  "source_sha256": {
+    "src/cuda_benchmark.py": "4a3b62caf23b72ae6200f90597f2ae64db388d6fd30acebf00d511375a56b93b",
+    "src/cuda_estimate.py": "779e2a972f45c8aa06201a37348ab56a1670f27bc9292918b9418dd4f499fde0",
+    "src/estimate.py": "5d9d657b66911d98ad645e3889fb42e7952e6c18614ea67c56607e0a665cb07f",
+    "src/joint_fit.py": "624e4f59119cbb9d20309b1bf0b3cd97de13408629bd4c8805996ee9472112c1",
+    "src/pricing.py": "77ba27ea1b1538de3c5349520ffdce5228a2261d33360310cfa0c75379808936"
+  },
+  "validation_sha256": "b10c3cc074a69eb82da93887bb8fb00d52cd4c25f15cc4f76042e953efbd546c"
+}

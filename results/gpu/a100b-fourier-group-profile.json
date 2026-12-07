@@ -1,0 +1,1202 @@
+[
+  {
+    "row_count": 2863,
+    "state_count": 8,
+    "max_state_rows": 985,
+    "frequencies": 154,
+    "maturity_nodes": 8,
+    "static_phase": false,
+    "stricken": false,
+    "lam": 0.0,
+    "cpu": {
+      "seconds": 0.015308369998820126,
+      "dispatched": false
+    },
+    "cuda_default": {
+      "seconds": 0.39367253199452534,
+      "dispatched": true,
+      "error": 6.938893903907228e-17
+    },
+    "cuda_min0": {
+      "seconds": 0.0008417346592371663,
+      "dispatched": true,
+      "error": 6.938893903907228e-17
+    }
+  },
+  {
+    "row_count": 2632,
+    "state_count": 8,
+    "max_state_rows": 546,
+    "frequencies": 211,
+    "maturity_nodes": 8,
+    "static_phase": false,
+    "stricken": false,
+    "lam": 0.0,
+    "cpu": {
+      "seconds": 0.017165637012415875,
+      "dispatched": false
+    },
+    "cuda_default": {
+      "seconds": 0.00156258533631141,
+      "dispatched": true,
+      "error": 1.5265566588595902e-16
+    },
+    "cuda_min0": {
+      "seconds": 0.000679660316867133,
+      "dispatched": true,
+      "error": 1.5265566588595902e-16
+    }
+  },
+  {
+    "row_count": 3707,
+    "state_count": 11,
+    "max_state_rows": 1065,
+    "frequencies": 131,
+    "maturity_nodes": 8,
+    "static_phase": false,
+    "stricken": false,
+    "lam": 0.0,
+    "cpu": {
+      "seconds": 0.016094171015235286,
+      "dispatched": false
+    },
+    "cuda_default": {
+      "seconds": 0.003809708325813214,
+      "dispatched": true,
+      "error": 6.938893903907228e-17
+    },
+    "cuda_min0": {
+      "seconds": 0.0009701356563406686,
+      "dispatched": true,
+      "error": 6.938893903907228e-17
+    }
+  },
+  {
+    "row_count": 3989,
+    "state_count": 11,
+    "max_state_rows": 584,
+    "frequencies": 131,
+    "maturity_nodes": 8,
+    "static_phase": false,
+    "stricken": false,
+    "lam": 0.0,
+    "cpu": {
+      "seconds": 0.01301024000470837,
+      "dispatched": false
+    },
+    "cuda_default": {
+      "seconds": 0.0008959516611260673,
+      "dispatched": true,
+      "error": 8.326672684688674e-17
+    },
+    "cuda_min0": {
+      "seconds": 0.0008020310003000001,
+      "dispatched": true,
+      "error": 8.326672684688674e-17
+    }
+  },
+  {
+    "row_count": 4675,
+    "state_count": 8,
+    "max_state_rows": 1623,
+    "frequencies": 130,
+    "maturity_nodes": 8,
+    "static_phase": false,
+    "stricken": false,
+    "lam": 0.0,
+    "cpu": {
+      "seconds": 0.01717278400125603,
+      "dispatched": false
+    },
+    "cuda_default": {
+      "seconds": 0.0017282029924293358,
+      "dispatched": true,
+      "error": 8.326672684688674e-17
+    },
+    "cuda_min0": {
+      "seconds": 0.0009964153287000954,
+      "dispatched": true,
+      "error": 8.326672684688674e-17
+    }
+  },
+  {
+    "row_count": 2800,
+    "state_count": 8,
+    "max_state_rows": 693,
+    "frequencies": 128,
+    "maturity_nodes": 8,
+    "static_phase": false,
+    "stricken": false,
+    "lam": 0.0,
+    "cpu": {
+      "seconds": 0.012800565998380383,
+      "dispatched": false
+    },
+    "cuda_default": {
+      "seconds": 0.0012651173359093566,
+      "dispatched": true,
+      "error": 1.1102230246251565e-16
+    },
+    "cuda_min0": {
+      "seconds": 0.0007221940128753582,
+      "dispatched": true,
+      "error": 1.1102230246251565e-16
+    }
+  },
+  {
+    "row_count": 2448,
+    "state_count": 8,
+    "max_state_rows": 700,
+    "frequencies": 130,
+    "maturity_nodes": 8,
+    "static_phase": false,
+    "stricken": false,
+    "lam": 0.0,
+    "cpu": {
+      "seconds": 0.00895791066189607,
+      "dispatched": false
+    },
+    "cuda_default": {
+      "seconds": 0.0007262740012568732,
+      "dispatched": true,
+      "error": 1.1102230246251565e-16
+    },
+    "cuda_min0": {
+      "seconds": 0.0007046173171450695,
+      "dispatched": true,
+      "error": 1.1102230246251565e-16
+    }
+  },
+  {
+    "row_count": 2314,
+    "state_count": 12,
+    "max_state_rows": 587,
+    "frequencies": 128,
+    "maturity_nodes": 8,
+    "static_phase": false,
+    "stricken": false,
+    "lam": 0.0,
+    "cpu": {
+      "seconds": 0.007360645007186879,
+      "dispatched": false
+    },
+    "cuda_default": {
+      "seconds": 0.0008748716597134868,
+      "dispatched": true,
+      "error": 1.3877787807814457e-16
+    },
+    "cuda_min0": {
+      "seconds": 0.0007333809820314249,
+      "dispatched": true,
+      "error": 1.3877787807814457e-16
+    }
+  },
+  {
+    "row_count": 1953,
+    "state_count": 8,
+    "max_state_rows": 501,
+    "frequencies": 130,
+    "maturity_nodes": 8,
+    "static_phase": false,
+    "stricken": false,
+    "lam": 0.0,
+    "cpu": {
+      "seconds": 0.006404896014525245,
+      "dispatched": false
+    },
+    "cuda_default": {
+      "seconds": 0.0007040406732509533,
+      "dispatched": true,
+      "error": 1.1102230246251565e-16
+    },
+    "cuda_min0": {
+      "seconds": 0.0006480870069935918,
+      "dispatched": true,
+      "error": 1.1102230246251565e-16
+    }
+  },
+  {
+    "row_count": 1804,
+    "state_count": 8,
+    "max_state_rows": 401,
+    "frequencies": 129,
+    "maturity_nodes": 8,
+    "static_phase": false,
+    "stricken": false,
+    "lam": 0.0,
+    "cpu": {
+      "seconds": 0.0058312300049389405,
+      "dispatched": false
+    },
+    "cuda_default": {
+      "seconds": 0.0006336469862920543,
+      "dispatched": true,
+      "error": 8.326672684688674e-17
+    },
+    "cuda_min0": {
+      "seconds": 0.000622263663293173,
+      "dispatched": true,
+      "error": 8.326672684688674e-17
+    }
+  },
+  {
+    "row_count": 1040,
+    "state_count": 8,
+    "max_state_rows": 206,
+    "frequencies": 116,
+    "maturity_nodes": 8,
+    "static_phase": true,
+    "stricken": false,
+    "lam": 0.0,
+    "cpu": {
+      "seconds": 0.0006571270059794188,
+      "dispatched": false
+    },
+    "cuda_default": {
+      "seconds": 0.035353833673677094,
+      "dispatched": true,
+      "error": 1.3877787807814457e-16
+    },
+    "cuda_min0": {
+      "seconds": 0.0006425066579443713,
+      "dispatched": true,
+      "error": 1.3877787807814457e-16
+    }
+  },
+  {
+    "row_count": 1497,
+    "state_count": 11,
+    "max_state_rows": 404,
+    "frequencies": 126,
+    "maturity_nodes": 8,
+    "static_phase": false,
+    "stricken": false,
+    "lam": 0.0,
+    "cpu": {
+      "seconds": 0.004844307336801042,
+      "dispatched": false
+    },
+    "cuda_default": {
+      "seconds": 0.001016105661013474,
+      "dispatched": true,
+      "error": 2.498001805406602e-16
+    },
+    "cuda_min0": {
+      "seconds": 0.0007577309928213557,
+      "dispatched": true,
+      "error": 2.498001805406602e-16
+    }
+  },
+  {
+    "row_count": 816,
+    "state_count": 8,
+    "max_state_rows": 248,
+    "frequencies": 125,
+    "maturity_nodes": 8,
+    "static_phase": true,
+    "stricken": false,
+    "lam": 0.0,
+    "cpu": {
+      "seconds": 0.0005814833178495368,
+      "dispatched": false
+    },
+    "cuda_default": {
+      "seconds": 0.0007553306641057134,
+      "dispatched": true,
+      "error": 8.326672684688674e-17
+    },
+    "cuda_min0": {
+      "seconds": 0.0007060940066973368,
+      "dispatched": true,
+      "error": 8.326672684688674e-17
+    }
+  },
+  {
+    "row_count": 1080,
+    "state_count": 8,
+    "max_state_rows": 273,
+    "frequencies": 127,
+    "maturity_nodes": 8,
+    "static_phase": false,
+    "stricken": false,
+    "lam": 0.0,
+    "cpu": {
+      "seconds": 0.00350010299977536,
+      "dispatched": false
+    },
+    "cuda_default": {
+      "seconds": 0.0006048469998252889,
+      "dispatched": true,
+      "error": 1.1102230246251565e-16
+    },
+    "cuda_min0": {
+      "seconds": 0.00068280032913511,
+      "dispatched": true,
+      "error": 1.1102230246251565e-16
+    }
+  },
+  {
+    "row_count": 848,
+    "state_count": 8,
+    "max_state_rows": 238,
+    "frequencies": 129,
+    "maturity_nodes": 8,
+    "static_phase": true,
+    "stricken": false,
+    "lam": 0.0,
+    "cpu": {
+      "seconds": 0.0006068436778150499,
+      "dispatched": false
+    },
+    "cuda_default": {
+      "seconds": 0.000606863332601885,
+      "dispatched": true,
+      "error": 1.1102230246251565e-16
+    },
+    "cuda_min0": {
+      "seconds": 0.0006920703259917597,
+      "dispatched": true,
+      "error": 1.1102230246251565e-16
+    }
+  },
+  {
+    "row_count": 1204,
+    "state_count": 10,
+    "max_state_rows": 314,
+    "frequencies": 125,
+    "maturity_nodes": 8,
+    "static_phase": false,
+    "stricken": false,
+    "lam": 0.0,
+    "cpu": {
+      "seconds": 0.00386114166273425,
+      "dispatched": false
+    },
+    "cuda_default": {
+      "seconds": 0.0007200673377762238,
+      "dispatched": true,
+      "error": 1.1102230246251565e-16
+    },
+    "cuda_min0": {
+      "seconds": 0.0007052440002250174,
+      "dispatched": true,
+      "error": 1.1102230246251565e-16
+    }
+  },
+  {
+    "row_count": 2810,
+    "state_count": 12,
+    "max_state_rows": 1347,
+    "frequencies": 129,
+    "maturity_nodes": 8,
+    "static_phase": false,
+    "stricken": false,
+    "lam": 0.0,
+    "cpu": {
+      "seconds": 0.010975905655262371,
+      "dispatched": false
+    },
+    "cuda_default": {
+      "seconds": 0.0019908776545586684,
+      "dispatched": true,
+      "error": 1.3877787807814457e-16
+    },
+    "cuda_min0": {
+      "seconds": 0.0017291363328695297,
+      "dispatched": true,
+      "error": 1.3877787807814457e-16
+    }
+  },
+  {
+    "row_count": 1344,
+    "state_count": 8,
+    "max_state_rows": 551,
+    "frequencies": 122,
+    "maturity_nodes": 8,
+    "static_phase": false,
+    "stricken": false,
+    "lam": 0.0,
+    "cpu": {
+      "seconds": 0.004497878660913557,
+      "dispatched": false
+    },
+    "cuda_default": {
+      "seconds": 0.0006711040041409433,
+      "dispatched": true,
+      "error": 1.6653345369377348e-16
+    },
+    "cuda_min0": {
+      "seconds": 0.0007777076680213213,
+      "dispatched": true,
+      "error": 1.6653345369377348e-16
+    }
+  },
+  {
+    "row_count": 670,
+    "state_count": 8,
+    "max_state_rows": 222,
+    "frequencies": 125,
+    "maturity_nodes": 8,
+    "static_phase": true,
+    "stricken": false,
+    "lam": 0.0,
+    "cpu": {
+      "seconds": 0.0005005563337666293,
+      "dispatched": false
+    },
+    "cuda_default": {
+      "seconds": 0.000593866667865465,
+      "dispatched": true,
+      "error": 1.3877787807814457e-16
+    },
+    "cuda_min0": {
+      "seconds": 0.0006754903394418458,
+      "dispatched": true,
+      "error": 1.3877787807814457e-16
+    }
+  },
+  {
+    "row_count": 742,
+    "state_count": 8,
+    "max_state_rows": 151,
+    "frequencies": 123,
+    "maturity_nodes": 8,
+    "static_phase": true,
+    "stricken": false,
+    "lam": 0.0,
+    "cpu": {
+      "seconds": 0.0005350663171460232,
+      "dispatched": false
+    },
+    "cuda_default": {
+      "seconds": 0.0005848566652275622,
+      "dispatched": true,
+      "error": 1.249000902703301e-16
+    },
+    "cuda_min0": {
+      "seconds": 0.0006675470115927359,
+      "dispatched": true,
+      "error": 1.249000902703301e-16
+    }
+  },
+  {
+    "row_count": 709,
+    "state_count": 11,
+    "max_state_rows": 141,
+    "frequencies": 127,
+    "maturity_nodes": 8,
+    "static_phase": true,
+    "stricken": false,
+    "lam": 0.0,
+    "cpu": {
+      "seconds": 0.0005821899976581335,
+      "dispatched": false
+    },
+    "cuda_default": {
+      "seconds": 0.0005614566616714001,
+      "dispatched": true,
+      "error": 1.3877787807814457e-16
+    },
+    "cuda_min0": {
+      "seconds": 0.000647803652100265,
+      "dispatched": true,
+      "error": 1.3877787807814457e-16
+    }
+  },
+  {
+    "row_count": 772,
+    "state_count": 8,
+    "max_state_rows": 173,
+    "frequencies": 125,
+    "maturity_nodes": 8,
+    "static_phase": true,
+    "stricken": false,
+    "lam": 0.0,
+    "cpu": {
+      "seconds": 0.0005547163309529424,
+      "dispatched": false
+    },
+    "cuda_default": {
+      "seconds": 0.0005933233381559452,
+      "dispatched": true,
+      "error": 1.249000902703301e-16
+    },
+    "cuda_min0": {
+      "seconds": 0.0006738436641171575,
+      "dispatched": true,
+      "error": 1.249000902703301e-16
+    }
+  },
+  {
+    "row_count": 819,
+    "state_count": 8,
+    "max_state_rows": 178,
+    "frequencies": 126,
+    "maturity_nodes": 8,
+    "static_phase": true,
+    "stricken": false,
+    "lam": 0.0,
+    "cpu": {
+      "seconds": 0.0005834066735891005,
+      "dispatched": false
+    },
+    "cuda_default": {
+      "seconds": 0.0005865766628024479,
+      "dispatched": true,
+      "error": 1.6653345369377348e-16
+    },
+    "cuda_min0": {
+      "seconds": 0.0006709973289010426,
+      "dispatched": true,
+      "error": 1.6653345369377348e-16
+    }
+  },
+  {
+    "row_count": 532,
+    "state_count": 8,
+    "max_state_rows": 103,
+    "frequencies": 119,
+    "maturity_nodes": 8,
+    "static_phase": true,
+    "stricken": false,
+    "lam": 0.0,
+    "cpu": {
+      "seconds": 0.0004106456763111055,
+      "dispatched": false
+    },
+    "cuda_default": {
+      "seconds": 0.0007377210034367939,
+      "dispatched": true,
+      "error": 1.1102230246251565e-16
+    },
+    "cuda_min0": {
+      "seconds": 0.0006071200089839598,
+      "dispatched": true,
+      "error": 1.1102230246251565e-16
+    }
+  },
+  {
+    "row_count": 668,
+    "state_count": 11,
+    "max_state_rows": 157,
+    "frequencies": 110,
+    "maturity_nodes": 8,
+    "static_phase": true,
+    "stricken": false,
+    "lam": 0.0,
+    "cpu": {
+      "seconds": 0.0005007526682068905,
+      "dispatched": false
+    },
+    "cuda_default": {
+      "seconds": 0.0005584396615934869,
+      "dispatched": true,
+      "error": 8.326672684688674e-17
+    },
+    "cuda_min0": {
+      "seconds": 0.0006270570059617361,
+      "dispatched": true,
+      "error": 8.326672684688674e-17
+    }
+  },
+  {
+    "row_count": 2863,
+    "state_count": 8,
+    "max_state_rows": 985,
+    "frequencies": 154,
+    "maturity_nodes": 8,
+    "static_phase": false,
+    "stricken": false,
+    "lam": 0.6,
+    "cpu": {
+      "seconds": 0.01316632799959431,
+      "dispatched": false
+    },
+    "cuda_default": {
+      "seconds": 0.00046382266251991194,
+      "dispatched": true,
+      "error": 8.326672684688674e-17
+    },
+    "cuda_min0": {
+      "seconds": 0.0004576759917351107,
+      "dispatched": true,
+      "error": 8.326672684688674e-17
+    }
+  },
+  {
+    "row_count": 2632,
+    "state_count": 8,
+    "max_state_rows": 546,
+    "frequencies": 211,
+    "maturity_nodes": 8,
+    "static_phase": false,
+    "stricken": false,
+    "lam": 0.6,
+    "cpu": {
+      "seconds": 0.015524964682602635,
+      "dispatched": false
+    },
+    "cuda_default": {
+      "seconds": 0.0004071823204867542,
+      "dispatched": true,
+      "error": 1.8041124150158794e-16
+    },
+    "cuda_min0": {
+      "seconds": 0.0004322956665419042,
+      "dispatched": true,
+      "error": 1.8041124150158794e-16
+    }
+  },
+  {
+    "row_count": 3707,
+    "state_count": 11,
+    "max_state_rows": 1065,
+    "frequencies": 131,
+    "maturity_nodes": 8,
+    "static_phase": false,
+    "stricken": false,
+    "lam": 0.6,
+    "cpu": {
+      "seconds": 0.014191713669182112,
+      "dispatched": false
+    },
+    "cuda_default": {
+      "seconds": 0.00045630265958607197,
+      "dispatched": true,
+      "error": 9.71445146547012e-17
+    },
+    "cuda_min0": {
+      "seconds": 0.00039958567746604484,
+      "dispatched": true,
+      "error": 9.71445146547012e-17
+    }
+  },
+  {
+    "row_count": 3989,
+    "state_count": 11,
+    "max_state_rows": 584,
+    "frequencies": 131,
+    "maturity_nodes": 8,
+    "static_phase": false,
+    "stricken": false,
+    "lam": 0.6,
+    "cpu": {
+      "seconds": 0.013198688005407652,
+      "dispatched": false
+    },
+    "cuda_default": {
+      "seconds": 0.0004011523366595308,
+      "dispatched": true,
+      "error": 1.3877787807814457e-16
+    },
+    "cuda_min0": {
+      "seconds": 0.00039407234483708936,
+      "dispatched": true,
+      "error": 1.3877787807814457e-16
+    }
+  },
+  {
+    "row_count": 4675,
+    "state_count": 8,
+    "max_state_rows": 1623,
+    "frequencies": 130,
+    "maturity_nodes": 8,
+    "static_phase": false,
+    "stricken": false,
+    "lam": 0.6,
+    "cpu": {
+      "seconds": 0.016599874012172222,
+      "dispatched": false
+    },
+    "cuda_default": {
+      "seconds": 0.00044241266247505945,
+      "dispatched": true,
+      "error": 8.326672684688674e-17
+    },
+    "cuda_min0": {
+      "seconds": 0.0003869823218944172,
+      "dispatched": true,
+      "error": 8.326672684688674e-17
+    }
+  },
+  {
+    "row_count": 2800,
+    "state_count": 8,
+    "max_state_rows": 693,
+    "frequencies": 128,
+    "maturity_nodes": 8,
+    "static_phase": false,
+    "stricken": false,
+    "lam": 0.6,
+    "cpu": {
+      "seconds": 0.010694027005229145,
+      "dispatched": false
+    },
+    "cuda_default": {
+      "seconds": 0.0003872656573851903,
+      "dispatched": true,
+      "error": 8.326672684688674e-17
+    },
+    "cuda_min0": {
+      "seconds": 0.0003842120058834553,
+      "dispatched": true,
+      "error": 8.326672684688674e-17
+    }
+  },
+  {
+    "row_count": 2448,
+    "state_count": 8,
+    "max_state_rows": 700,
+    "frequencies": 130,
+    "maturity_nodes": 8,
+    "static_phase": false,
+    "stricken": false,
+    "lam": 0.6,
+    "cpu": {
+      "seconds": 0.008217679666510472,
+      "dispatched": false
+    },
+    "cuda_default": {
+      "seconds": 0.0003894620070544382,
+      "dispatched": true,
+      "error": 9.71445146547012e-17
+    },
+    "cuda_min0": {
+      "seconds": 0.0003840686792197327,
+      "dispatched": true,
+      "error": 9.71445146547012e-17
+    }
+  },
+  {
+    "row_count": 2314,
+    "state_count": 12,
+    "max_state_rows": 587,
+    "frequencies": 128,
+    "maturity_nodes": 8,
+    "static_phase": false,
+    "stricken": false,
+    "lam": 0.6,
+    "cpu": {
+      "seconds": 0.007489992325038959,
+      "dispatched": false
+    },
+    "cuda_default": {
+      "seconds": 0.0004044019927581151,
+      "dispatched": true,
+      "error": 1.1102230246251565e-16
+    },
+    "cuda_min0": {
+      "seconds": 0.00040335233400886256,
+      "dispatched": true,
+      "error": 1.1102230246251565e-16
+    }
+  },
+  {
+    "row_count": 1953,
+    "state_count": 8,
+    "max_state_rows": 501,
+    "frequencies": 130,
+    "maturity_nodes": 8,
+    "static_phase": false,
+    "stricken": false,
+    "lam": 0.6,
+    "cpu": {
+      "seconds": 0.006517557000430922,
+      "dispatched": false
+    },
+    "cuda_default": {
+      "seconds": 0.0003888220138226946,
+      "dispatched": true,
+      "error": 1.5265566588595902e-16
+    },
+    "cuda_min0": {
+      "seconds": 0.00039097899571061134,
+      "dispatched": true,
+      "error": 1.5265566588595902e-16
+    }
+  },
+  {
+    "row_count": 1804,
+    "state_count": 8,
+    "max_state_rows": 401,
+    "frequencies": 129,
+    "maturity_nodes": 8,
+    "static_phase": false,
+    "stricken": false,
+    "lam": 0.6,
+    "cpu": {
+      "seconds": 0.005937817002025743,
+      "dispatched": false
+    },
+    "cuda_default": {
+      "seconds": 0.00038803566712886095,
+      "dispatched": true,
+      "error": 1.1102230246251565e-16
+    },
+    "cuda_min0": {
+      "seconds": 0.00045846932334825397,
+      "dispatched": true,
+      "error": 1.1102230246251565e-16
+    }
+  },
+  {
+    "row_count": 1040,
+    "state_count": 8,
+    "max_state_rows": 206,
+    "frequencies": 116,
+    "maturity_nodes": 8,
+    "static_phase": true,
+    "stricken": false,
+    "lam": 0.6,
+    "cpu": {
+      "seconds": 0.0006472936559778949,
+      "dispatched": false
+    },
+    "cuda_default": {
+      "seconds": 0.00038241565926000476,
+      "dispatched": true,
+      "error": 1.942890293094024e-16
+    },
+    "cuda_min0": {
+      "seconds": 0.00041639566188678145,
+      "dispatched": true,
+      "error": 1.942890293094024e-16
+    }
+  },
+  {
+    "row_count": 1497,
+    "state_count": 11,
+    "max_state_rows": 404,
+    "frequencies": 126,
+    "maturity_nodes": 8,
+    "static_phase": false,
+    "stricken": false,
+    "lam": 0.6,
+    "cpu": {
+      "seconds": 0.004838590665409963,
+      "dispatched": false
+    },
+    "cuda_default": {
+      "seconds": 0.00039986532647162676,
+      "dispatched": true,
+      "error": 1.3877787807814457e-16
+    },
+    "cuda_min0": {
+      "seconds": 0.0003958223193573455,
+      "dispatched": true,
+      "error": 1.3877787807814457e-16
+    }
+  },
+  {
+    "row_count": 816,
+    "state_count": 8,
+    "max_state_rows": 248,
+    "frequencies": 125,
+    "maturity_nodes": 8,
+    "static_phase": true,
+    "stricken": false,
+    "lam": 0.6,
+    "cpu": {
+      "seconds": 0.0005702433409169316,
+      "dispatched": false
+    },
+    "cuda_default": {
+      "seconds": 0.00038207200122997165,
+      "dispatched": true,
+      "error": 1.3877787807814457e-16
+    },
+    "cuda_min0": {
+      "seconds": 0.00037919865765919286,
+      "dispatched": true,
+      "error": 1.3877787807814457e-16
+    }
+  },
+  {
+    "row_count": 1080,
+    "state_count": 8,
+    "max_state_rows": 273,
+    "frequencies": 127,
+    "maturity_nodes": 8,
+    "static_phase": false,
+    "stricken": false,
+    "lam": 0.6,
+    "cpu": {
+      "seconds": 0.0034858496704449258,
+      "dispatched": false
+    },
+    "cuda_default": {
+      "seconds": 0.0003848423366434872,
+      "dispatched": true,
+      "error": 1.3877787807814457e-16
+    },
+    "cuda_min0": {
+      "seconds": 0.0003837020097610851,
+      "dispatched": true,
+      "error": 1.3877787807814457e-16
+    }
+  },
+  {
+    "row_count": 848,
+    "state_count": 8,
+    "max_state_rows": 238,
+    "frequencies": 129,
+    "maturity_nodes": 8,
+    "static_phase": true,
+    "stricken": false,
+    "lam": 0.6,
+    "cpu": {
+      "seconds": 0.0005994666717015207,
+      "dispatched": false
+    },
+    "cuda_default": {
+      "seconds": 0.000382322003133595,
+      "dispatched": true,
+      "error": 1.942890293094024e-16
+    },
+    "cuda_min0": {
+      "seconds": 0.0003789356754471858,
+      "dispatched": true,
+      "error": 1.942890293094024e-16
+    }
+  },
+  {
+    "row_count": 1204,
+    "state_count": 10,
+    "max_state_rows": 314,
+    "frequencies": 125,
+    "maturity_nodes": 8,
+    "static_phase": false,
+    "stricken": false,
+    "lam": 0.6,
+    "cpu": {
+      "seconds": 0.0038498820116122565,
+      "dispatched": false
+    },
+    "cuda_default": {
+      "seconds": 0.00039195234421640635,
+      "dispatched": true,
+      "error": 1.3877787807814457e-16
+    },
+    "cuda_min0": {
+      "seconds": 0.00038422867267703015,
+      "dispatched": true,
+      "error": 1.3877787807814457e-16
+    }
+  },
+  {
+    "row_count": 2810,
+    "state_count": 12,
+    "max_state_rows": 1347,
+    "frequencies": 129,
+    "maturity_nodes": 8,
+    "static_phase": false,
+    "stricken": false,
+    "lam": 0.6,
+    "cpu": {
+      "seconds": 0.010522312659304589,
+      "dispatched": false
+    },
+    "cuda_default": {
+      "seconds": 0.0004639793187379837,
+      "dispatched": true,
+      "error": 1.1102230246251565e-16
+    },
+    "cuda_min0": {
+      "seconds": 0.0004091990025093158,
+      "dispatched": true,
+      "error": 1.1102230246251565e-16
+    }
+  },
+  {
+    "row_count": 1344,
+    "state_count": 8,
+    "max_state_rows": 551,
+    "frequencies": 122,
+    "maturity_nodes": 8,
+    "static_phase": false,
+    "stricken": false,
+    "lam": 0.6,
+    "cpu": {
+      "seconds": 0.004370825015939772,
+      "dispatched": false
+    },
+    "cuda_default": {
+      "seconds": 0.0003904123247290651,
+      "dispatched": true,
+      "error": 1.6653345369377348e-16
+    },
+    "cuda_min0": {
+      "seconds": 0.0003783919964917004,
+      "dispatched": true,
+      "error": 1.6653345369377348e-16
+    }
+  },
+  {
+    "row_count": 670,
+    "state_count": 8,
+    "max_state_rows": 222,
+    "frequencies": 125,
+    "maturity_nodes": 8,
+    "static_phase": true,
+    "stricken": false,
+    "lam": 0.6,
+    "cpu": {
+      "seconds": 0.0004903493293871483,
+      "dispatched": false
+    },
+    "cuda_default": {
+      "seconds": 0.00038167867266262573,
+      "dispatched": true,
+      "error": 1.3877787807814457e-16
+    },
+    "cuda_min0": {
+      "seconds": 0.00037956532711784047,
+      "dispatched": true,
+      "error": 1.3877787807814457e-16
+    }
+  },
+  {
+    "row_count": 742,
+    "state_count": 8,
+    "max_state_rows": 151,
+    "frequencies": 123,
+    "maturity_nodes": 8,
+    "static_phase": true,
+    "stricken": false,
+    "lam": 0.6,
+    "cpu": {
+      "seconds": 0.0005183763375195364,
+      "dispatched": false
+    },
+    "cuda_default": {
+      "seconds": 0.00038040534127503633,
+      "dispatched": true,
+      "error": 1.3877787807814457e-16
+    },
+    "cuda_min0": {
+      "seconds": 0.00037812200995783013,
+      "dispatched": true,
+      "error": 1.3877787807814457e-16
+    }
+  },
+  {
+    "row_count": 709,
+    "state_count": 11,
+    "max_state_rows": 141,
+    "frequencies": 127,
+    "maturity_nodes": 8,
+    "static_phase": true,
+    "stricken": false,
+    "lam": 0.6,
+    "cpu": {
+      "seconds": 0.0005667896669668456,
+      "dispatched": false
+    },
+    "cuda_default": {
+      "seconds": 0.000391525662659357,
+      "dispatched": true,
+      "error": 2.636779683484747e-16
+    },
+    "cuda_min0": {
+      "seconds": 0.00039080567269896466,
+      "dispatched": true,
+      "error": 2.636779683484747e-16
+    }
+  },
+  {
+    "row_count": 772,
+    "state_count": 8,
+    "max_state_rows": 173,
+    "frequencies": 125,
+    "maturity_nodes": 8,
+    "static_phase": true,
+    "stricken": false,
+    "lam": 0.6,
+    "cpu": {
+      "seconds": 0.0005440233314099411,
+      "dispatched": false
+    },
+    "cuda_default": {
+      "seconds": 0.0003786386805586517,
+      "dispatched": true,
+      "error": 1.1102230246251565e-16
+    },
+    "cuda_min0": {
+      "seconds": 0.0003731453325599432,
+      "dispatched": true,
+      "error": 1.1102230246251565e-16
+    }
+  },
+  {
+    "row_count": 819,
+    "state_count": 8,
+    "max_state_rows": 178,
+    "frequencies": 126,
+    "maturity_nodes": 8,
+    "static_phase": true,
+    "stricken": false,
+    "lam": 0.6,
+    "cpu": {
+      "seconds": 0.0005660530102128784,
+      "dispatched": false
+    },
+    "cuda_default": {
+      "seconds": 0.00038082901543627184,
+      "dispatched": true,
+      "error": 1.1102230246251565e-16
+    },
+    "cuda_min0": {
+      "seconds": 0.0003844156744889915,
+      "dispatched": true,
+      "error": 1.1102230246251565e-16
+    }
+  },
+  {
+    "row_count": 532,
+    "state_count": 8,
+    "max_state_rows": 103,
+    "frequencies": 119,
+    "maturity_nodes": 8,
+    "static_phase": true,
+    "stricken": false,
+    "lam": 0.6,
+    "cpu": {
+      "seconds": 0.0004036356694996357,
+      "dispatched": false
+    },
+    "cuda_default": {
+      "seconds": 0.00037688234200080234,
+      "dispatched": true,
+      "error": 1.6653345369377348e-16
+    },
+    "cuda_min0": {
+      "seconds": 0.00038550200406461954,
+      "dispatched": true,
+      "error": 1.6653345369377348e-16
+    }
+  },
+  {
+    "row_count": 668,
+    "state_count": 11,
+    "max_state_rows": 157,
+    "frequencies": 110,
+    "maturity_nodes": 8,
+    "static_phase": true,
+    "stricken": false,
+    "lam": 0.6,
+    "cpu": {
+      "seconds": 0.0004957126608739296,
+      "dispatched": false
+    },
+    "cuda_default": {
+      "seconds": 0.00039001534848163527,
+      "dispatched": true,
+      "error": 1.3877787807814457e-16
+    },
+    "cuda_min0": {
+      "seconds": 0.0003924819951256116,
+      "dispatched": true,
+      "error": 1.3877787807814457e-16
+    }
+  }
+]

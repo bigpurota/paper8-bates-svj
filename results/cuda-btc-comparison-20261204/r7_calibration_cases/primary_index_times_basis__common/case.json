@@ -1,0 +1,8 @@
+{
+  "method": "primary_index_times_basis",
+  "n_cells": 2062,
+  "n_trades": 2289,
+  "n_wednesdays": 64,
+  "panel_sha256": "3796d67c52af6d01c7ceb5fec155112aef0606c6fd576a0cbb5e495f327f3bbc",
+  "support": "common"
+}

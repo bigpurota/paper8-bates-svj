@@ -1,0 +1,15 @@
+q,observed_status,observed_wall_seconds,frozen_generator_available,bootstrap_repetitions_requested,bootstrap_timing_available
+0.01,converged,3191.5,False,200,False
+0.025,pending,,False,200,False
+0.05,pending,,False,200,False
+0.1,pending,,False,200,False
+0.2,pending,,False,200,False
+0.35,pending,,False,200,False
+0.5,pending,,False,200,False
+0.65,pending,,False,200,False
+0.8,pending,,False,200,False
+0.9,pending,,False,200,False
+0.95,pending,,False,200,False
+0.975,pending,,False,200,False
+0.99,pending,,False,200,False
+0.999,pending,,False,200,False

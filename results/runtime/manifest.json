@@ -1,0 +1,76 @@
+{
+  "source-0557526.tar.gz": {
+    "revision": "0557526e266a1db224dbe830d1c94cbcf0bfe79a",
+    "sha256": "82d43b9b2d910d5a44d38052fde666ecb04e5f1ba5564e2c1096c8a27554b99f"
+  },
+  "source-forwards-7fedc89.tar.gz": {
+    "files": [
+      "src/forward_sensitivity.py",
+      "tests/test_forward_sensitivity.py"
+    ],
+    "revision": "7fedc8902351844e263f1ca415f4af8ba3100525",
+    "sha256": "062635ae4ad319532af78880fe6255a2834501428706f410a5edd57e89b4fc03"
+  },
+  "source-fourier-experiment-20dc55b.tar.gz": {
+    "files": [
+      "src/cuda_fourier_surface.py",
+      "src/cuda_fourier_surface_benchmark.py",
+      "tests/test_cuda_fourier_surface.py"
+    ],
+    "revision": "20dc55bdaca2230669a8822907f99c81a03b3ccc",
+    "sha256": "4bfc6708e12c07dbd6e2ebfdc217db4d6fc917076aa9639c7f2134bdd48d9804"
+  },
+  "source-merton-f7abdb0.tar.gz": {
+    "files": [
+      "src/cuda_cli.py",
+      "src/cuda_merton.py",
+      "src/cuda_merton_benchmark.py",
+      "tests/test_cuda_merton.py"
+    ],
+    "revision": "f7abdb0c79151c5171b304aa00da11686c47d6e1",
+    "sha256": "3b6e80390fe6f3b54a4b8d5c23406e1cadb4044d25228a17f34be879e7c76903"
+  },
+  "source-q-profile-416da68.tar.gz": {
+    "files": [
+      "src/btc_jump_profile_null.py",
+      "src/btc_jump_profile_prepare.py",
+      "src/btc_jump_profile_progress.py",
+      "src/btc_jump_profile_shards.py",
+      "src/btc_jump_profile_worker.py",
+      "tests/test_btc_jump_profile_shards.py"
+    ],
+    "revision": "416da683c51111c089f37695c468a865bf48b3f6",
+    "sha256": "418da99b13a0528b9a5a036e949193a4134cf380a6a04d6b6c797f13fb965cd8"
+  },
+  "source-q-profile-e56087f.tar.gz": {
+    "files": [
+      "src/btc_jump_profile_prepare.py",
+      "src/btc_jump_profile_shards.py",
+      "src/btc_jump_profile_worker.py",
+      "tests/test_btc_jump_profile_shards.py"
+    ],
+    "revision": "e56087f0983a829874c5be168bde12e6239342a2",
+    "sha256": "a8f19aa2f9b55147feea84f559195c1ab7c1b88c3d7990a54a1511af41008fc2"
+  },
+  "source-u1-13319a9.tar.gz": {
+    "files": [
+      "docs/preregistration/wp5_u1.yaml",
+      "docs/preregistration/wp5_u1_smile.yaml",
+      "src/maturity_smile.py",
+      "src/moments.py",
+      "tests/test_maturity_smile.py",
+      "tests/test_moments.py"
+    ],
+    "revision": "13319a95e0d0fe925ea3df9036f07c8303283c04",
+    "sha256": "97990a937ee3c2b2fa57c7d39e2254114a632051e3f3da384f9ea75f315b2508"
+  },
+  "source-u2-879275a.tar.gz": {
+    "files": [
+      "docs/preregistration/u2_historical.md",
+      "src/oos_hedge.py",
+      "tests/test_oos_hedge.py"
+    ],
+    "revision": "879275ae76ab7acd272f413a127af172531134d2",
+    "sha256": "3572683b8b2b2db260969cbb53e958bf76a4c72fe8bc55f950c772bd1de7eb8c"
+  }
+}

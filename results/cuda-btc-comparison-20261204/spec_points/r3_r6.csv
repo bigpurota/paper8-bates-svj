@@ -1,0 +1,45 @@
+spec,currency,window,forward,trades,wednesdays,id,metric,status,value
+btc_robustness_window,BTC,robustness,window_median_future_to_index_same_expiry,25475,104,R3,ascending_pseudo_loglikelihood_order,ok,BS < DV < SV < DVJD < SVJD
+btc_robustness_window,BTC,robustness,window_median_future_to_index_same_expiry,25475,104,R4,sv_minus_dvjd_pseudo_loglikelihood,ok,-1131.4651891554677
+btc_robustness_window,BTC,robustness,window_median_future_to_index_same_expiry,25475,104,R4,sv_above_dvjd,ok,False
+btc_robustness_window,BTC,robustness,window_median_future_to_index_same_expiry,25475,104,R5,option_sigma_v,ok,1.39659749374818
+btc_robustness_window,BTC,robustness,window_median_future_to_index_same_expiry,25475,104,R5,series_sigma_v,ok,0.49095966641337807
+btc_robustness_window,BTC,robustness,window_median_future_to_index_same_expiry,25475,104,R5,sigma_v_ratio,ok,2.844627755169349
+btc_robustness_window,BTC,robustness,window_median_future_to_index_same_expiry,25475,104,R5,ratio_above_one,ok,True
+btc_robustness_window,BTC,robustness,window_median_future_to_index_same_expiry,25475,104,R6,option_half_life_months,ok,6.918904199928699
+btc_robustness_window,BTC,robustness,window_median_future_to_index_same_expiry,25475,104,R6,series_half_life_months,ok,1.5978745445156237
+btc_robustness_window,BTC,robustness,window_median_future_to_index_same_expiry,25475,104,R6,half_life_ratio,ok,4.330067228166577
+btc_robustness_window,BTC,robustness,window_median_future_to_index_same_expiry,25475,104,R6,ratio_above_one,ok,True
+eth_primary_window,ETH,primary,window_median_future_to_index_same_expiry,18769,104,R3,ascending_pseudo_loglikelihood_order,ok,BS < DV < SV < DVJD < SVJD
+eth_primary_window,ETH,primary,window_median_future_to_index_same_expiry,18769,104,R4,sv_minus_dvjd_pseudo_loglikelihood,ok,-111.5321108657372
+eth_primary_window,ETH,primary,window_median_future_to_index_same_expiry,18769,104,R4,sv_above_dvjd,ok,False
+eth_primary_window,ETH,primary,window_median_future_to_index_same_expiry,18769,104,R5,option_sigma_v,ok,2.0343656932175036
+eth_primary_window,ETH,primary,window_median_future_to_index_same_expiry,18769,104,R5,series_sigma_v,ok,0.6464352869180792
+eth_primary_window,ETH,primary,window_median_future_to_index_same_expiry,18769,104,R5,sigma_v_ratio,ok,3.1470523568050712
+eth_primary_window,ETH,primary,window_median_future_to_index_same_expiry,18769,104,R5,ratio_above_one,ok,True
+eth_primary_window,ETH,primary,window_median_future_to_index_same_expiry,18769,104,R6,option_half_life_months,ok,3.4118750043920283
+eth_primary_window,ETH,primary,window_median_future_to_index_same_expiry,18769,104,R6,series_half_life_months,ok,1.5948209187147586
+eth_primary_window,ETH,primary,window_median_future_to_index_same_expiry,18769,104,R6,half_life_ratio,ok,2.139346784554096
+eth_primary_window,ETH,primary,window_median_future_to_index_same_expiry,18769,104,R6,ratio_above_one,ok,True
+eth_robustness_window,ETH,robustness,window_median_future_to_index_same_expiry,11064,104,R3,ascending_pseudo_loglikelihood_order,ok,BS < DV < SV < DVJD < SVJD
+eth_robustness_window,ETH,robustness,window_median_future_to_index_same_expiry,11064,104,R4,sv_minus_dvjd_pseudo_loglikelihood,ok,-251.1314701909796
+eth_robustness_window,ETH,robustness,window_median_future_to_index_same_expiry,11064,104,R4,sv_above_dvjd,ok,False
+eth_robustness_window,ETH,robustness,window_median_future_to_index_same_expiry,11064,104,R5,option_sigma_v,ok,2.0141962682288868
+eth_robustness_window,ETH,robustness,window_median_future_to_index_same_expiry,11064,104,R5,series_sigma_v,ok,0.6303379867529126
+eth_robustness_window,ETH,robustness,window_median_future_to_index_same_expiry,11064,104,R5,sigma_v_ratio,ok,3.195422631285008
+eth_robustness_window,ETH,robustness,window_median_future_to_index_same_expiry,11064,104,R5,ratio_above_one,ok,True
+eth_robustness_window,ETH,robustness,window_median_future_to_index_same_expiry,11064,104,R6,option_half_life_months,ok,3.6931726880301645
+eth_robustness_window,ETH,robustness,window_median_future_to_index_same_expiry,11064,104,R6,series_half_life_months,ok,1.6433084087877143
+eth_robustness_window,ETH,robustness,window_median_future_to_index_same_expiry,11064,104,R6,half_life_ratio,ok,2.2474008337574665
+eth_robustness_window,ETH,robustness,window_median_future_to_index_same_expiry,11064,104,R6,ratio_above_one,ok,True
+btc_primary_window,BTC,primary,window_median_future_to_index_same_expiry,45684,104,R3,ascending_pseudo_loglikelihood_order,ok,BS < DV < SV < DVJD < SVJD
+btc_primary_window,BTC,primary,window_median_future_to_index_same_expiry,45684,104,R4,sv_minus_dvjd_pseudo_loglikelihood,ok,-914.3967899786949
+btc_primary_window,BTC,primary,window_median_future_to_index_same_expiry,45684,104,R4,sv_above_dvjd,ok,False
+btc_primary_window,BTC,primary,window_median_future_to_index_same_expiry,45684,104,R5,option_sigma_v,ok,1.4199237291020657
+btc_primary_window,BTC,primary,window_median_future_to_index_same_expiry,45684,104,R5,series_sigma_v,ok,0.43482684662723853
+btc_primary_window,BTC,primary,window_median_future_to_index_same_expiry,45684,104,R5,sigma_v_ratio,ok,3.2654923220950876
+btc_primary_window,BTC,primary,window_median_future_to_index_same_expiry,45684,104,R5,ratio_above_one,ok,True
+btc_primary_window,BTC,primary,window_median_future_to_index_same_expiry,45684,104,R6,option_half_life_months,ok,8.631953208741805
+btc_primary_window,BTC,primary,window_median_future_to_index_same_expiry,45684,104,R6,series_half_life_months,ok,1.906658980291742
+btc_primary_window,BTC,primary,window_median_future_to_index_same_expiry,45684,104,R6,half_life_ratio,ok,4.527266437242496
+btc_primary_window,BTC,primary,window_median_future_to_index_same_expiry,45684,104,R6,ratio_above_one,ok,True

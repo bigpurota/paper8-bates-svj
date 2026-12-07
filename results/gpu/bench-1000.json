@@ -1,0 +1,150 @@
+{
+  "source": "synthetic",
+  "precision": "float64",
+  "source_sha256": {
+    "src/cuda_estimate.py": "779e2a972f45c8aa06201a37348ab56a1670f27bc9292918b9418dd4f499fde0",
+    "src/cuda_benchmark.py": "4a3b62caf23b72ae6200f90597f2ae64db388d6fd30acebf00d511375a56b93b",
+    "src/estimate.py": "5d9d657b66911d98ad645e3889fb42e7952e6c18614ea67c56607e0a665cb07f",
+    "src/pricing.py": "77ba27ea1b1538de3c5349520ffdce5228a2261d33360310cfa0c75379808936",
+    "src/joint_fit.py": "624e4f59119cbb9d20309b1bf0b3cd97de13408629bd4c8805996ee9472112c1"
+  },
+  "seed": 20261204,
+  "weeks": 104,
+  "quotes": 104000,
+  "min_work": 1000000,
+  "cache_mib": 256,
+  "cold_start": false,
+  "max_nfev": 150,
+  "joint_iterations": 0,
+  "cpu": {
+    "groups": 26,
+    "seconds": {
+      "prepare": 0.21875339798862115,
+      "first_surface": 0.11704203698900528,
+      "price": 0.09203768300358206,
+      "price_vega": 0.10640389849140774,
+      "weighted_corrections": 0.38214703800622374,
+      "daily_profile": 0.3713913300016429,
+      "SV": 7.215354326006491,
+      "SVJD": 10.503103160997853
+    },
+    "fits": {
+      "SV": {
+        "success": true,
+        "nfev": 6,
+        "loglik": 596554.3746175689,
+        "params": {
+          "alpha": 0.58676344474694,
+          "beta": 1.289113817358053,
+          "sigma_v": 0.6340553696515048,
+          "rho": -0.3882588019149117,
+          "lam": 0.0,
+          "kbar": 0.0,
+          "delta": 0.0
+        },
+        "message": "`ftol` termination condition is satisfied."
+      },
+      "SVJD": {
+        "success": true,
+        "nfev": 6,
+        "loglik": 599281.3874267637,
+        "params": {
+          "alpha": 0.48391482131277763,
+          "beta": 1.253961448986798,
+          "sigma_v": 0.5326257271282756,
+          "rho": -0.4183594102395718,
+          "lam": 0.6261919350518481,
+          "kbar": -0.07187257399848064,
+          "delta": 0.2300422470748765
+        },
+        "message": "`ftol` termination condition is satisfied."
+      }
+    }
+  },
+  "cuda": {
+    "groups": 26,
+    "seconds": {
+      "prepare": 0.1813760579971131,
+      "first_surface": 0.4115288050088566,
+      "price": 0.03679053750238381,
+      "price_vega": 0.03786876350932289,
+      "weighted_corrections": 0.31569184800900985,
+      "daily_profile": 0.11360648600384593,
+      "SV": 2.494796810002299,
+      "SVJD": 3.940620901994407
+    },
+    "fits": {
+      "SV": {
+        "success": true,
+        "nfev": 6,
+        "loglik": 596554.3746175689,
+        "params": {
+          "alpha": 0.5867634447201239,
+          "beta": 1.2891138172944878,
+          "sigma_v": 0.6340553696755822,
+          "rho": -0.3882588019003398,
+          "lam": 0.0,
+          "kbar": 0.0,
+          "delta": 0.0
+        },
+        "message": "`ftol` termination condition is satisfied."
+      },
+      "SVJD": {
+        "success": true,
+        "nfev": 6,
+        "loglik": 599281.3874267637,
+        "params": {
+          "alpha": 0.48391482128265495,
+          "beta": 1.2539614489750213,
+          "sigma_v": 0.5326257271225601,
+          "rho": -0.41835941027441426,
+          "lam": 0.6261919359334577,
+          "kbar": -0.07187257393211553,
+          "delta": 0.23004224698596565
+        },
+        "message": "`ftol` termination condition is satisfied."
+      }
+    },
+    "device": "NVIDIA A100-SXM4-40GB",
+    "compute_capability": "8.0",
+    "cupy": "14.2.0",
+    "cuda_driver": 13000,
+    "cuda_runtime": 12090,
+    "dispatch": {
+      "project_cuda": 5018,
+      "adjoint_cuda": 104
+    }
+  },
+  "comparison": {
+    "price_max_abs": 2.7755575615628914e-17,
+    "vega_max_abs": 1.942890293094024e-16,
+    "weighted_correction_max_abs": 5.329070518200751e-15,
+    "fits": {
+      "SV": {
+        "price_max_abs": 2.0353163598940682e-13,
+        "variance_max_abs": 2.3477886301748185e-12,
+        "loglik_abs": 0.0,
+        "params_max_abs": 6.356515314109856e-11,
+        "agrees": true
+      },
+      "SVJD": {
+        "price_max_abs": 2.4868301862213116e-13,
+        "variance_max_abs": 2.0413171153421672e-11,
+        "loglik_abs": 0.0,
+        "params_max_abs": 8.816095631303256e-10,
+        "agrees": true
+      }
+    },
+    "agrees": true
+  },
+  "speedup": {
+    "prepare": 1.2060764822229346,
+    "first_surface": 0.2844078848538595,
+    "price": 2.501667256087752,
+    "price_vega": 2.8098065167935107,
+    "weighted_corrections": 1.210506512652545,
+    "daily_profile": 3.269103226985387,
+    "SV": 2.8921611159186313,
+    "SVJD": 2.665342194089788
+  }
+}

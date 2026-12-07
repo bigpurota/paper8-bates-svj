@@ -1,0 +1,2213 @@
+{
+  "checkpoint_sha256": "7f585b8b3e0a95e1d0c84d6987a8ab94fafb5809024e56588364bc33036a6afd",
+  "full_plan_sha256": null,
+  "outputs": {
+    "observed_staged_fits.csv": "5386370c52a417230661dd68d1ecfdee7904127627f6bdd6aa2cd704cb617b9c",
+    "positive_q_plan.csv": "7a4672ea5825efc0b899c352cc0958fc08be993b374cb6eb1972ca134ed9f76d"
+  },
+  "panel_sha256": "04329650497e0b425c947a9e1f426ddb7849c71423b788b96de721d28607f9b0",
+  "q0_point_sha256": "a58818f36855e465db0c547900cb2673e8cb8f7d39148b78023d6a66a1fefd90",
+  "seed_states": [
+    {
+      "entropy": [
+        20261204,
+        883
+      ],
+      "n_children_spawned": 0,
+      "pool_size": 4,
+      "spawn_key": [
+        0
+      ]
+    },
+    {
+      "entropy": [
+        20261204,
+        883
+      ],
+      "n_children_spawned": 0,
+      "pool_size": 4,
+      "spawn_key": [
+        1
+      ]
+    },
+    {
+      "entropy": [
+        20261204,
+        883
+      ],
+      "n_children_spawned": 0,
+      "pool_size": 4,
+      "spawn_key": [
+        2
+      ]
+    },
+    {
+      "entropy": [
+        20261204,
+        883
+      ],
+      "n_children_spawned": 0,
+      "pool_size": 4,
+      "spawn_key": [
+        3
+      ]
+    },
+    {
+      "entropy": [
+        20261204,
+        883
+      ],
+      "n_children_spawned": 0,
+      "pool_size": 4,
+      "spawn_key": [
+        4
+      ]
+    },
+    {
+      "entropy": [
+        20261204,
+        883
+      ],
+      "n_children_spawned": 0,
+      "pool_size": 4,
+      "spawn_key": [
+        5
+      ]
+    },
+    {
+      "entropy": [
+        20261204,
+        883
+      ],
+      "n_children_spawned": 0,
+      "pool_size": 4,
+      "spawn_key": [
+        6
+      ]
+    },
+    {
+      "entropy": [
+        20261204,
+        883
+      ],
+      "n_children_spawned": 0,
+      "pool_size": 4,
+      "spawn_key": [
+        7
+      ]
+    },
+    {
+      "entropy": [
+        20261204,
+        883
+      ],
+      "n_children_spawned": 0,
+      "pool_size": 4,
+      "spawn_key": [
+        8
+      ]
+    },
+    {
+      "entropy": [
+        20261204,
+        883
+      ],
+      "n_children_spawned": 0,
+      "pool_size": 4,
+      "spawn_key": [
+        9
+      ]
+    },
+    {
+      "entropy": [
+        20261204,
+        883
+      ],
+      "n_children_spawned": 0,
+      "pool_size": 4,
+      "spawn_key": [
+        10
+      ]
+    },
+    {
+      "entropy": [
+        20261204,
+        883
+      ],
+      "n_children_spawned": 0,
+      "pool_size": 4,
+      "spawn_key": [
+        11
+      ]
+    },
+    {
+      "entropy": [
+        20261204,
+        883
+      ],
+      "n_children_spawned": 0,
+      "pool_size": 4,
+      "spawn_key": [
+        12
+      ]
+    },
+    {
+      "entropy": [
+        20261204,
+        883
+      ],
+      "n_children_spawned": 0,
+      "pool_size": 4,
+      "spawn_key": [
+        13
+      ]
+    },
+    {
+      "entropy": [
+        20261204,
+        883
+      ],
+      "n_children_spawned": 0,
+      "pool_size": 4,
+      "spawn_key": [
+        14
+      ]
+    },
+    {
+      "entropy": [
+        20261204,
+        883
+      ],
+      "n_children_spawned": 0,
+      "pool_size": 4,
+      "spawn_key": [
+        15
+      ]
+    },
+    {
+      "entropy": [
+        20261204,
+        883
+      ],
+      "n_children_spawned": 0,
+      "pool_size": 4,
+      "spawn_key": [
+        16
+      ]
+    },
+    {
+      "entropy": [
+        20261204,
+        883
+      ],
+      "n_children_spawned": 0,
+      "pool_size": 4,
+      "spawn_key": [
+        17
+      ]
+    },
+    {
+      "entropy": [
+        20261204,
+        883
+      ],
+      "n_children_spawned": 0,
+      "pool_size": 4,
+      "spawn_key": [
+        18
+      ]
+    },
+    {
+      "entropy": [
+        20261204,
+        883
+      ],
+      "n_children_spawned": 0,
+      "pool_size": 4,
+      "spawn_key": [
+        19
+      ]
+    },
+    {
+      "entropy": [
+        20261204,
+        883
+      ],
+      "n_children_spawned": 0,
+      "pool_size": 4,
+      "spawn_key": [
+        20
+      ]
+    },
+    {
+      "entropy": [
+        20261204,
+        883
+      ],
+      "n_children_spawned": 0,
+      "pool_size": 4,
+      "spawn_key": [
+        21
+      ]
+    },
+    {
+      "entropy": [
+        20261204,
+        883
+      ],
+      "n_children_spawned": 0,
+      "pool_size": 4,
+      "spawn_key": [
+        22
+      ]
+    },
+    {
+      "entropy": [
+        20261204,
+        883
+      ],
+      "n_children_spawned": 0,
+      "pool_size": 4,
+      "spawn_key": [
+        23
+      ]
+    },
+    {
+      "entropy": [
+        20261204,
+        883
+      ],
+      "n_children_spawned": 0,
+      "pool_size": 4,
+      "spawn_key": [
+        24
+      ]
+    },
+    {
+      "entropy": [
+        20261204,
+        883
+      ],
+      "n_children_spawned": 0,
+      "pool_size": 4,
+      "spawn_key": [
+        25
+      ]
+    },
+    {
+      "entropy": [
+        20261204,
+        883
+      ],
+      "n_children_spawned": 0,
+      "pool_size": 4,
+      "spawn_key": [
+        26
+      ]
+    },
+    {
+      "entropy": [
+        20261204,
+        883
+      ],
+      "n_children_spawned": 0,
+      "pool_size": 4,
+      "spawn_key": [
+        27
+      ]
+    },
+    {
+      "entropy": [
+        20261204,
+        883
+      ],
+      "n_children_spawned": 0,
+      "pool_size": 4,
+      "spawn_key": [
+        28
+      ]
+    },
+    {
+      "entropy": [
+        20261204,
+        883
+      ],
+      "n_children_spawned": 0,
+      "pool_size": 4,
+      "spawn_key": [
+        29
+      ]
+    },
+    {
+      "entropy": [
+        20261204,
+        883
+      ],
+      "n_children_spawned": 0,
+      "pool_size": 4,
+      "spawn_key": [
+        30
+      ]
+    },
+    {
+      "entropy": [
+        20261204,
+        883
+      ],
+      "n_children_spawned": 0,
+      "pool_size": 4,
+      "spawn_key": [
+        31
+      ]
+    },
+    {
+      "entropy": [
+        20261204,
+        883
+      ],
+      "n_children_spawned": 0,
+      "pool_size": 4,
+      "spawn_key": [
+        32
+      ]
+    },
+    {
+      "entropy": [
+        20261204,
+        883
+      ],
+      "n_children_spawned": 0,
+      "pool_size": 4,
+      "spawn_key": [
+        33
+      ]
+    },
+    {
+      "entropy": [
+        20261204,
+        883
+      ],
+      "n_children_spawned": 0,
+      "pool_size": 4,
+      "spawn_key": [
+        34
+      ]
+    },
+    {
+      "entropy": [
+        20261204,
+        883
+      ],
+      "n_children_spawned": 0,
+      "pool_size": 4,
+      "spawn_key": [
+        35
+      ]
+    },
+    {
+      "entropy": [
+        20261204,
+        883
+      ],
+      "n_children_spawned": 0,
+      "pool_size": 4,
+      "spawn_key": [
+        36
+      ]
+    },
+    {
+      "entropy": [
+        20261204,
+        883
+      ],
+      "n_children_spawned": 0,
+      "pool_size": 4,
+      "spawn_key": [
+        37
+      ]
+    },
+    {
+      "entropy": [
+        20261204,
+        883
+      ],
+      "n_children_spawned": 0,
+      "pool_size": 4,
+      "spawn_key": [
+        38
+      ]
+    },
+    {
+      "entropy": [
+        20261204,
+        883
+      ],
+      "n_children_spawned": 0,
+      "pool_size": 4,
+      "spawn_key": [
+        39
+      ]
+    },
+    {
+      "entropy": [
+        20261204,
+        883
+      ],
+      "n_children_spawned": 0,
+      "pool_size": 4,
+      "spawn_key": [
+        40
+      ]
+    },
+    {
+      "entropy": [
+        20261204,
+        883
+      ],
+      "n_children_spawned": 0,
+      "pool_size": 4,
+      "spawn_key": [
+        41
+      ]
+    },
+    {
+      "entropy": [
+        20261204,
+        883
+      ],
+      "n_children_spawned": 0,
+      "pool_size": 4,
+      "spawn_key": [
+        42
+      ]
+    },
+    {
+      "entropy": [
+        20261204,
+        883
+      ],
+      "n_children_spawned": 0,
+      "pool_size": 4,
+      "spawn_key": [
+        43
+      ]
+    },
+    {
+      "entropy": [
+        20261204,
+        883
+      ],
+      "n_children_spawned": 0,
+      "pool_size": 4,
+      "spawn_key": [
+        44
+      ]
+    },
+    {
+      "entropy": [
+        20261204,
+        883
+      ],
+      "n_children_spawned": 0,
+      "pool_size": 4,
+      "spawn_key": [
+        45
+      ]
+    },
+    {
+      "entropy": [
+        20261204,
+        883
+      ],
+      "n_children_spawned": 0,
+      "pool_size": 4,
+      "spawn_key": [
+        46
+      ]
+    },
+    {
+      "entropy": [
+        20261204,
+        883
+      ],
+      "n_children_spawned": 0,
+      "pool_size": 4,
+      "spawn_key": [
+        47
+      ]
+    },
+    {
+      "entropy": [
+        20261204,
+        883
+      ],
+      "n_children_spawned": 0,
+      "pool_size": 4,
+      "spawn_key": [
+        48
+      ]
+    },
+    {
+      "entropy": [
+        20261204,
+        883
+      ],
+      "n_children_spawned": 0,
+      "pool_size": 4,
+      "spawn_key": [
+        49
+      ]
+    },
+    {
+      "entropy": [
+        20261204,
+        883
+      ],
+      "n_children_spawned": 0,
+      "pool_size": 4,
+      "spawn_key": [
+        50
+      ]
+    },
+    {
+      "entropy": [
+        20261204,
+        883
+      ],
+      "n_children_spawned": 0,
+      "pool_size": 4,
+      "spawn_key": [
+        51
+      ]
+    },
+    {
+      "entropy": [
+        20261204,
+        883
+      ],
+      "n_children_spawned": 0,
+      "pool_size": 4,
+      "spawn_key": [
+        52
+      ]
+    },
+    {
+      "entropy": [
+        20261204,
+        883
+      ],
+      "n_children_spawned": 0,
+      "pool_size": 4,
+      "spawn_key": [
+        53
+      ]
+    },
+    {
+      "entropy": [
+        20261204,
+        883
+      ],
+      "n_children_spawned": 0,
+      "pool_size": 4,
+      "spawn_key": [
+        54
+      ]
+    },
+    {
+      "entropy": [
+        20261204,
+        883
+      ],
+      "n_children_spawned": 0,
+      "pool_size": 4,
+      "spawn_key": [
+        55
+      ]
+    },
+    {
+      "entropy": [
+        20261204,
+        883
+      ],
+      "n_children_spawned": 0,
+      "pool_size": 4,
+      "spawn_key": [
+        56
+      ]
+    },
+    {
+      "entropy": [
+        20261204,
+        883
+      ],
+      "n_children_spawned": 0,
+      "pool_size": 4,
+      "spawn_key": [
+        57
+      ]
+    },
+    {
+      "entropy": [
+        20261204,
+        883
+      ],
+      "n_children_spawned": 0,
+      "pool_size": 4,
+      "spawn_key": [
+        58
+      ]
+    },
+    {
+      "entropy": [
+        20261204,
+        883
+      ],
+      "n_children_spawned": 0,
+      "pool_size": 4,
+      "spawn_key": [
+        59
+      ]
+    },
+    {
+      "entropy": [
+        20261204,
+        883
+      ],
+      "n_children_spawned": 0,
+      "pool_size": 4,
+      "spawn_key": [
+        60
+      ]
+    },
+    {
+      "entropy": [
+        20261204,
+        883
+      ],
+      "n_children_spawned": 0,
+      "pool_size": 4,
+      "spawn_key": [
+        61
+      ]
+    },
+    {
+      "entropy": [
+        20261204,
+        883
+      ],
+      "n_children_spawned": 0,
+      "pool_size": 4,
+      "spawn_key": [
+        62
+      ]
+    },
+    {
+      "entropy": [
+        20261204,
+        883
+      ],
+      "n_children_spawned": 0,
+      "pool_size": 4,
+      "spawn_key": [
+        63
+      ]
+    },
+    {
+      "entropy": [
+        20261204,
+        883
+      ],
+      "n_children_spawned": 0,
+      "pool_size": 4,
+      "spawn_key": [
+        64
+      ]
+    },
+    {
+      "entropy": [
+        20261204,
+        883
+      ],
+      "n_children_spawned": 0,
+      "pool_size": 4,
+      "spawn_key": [
+        65
+      ]
+    },
+    {
+      "entropy": [
+        20261204,
+        883
+      ],
+      "n_children_spawned": 0,
+      "pool_size": 4,
+      "spawn_key": [
+        66
+      ]
+    },
+    {
+      "entropy": [
+        20261204,
+        883
+      ],
+      "n_children_spawned": 0,
+      "pool_size": 4,
+      "spawn_key": [
+        67
+      ]
+    },
+    {
+      "entropy": [
+        20261204,
+        883
+      ],
+      "n_children_spawned": 0,
+      "pool_size": 4,
+      "spawn_key": [
+        68
+      ]
+    },
+    {
+      "entropy": [
+        20261204,
+        883
+      ],
+      "n_children_spawned": 0,
+      "pool_size": 4,
+      "spawn_key": [
+        69
+      ]
+    },
+    {
+      "entropy": [
+        20261204,
+        883
+      ],
+      "n_children_spawned": 0,
+      "pool_size": 4,
+      "spawn_key": [
+        70
+      ]
+    },
+    {
+      "entropy": [
+        20261204,
+        883
+      ],
+      "n_children_spawned": 0,
+      "pool_size": 4,
+      "spawn_key": [
+        71
+      ]
+    },
+    {
+      "entropy": [
+        20261204,
+        883
+      ],
+      "n_children_spawned": 0,
+      "pool_size": 4,
+      "spawn_key": [
+        72
+      ]
+    },
+    {
+      "entropy": [
+        20261204,
+        883
+      ],
+      "n_children_spawned": 0,
+      "pool_size": 4,
+      "spawn_key": [
+        73
+      ]
+    },
+    {
+      "entropy": [
+        20261204,
+        883
+      ],
+      "n_children_spawned": 0,
+      "pool_size": 4,
+      "spawn_key": [
+        74
+      ]
+    },
+    {
+      "entropy": [
+        20261204,
+        883
+      ],
+      "n_children_spawned": 0,
+      "pool_size": 4,
+      "spawn_key": [
+        75
+      ]
+    },
+    {
+      "entropy": [
+        20261204,
+        883
+      ],
+      "n_children_spawned": 0,
+      "pool_size": 4,
+      "spawn_key": [
+        76
+      ]
+    },
+    {
+      "entropy": [
+        20261204,
+        883
+      ],
+      "n_children_spawned": 0,
+      "pool_size": 4,
+      "spawn_key": [
+        77
+      ]
+    },
+    {
+      "entropy": [
+        20261204,
+        883
+      ],
+      "n_children_spawned": 0,
+      "pool_size": 4,
+      "spawn_key": [
+        78
+      ]
+    },
+    {
+      "entropy": [
+        20261204,
+        883
+      ],
+      "n_children_spawned": 0,
+      "pool_size": 4,
+      "spawn_key": [
+        79
+      ]
+    },
+    {
+      "entropy": [
+        20261204,
+        883
+      ],
+      "n_children_spawned": 0,
+      "pool_size": 4,
+      "spawn_key": [
+        80
+      ]
+    },
+    {
+      "entropy": [
+        20261204,
+        883
+      ],
+      "n_children_spawned": 0,
+      "pool_size": 4,
+      "spawn_key": [
+        81
+      ]
+    },
+    {
+      "entropy": [
+        20261204,
+        883
+      ],
+      "n_children_spawned": 0,
+      "pool_size": 4,
+      "spawn_key": [
+        82
+      ]
+    },
+    {
+      "entropy": [
+        20261204,
+        883
+      ],
+      "n_children_spawned": 0,
+      "pool_size": 4,
+      "spawn_key": [
+        83
+      ]
+    },
+    {
+      "entropy": [
+        20261204,
+        883
+      ],
+      "n_children_spawned": 0,
+      "pool_size": 4,
+      "spawn_key": [
+        84
+      ]
+    },
+    {
+      "entropy": [
+        20261204,
+        883
+      ],
+      "n_children_spawned": 0,
+      "pool_size": 4,
+      "spawn_key": [
+        85
+      ]
+    },
+    {
+      "entropy": [
+        20261204,
+        883
+      ],
+      "n_children_spawned": 0,
+      "pool_size": 4,
+      "spawn_key": [
+        86
+      ]
+    },
+    {
+      "entropy": [
+        20261204,
+        883
+      ],
+      "n_children_spawned": 0,
+      "pool_size": 4,
+      "spawn_key": [
+        87
+      ]
+    },
+    {
+      "entropy": [
+        20261204,
+        883
+      ],
+      "n_children_spawned": 0,
+      "pool_size": 4,
+      "spawn_key": [
+        88
+      ]
+    },
+    {
+      "entropy": [
+        20261204,
+        883
+      ],
+      "n_children_spawned": 0,
+      "pool_size": 4,
+      "spawn_key": [
+        89
+      ]
+    },
+    {
+      "entropy": [
+        20261204,
+        883
+      ],
+      "n_children_spawned": 0,
+      "pool_size": 4,
+      "spawn_key": [
+        90
+      ]
+    },
+    {
+      "entropy": [
+        20261204,
+        883
+      ],
+      "n_children_spawned": 0,
+      "pool_size": 4,
+      "spawn_key": [
+        91
+      ]
+    },
+    {
+      "entropy": [
+        20261204,
+        883
+      ],
+      "n_children_spawned": 0,
+      "pool_size": 4,
+      "spawn_key": [
+        92
+      ]
+    },
+    {
+      "entropy": [
+        20261204,
+        883
+      ],
+      "n_children_spawned": 0,
+      "pool_size": 4,
+      "spawn_key": [
+        93
+      ]
+    },
+    {
+      "entropy": [
+        20261204,
+        883
+      ],
+      "n_children_spawned": 0,
+      "pool_size": 4,
+      "spawn_key": [
+        94
+      ]
+    },
+    {
+      "entropy": [
+        20261204,
+        883
+      ],
+      "n_children_spawned": 0,
+      "pool_size": 4,
+      "spawn_key": [
+        95
+      ]
+    },
+    {
+      "entropy": [
+        20261204,
+        883
+      ],
+      "n_children_spawned": 0,
+      "pool_size": 4,
+      "spawn_key": [
+        96
+      ]
+    },
+    {
+      "entropy": [
+        20261204,
+        883
+      ],
+      "n_children_spawned": 0,
+      "pool_size": 4,
+      "spawn_key": [
+        97
+      ]
+    },
+    {
+      "entropy": [
+        20261204,
+        883
+      ],
+      "n_children_spawned": 0,
+      "pool_size": 4,
+      "spawn_key": [
+        98
+      ]
+    },
+    {
+      "entropy": [
+        20261204,
+        883
+      ],
+      "n_children_spawned": 0,
+      "pool_size": 4,
+      "spawn_key": [
+        99
+      ]
+    },
+    {
+      "entropy": [
+        20261204,
+        883
+      ],
+      "n_children_spawned": 0,
+      "pool_size": 4,
+      "spawn_key": [
+        100
+      ]
+    },
+    {
+      "entropy": [
+        20261204,
+        883
+      ],
+      "n_children_spawned": 0,
+      "pool_size": 4,
+      "spawn_key": [
+        101
+      ]
+    },
+    {
+      "entropy": [
+        20261204,
+        883
+      ],
+      "n_children_spawned": 0,
+      "pool_size": 4,
+      "spawn_key": [
+        102
+      ]
+    },
+    {
+      "entropy": [
+        20261204,
+        883
+      ],
+      "n_children_spawned": 0,
+      "pool_size": 4,
+      "spawn_key": [
+        103
+      ]
+    },
+    {
+      "entropy": [
+        20261204,
+        883
+      ],
+      "n_children_spawned": 0,
+      "pool_size": 4,
+      "spawn_key": [
+        104
+      ]
+    },
+    {
+      "entropy": [
+        20261204,
+        883
+      ],
+      "n_children_spawned": 0,
+      "pool_size": 4,
+      "spawn_key": [
+        105
+      ]
+    },
+    {
+      "entropy": [
+        20261204,
+        883
+      ],
+      "n_children_spawned": 0,
+      "pool_size": 4,
+      "spawn_key": [
+        106
+      ]
+    },
+    {
+      "entropy": [
+        20261204,
+        883
+      ],
+      "n_children_spawned": 0,
+      "pool_size": 4,
+      "spawn_key": [
+        107
+      ]
+    },
+    {
+      "entropy": [
+        20261204,
+        883
+      ],
+      "n_children_spawned": 0,
+      "pool_size": 4,
+      "spawn_key": [
+        108
+      ]
+    },
+    {
+      "entropy": [
+        20261204,
+        883
+      ],
+      "n_children_spawned": 0,
+      "pool_size": 4,
+      "spawn_key": [
+        109
+      ]
+    },
+    {
+      "entropy": [
+        20261204,
+        883
+      ],
+      "n_children_spawned": 0,
+      "pool_size": 4,
+      "spawn_key": [
+        110
+      ]
+    },
+    {
+      "entropy": [
+        20261204,
+        883
+      ],
+      "n_children_spawned": 0,
+      "pool_size": 4,
+      "spawn_key": [
+        111
+      ]
+    },
+    {
+      "entropy": [
+        20261204,
+        883
+      ],
+      "n_children_spawned": 0,
+      "pool_size": 4,
+      "spawn_key": [
+        112
+      ]
+    },
+    {
+      "entropy": [
+        20261204,
+        883
+      ],
+      "n_children_spawned": 0,
+      "pool_size": 4,
+      "spawn_key": [
+        113
+      ]
+    },
+    {
+      "entropy": [
+        20261204,
+        883
+      ],
+      "n_children_spawned": 0,
+      "pool_size": 4,
+      "spawn_key": [
+        114
+      ]
+    },
+    {
+      "entropy": [
+        20261204,
+        883
+      ],
+      "n_children_spawned": 0,
+      "pool_size": 4,
+      "spawn_key": [
+        115
+      ]
+    },
+    {
+      "entropy": [
+        20261204,
+        883
+      ],
+      "n_children_spawned": 0,
+      "pool_size": 4,
+      "spawn_key": [
+        116
+      ]
+    },
+    {
+      "entropy": [
+        20261204,
+        883
+      ],
+      "n_children_spawned": 0,
+      "pool_size": 4,
+      "spawn_key": [
+        117
+      ]
+    },
+    {
+      "entropy": [
+        20261204,
+        883
+      ],
+      "n_children_spawned": 0,
+      "pool_size": 4,
+      "spawn_key": [
+        118
+      ]
+    },
+    {
+      "entropy": [
+        20261204,
+        883
+      ],
+      "n_children_spawned": 0,
+      "pool_size": 4,
+      "spawn_key": [
+        119
+      ]
+    },
+    {
+      "entropy": [
+        20261204,
+        883
+      ],
+      "n_children_spawned": 0,
+      "pool_size": 4,
+      "spawn_key": [
+        120
+      ]
+    },
+    {
+      "entropy": [
+        20261204,
+        883
+      ],
+      "n_children_spawned": 0,
+      "pool_size": 4,
+      "spawn_key": [
+        121
+      ]
+    },
+    {
+      "entropy": [
+        20261204,
+        883
+      ],
+      "n_children_spawned": 0,
+      "pool_size": 4,
+      "spawn_key": [
+        122
+      ]
+    },
+    {
+      "entropy": [
+        20261204,
+        883
+      ],
+      "n_children_spawned": 0,
+      "pool_size": 4,
+      "spawn_key": [
+        123
+      ]
+    },
+    {
+      "entropy": [
+        20261204,
+        883
+      ],
+      "n_children_spawned": 0,
+      "pool_size": 4,
+      "spawn_key": [
+        124
+      ]
+    },
+    {
+      "entropy": [
+        20261204,
+        883
+      ],
+      "n_children_spawned": 0,
+      "pool_size": 4,
+      "spawn_key": [
+        125
+      ]
+    },
+    {
+      "entropy": [
+        20261204,
+        883
+      ],
+      "n_children_spawned": 0,
+      "pool_size": 4,
+      "spawn_key": [
+        126
+      ]
+    },
+    {
+      "entropy": [
+        20261204,
+        883
+      ],
+      "n_children_spawned": 0,
+      "pool_size": 4,
+      "spawn_key": [
+        127
+      ]
+    },
+    {
+      "entropy": [
+        20261204,
+        883
+      ],
+      "n_children_spawned": 0,
+      "pool_size": 4,
+      "spawn_key": [
+        128
+      ]
+    },
+    {
+      "entropy": [
+        20261204,
+        883
+      ],
+      "n_children_spawned": 0,
+      "pool_size": 4,
+      "spawn_key": [
+        129
+      ]
+    },
+    {
+      "entropy": [
+        20261204,
+        883
+      ],
+      "n_children_spawned": 0,
+      "pool_size": 4,
+      "spawn_key": [
+        130
+      ]
+    },
+    {
+      "entropy": [
+        20261204,
+        883
+      ],
+      "n_children_spawned": 0,
+      "pool_size": 4,
+      "spawn_key": [
+        131
+      ]
+    },
+    {
+      "entropy": [
+        20261204,
+        883
+      ],
+      "n_children_spawned": 0,
+      "pool_size": 4,
+      "spawn_key": [
+        132
+      ]
+    },
+    {
+      "entropy": [
+        20261204,
+        883
+      ],
+      "n_children_spawned": 0,
+      "pool_size": 4,
+      "spawn_key": [
+        133
+      ]
+    },
+    {
+      "entropy": [
+        20261204,
+        883
+      ],
+      "n_children_spawned": 0,
+      "pool_size": 4,
+      "spawn_key": [
+        134
+      ]
+    },
+    {
+      "entropy": [
+        20261204,
+        883
+      ],
+      "n_children_spawned": 0,
+      "pool_size": 4,
+      "spawn_key": [
+        135
+      ]
+    },
+    {
+      "entropy": [
+        20261204,
+        883
+      ],
+      "n_children_spawned": 0,
+      "pool_size": 4,
+      "spawn_key": [
+        136
+      ]
+    },
+    {
+      "entropy": [
+        20261204,
+        883
+      ],
+      "n_children_spawned": 0,
+      "pool_size": 4,
+      "spawn_key": [
+        137
+      ]
+    },
+    {
+      "entropy": [
+        20261204,
+        883
+      ],
+      "n_children_spawned": 0,
+      "pool_size": 4,
+      "spawn_key": [
+        138
+      ]
+    },
+    {
+      "entropy": [
+        20261204,
+        883
+      ],
+      "n_children_spawned": 0,
+      "pool_size": 4,
+      "spawn_key": [
+        139
+      ]
+    },
+    {
+      "entropy": [
+        20261204,
+        883
+      ],
+      "n_children_spawned": 0,
+      "pool_size": 4,
+      "spawn_key": [
+        140
+      ]
+    },
+    {
+      "entropy": [
+        20261204,
+        883
+      ],
+      "n_children_spawned": 0,
+      "pool_size": 4,
+      "spawn_key": [
+        141
+      ]
+    },
+    {
+      "entropy": [
+        20261204,
+        883
+      ],
+      "n_children_spawned": 0,
+      "pool_size": 4,
+      "spawn_key": [
+        142
+      ]
+    },
+    {
+      "entropy": [
+        20261204,
+        883
+      ],
+      "n_children_spawned": 0,
+      "pool_size": 4,
+      "spawn_key": [
+        143
+      ]
+    },
+    {
+      "entropy": [
+        20261204,
+        883
+      ],
+      "n_children_spawned": 0,
+      "pool_size": 4,
+      "spawn_key": [
+        144
+      ]
+    },
+    {
+      "entropy": [
+        20261204,
+        883
+      ],
+      "n_children_spawned": 0,
+      "pool_size": 4,
+      "spawn_key": [
+        145
+      ]
+    },
+    {
+      "entropy": [
+        20261204,
+        883
+      ],
+      "n_children_spawned": 0,
+      "pool_size": 4,
+      "spawn_key": [
+        146
+      ]
+    },
+    {
+      "entropy": [
+        20261204,
+        883
+      ],
+      "n_children_spawned": 0,
+      "pool_size": 4,
+      "spawn_key": [
+        147
+      ]
+    },
+    {
+      "entropy": [
+        20261204,
+        883
+      ],
+      "n_children_spawned": 0,
+      "pool_size": 4,
+      "spawn_key": [
+        148
+      ]
+    },
+    {
+      "entropy": [
+        20261204,
+        883
+      ],
+      "n_children_spawned": 0,
+      "pool_size": 4,
+      "spawn_key": [
+        149
+      ]
+    },
+    {
+      "entropy": [
+        20261204,
+        883
+      ],
+      "n_children_spawned": 0,
+      "pool_size": 4,
+      "spawn_key": [
+        150
+      ]
+    },
+    {
+      "entropy": [
+        20261204,
+        883
+      ],
+      "n_children_spawned": 0,
+      "pool_size": 4,
+      "spawn_key": [
+        151
+      ]
+    },
+    {
+      "entropy": [
+        20261204,
+        883
+      ],
+      "n_children_spawned": 0,
+      "pool_size": 4,
+      "spawn_key": [
+        152
+      ]
+    },
+    {
+      "entropy": [
+        20261204,
+        883
+      ],
+      "n_children_spawned": 0,
+      "pool_size": 4,
+      "spawn_key": [
+        153
+      ]
+    },
+    {
+      "entropy": [
+        20261204,
+        883
+      ],
+      "n_children_spawned": 0,
+      "pool_size": 4,
+      "spawn_key": [
+        154
+      ]
+    },
+    {
+      "entropy": [
+        20261204,
+        883
+      ],
+      "n_children_spawned": 0,
+      "pool_size": 4,
+      "spawn_key": [
+        155
+      ]
+    },
+    {
+      "entropy": [
+        20261204,
+        883
+      ],
+      "n_children_spawned": 0,
+      "pool_size": 4,
+      "spawn_key": [
+        156
+      ]
+    },
+    {
+      "entropy": [
+        20261204,
+        883
+      ],
+      "n_children_spawned": 0,
+      "pool_size": 4,
+      "spawn_key": [
+        157
+      ]
+    },
+    {
+      "entropy": [
+        20261204,
+        883
+      ],
+      "n_children_spawned": 0,
+      "pool_size": 4,
+      "spawn_key": [
+        158
+      ]
+    },
+    {
+      "entropy": [
+        20261204,
+        883
+      ],
+      "n_children_spawned": 0,
+      "pool_size": 4,
+      "spawn_key": [
+        159
+      ]
+    },
+    {
+      "entropy": [
+        20261204,
+        883
+      ],
+      "n_children_spawned": 0,
+      "pool_size": 4,
+      "spawn_key": [
+        160
+      ]
+    },
+    {
+      "entropy": [
+        20261204,
+        883
+      ],
+      "n_children_spawned": 0,
+      "pool_size": 4,
+      "spawn_key": [
+        161
+      ]
+    },
+    {
+      "entropy": [
+        20261204,
+        883
+      ],
+      "n_children_spawned": 0,
+      "pool_size": 4,
+      "spawn_key": [
+        162
+      ]
+    },
+    {
+      "entropy": [
+        20261204,
+        883
+      ],
+      "n_children_spawned": 0,
+      "pool_size": 4,
+      "spawn_key": [
+        163
+      ]
+    },
+    {
+      "entropy": [
+        20261204,
+        883
+      ],
+      "n_children_spawned": 0,
+      "pool_size": 4,
+      "spawn_key": [
+        164
+      ]
+    },
+    {
+      "entropy": [
+        20261204,
+        883
+      ],
+      "n_children_spawned": 0,
+      "pool_size": 4,
+      "spawn_key": [
+        165
+      ]
+    },
+    {
+      "entropy": [
+        20261204,
+        883
+      ],
+      "n_children_spawned": 0,
+      "pool_size": 4,
+      "spawn_key": [
+        166
+      ]
+    },
+    {
+      "entropy": [
+        20261204,
+        883
+      ],
+      "n_children_spawned": 0,
+      "pool_size": 4,
+      "spawn_key": [
+        167
+      ]
+    },
+    {
+      "entropy": [
+        20261204,
+        883
+      ],
+      "n_children_spawned": 0,
+      "pool_size": 4,
+      "spawn_key": [
+        168
+      ]
+    },
+    {
+      "entropy": [
+        20261204,
+        883
+      ],
+      "n_children_spawned": 0,
+      "pool_size": 4,
+      "spawn_key": [
+        169
+      ]
+    },
+    {
+      "entropy": [
+        20261204,
+        883
+      ],
+      "n_children_spawned": 0,
+      "pool_size": 4,
+      "spawn_key": [
+        170
+      ]
+    },
+    {
+      "entropy": [
+        20261204,
+        883
+      ],
+      "n_children_spawned": 0,
+      "pool_size": 4,
+      "spawn_key": [
+        171
+      ]
+    },
+    {
+      "entropy": [
+        20261204,
+        883
+      ],
+      "n_children_spawned": 0,
+      "pool_size": 4,
+      "spawn_key": [
+        172
+      ]
+    },
+    {
+      "entropy": [
+        20261204,
+        883
+      ],
+      "n_children_spawned": 0,
+      "pool_size": 4,
+      "spawn_key": [
+        173
+      ]
+    },
+    {
+      "entropy": [
+        20261204,
+        883
+      ],
+      "n_children_spawned": 0,
+      "pool_size": 4,
+      "spawn_key": [
+        174
+      ]
+    },
+    {
+      "entropy": [
+        20261204,
+        883
+      ],
+      "n_children_spawned": 0,
+      "pool_size": 4,
+      "spawn_key": [
+        175
+      ]
+    },
+    {
+      "entropy": [
+        20261204,
+        883
+      ],
+      "n_children_spawned": 0,
+      "pool_size": 4,
+      "spawn_key": [
+        176
+      ]
+    },
+    {
+      "entropy": [
+        20261204,
+        883
+      ],
+      "n_children_spawned": 0,
+      "pool_size": 4,
+      "spawn_key": [
+        177
+      ]
+    },
+    {
+      "entropy": [
+        20261204,
+        883
+      ],
+      "n_children_spawned": 0,
+      "pool_size": 4,
+      "spawn_key": [
+        178
+      ]
+    },
+    {
+      "entropy": [
+        20261204,
+        883
+      ],
+      "n_children_spawned": 0,
+      "pool_size": 4,
+      "spawn_key": [
+        179
+      ]
+    },
+    {
+      "entropy": [
+        20261204,
+        883
+      ],
+      "n_children_spawned": 0,
+      "pool_size": 4,
+      "spawn_key": [
+        180
+      ]
+    },
+    {
+      "entropy": [
+        20261204,
+        883
+      ],
+      "n_children_spawned": 0,
+      "pool_size": 4,
+      "spawn_key": [
+        181
+      ]
+    },
+    {
+      "entropy": [
+        20261204,
+        883
+      ],
+      "n_children_spawned": 0,
+      "pool_size": 4,
+      "spawn_key": [
+        182
+      ]
+    },
+    {
+      "entropy": [
+        20261204,
+        883
+      ],
+      "n_children_spawned": 0,
+      "pool_size": 4,
+      "spawn_key": [
+        183
+      ]
+    },
+    {
+      "entropy": [
+        20261204,
+        883
+      ],
+      "n_children_spawned": 0,
+      "pool_size": 4,
+      "spawn_key": [
+        184
+      ]
+    },
+    {
+      "entropy": [
+        20261204,
+        883
+      ],
+      "n_children_spawned": 0,
+      "pool_size": 4,
+      "spawn_key": [
+        185
+      ]
+    },
+    {
+      "entropy": [
+        20261204,
+        883
+      ],
+      "n_children_spawned": 0,
+      "pool_size": 4,
+      "spawn_key": [
+        186
+      ]
+    },
+    {
+      "entropy": [
+        20261204,
+        883
+      ],
+      "n_children_spawned": 0,
+      "pool_size": 4,
+      "spawn_key": [
+        187
+      ]
+    },
+    {
+      "entropy": [
+        20261204,
+        883
+      ],
+      "n_children_spawned": 0,
+      "pool_size": 4,
+      "spawn_key": [
+        188
+      ]
+    },
+    {
+      "entropy": [
+        20261204,
+        883
+      ],
+      "n_children_spawned": 0,
+      "pool_size": 4,
+      "spawn_key": [
+        189
+      ]
+    },
+    {
+      "entropy": [
+        20261204,
+        883
+      ],
+      "n_children_spawned": 0,
+      "pool_size": 4,
+      "spawn_key": [
+        190
+      ]
+    },
+    {
+      "entropy": [
+        20261204,
+        883
+      ],
+      "n_children_spawned": 0,
+      "pool_size": 4,
+      "spawn_key": [
+        191
+      ]
+    },
+    {
+      "entropy": [
+        20261204,
+        883
+      ],
+      "n_children_spawned": 0,
+      "pool_size": 4,
+      "spawn_key": [
+        192
+      ]
+    },
+    {
+      "entropy": [
+        20261204,
+        883
+      ],
+      "n_children_spawned": 0,
+      "pool_size": 4,
+      "spawn_key": [
+        193
+      ]
+    },
+    {
+      "entropy": [
+        20261204,
+        883
+      ],
+      "n_children_spawned": 0,
+      "pool_size": 4,
+      "spawn_key": [
+        194
+      ]
+    },
+    {
+      "entropy": [
+        20261204,
+        883
+      ],
+      "n_children_spawned": 0,
+      "pool_size": 4,
+      "spawn_key": [
+        195
+      ]
+    },
+    {
+      "entropy": [
+        20261204,
+        883
+      ],
+      "n_children_spawned": 0,
+      "pool_size": 4,
+      "spawn_key": [
+        196
+      ]
+    },
+    {
+      "entropy": [
+        20261204,
+        883
+      ],
+      "n_children_spawned": 0,
+      "pool_size": 4,
+      "spawn_key": [
+        197
+      ]
+    },
+    {
+      "entropy": [
+        20261204,
+        883
+      ],
+      "n_children_spawned": 0,
+      "pool_size": 4,
+      "spawn_key": [
+        198
+      ]
+    },
+    {
+      "entropy": [
+        20261204,
+        883
+      ],
+      "n_children_spawned": 0,
+      "pool_size": 4,
+      "spawn_key": [
+        199
+      ]
+    }
+  ],
+  "stock_key": "2eb89282601d060553ab27b362a4440819d5b3f94f5c1d1ae1413d5bfdcb7631"
+}

@@ -1,0 +1,52 @@
+{
+  "alpha": 0.05,
+  "checkpoint_sha256": "06a80dd47eda33b33219ffdc881268b1e0876f0c49996175535478bcf835feab",
+  "completed": 200,
+  "condition": "Successful stock final inference on the same frozen CPU panel and fitted SV. The free fit either stays at the initial fit or moves to an observed candidate at least as good.",
+  "config_sha256": "03c3c5f8c0786f2b2170fc2b81da3261b097e905516ff265e1d75904ac8570d8",
+  "exceedances_at_initial_lr": 1,
+  "failures": 0,
+  "historical_run": "cuda-btc-historical-20261204",
+  "minimum_completion_met": true,
+  "missing_evidence": "The prepared bundle (panel arrays, plan and frozen noise generator) was lost with the released server. Null noise diagnostics cannot be regenerated from this archive.",
+  "null_free_share_quantiles": {
+    "q50": 0.013680667202558913,
+    "q90": 0.1099938609218186,
+    "q95": 0.14590061917835043,
+    "q99": 0.2499068258713276
+  },
+  "null_lr_max": 6263.77373165352,
+  "null_lr_quantiles": {
+    "q50": 860.7786236399843,
+    "q90": 2634.4801476653197,
+    "q95": 3195.1174784556574,
+    "q99": 4577.558845718735
+  },
+  "observed_initial_free_loglik": 233652.47729393354,
+  "observed_lr": 5839.905117641669,
+  "observed_sv_loglik": 230732.5247351127,
+  "outputs": {
+    "initial_observed_lr.json": "37f637ca8063c9305738a7b56eaf4229443f18d62f0c7b25cc87b19514a6b507",
+    "null_draws.csv": "3727bfb47c4cf32a9363318ff3e006c36d6141b82a08ccdaa6bd65f3e07c2231",
+    "observed_grid_identity.json": "369e27e48eb8d75e12be068b55ffe8a3ae6babd451febc071add16faeef7edf7",
+    "worker_part.json": "b46e886495557a6eea6cf80ab786274b747ac78c52e1407f0a57d79a376be67f"
+  },
+  "p_upper_bound": 0.009950248756218905,
+  "p_upper_bound_fraction": "2/201",
+  "panel_sha256": "04329650497e0b425c947a9e1f426ddb7849c71423b788b96de721d28607f9b0",
+  "q0_point_sha256": "a58818f36855e465db0c547900cb2673e8cb8f7d39148b78023d6a66a1fefd90",
+  "repetitions": 200,
+  "status": "conditional_upper_bound_archived_part",
+  "stock_key": "2eb89282601d060553ab27b362a4440819d5b3f94f5c1d1ae1413d5bfdcb7631",
+  "stock_source_sha256": "1f6c2320caaba24a89214df46f0df22792fbdcace070c3a55f950e542386adfe",
+  "threshold_tolerance": 1e-08,
+  "worker_receipt": {
+    "elapsed_seconds": 5406.995290503837,
+    "generation": "fa0e718580b91dcc22c4258e82812f8e9c7d895c2b41bff4276963dccc45bbcd",
+    "max_nfev": 150,
+    "origin": "worker",
+    "point_sha256": "a58818f36855e465db0c547900cb2673e8cb8f7d39148b78023d6a66a1fefd90",
+    "repetitions": 200,
+    "sha256": "3727bfb47c4cf32a9363318ff3e006c36d6141b82a08ccdaa6bd65f3e07c2231"
+  }
+}

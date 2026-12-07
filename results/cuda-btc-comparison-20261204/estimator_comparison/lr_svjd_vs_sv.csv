@@ -1,0 +1,4 @@
+estimator,statistic,value,note
+gls,2*(lnL_SVJD - lnL_SV),1290.086907377583,descriptive; no p-value (needs the registered bootstrap null)
+iv_weighted,2*(lnL_SVJD - lnL_SV),8866.252956800396,descriptive; no p-value (needs the registered bootstrap null)
+ols,2*(lnL_SVJD - lnL_SV),5265.825741165492,descriptive; no p-value (needs the registered bootstrap null)

@@ -1,0 +1,71 @@
+{
+  "backend": "stock_cpu",
+  "design": {
+    "first_origin": "2024-11-27 00:00:00",
+    "fixed_beta": false,
+    "input_sha256": {
+      "config_historical.yaml": "03c3c5f8c0786f2b2170fc2b81da3261b097e905516ff265e1d75904ac8570d8",
+      "option_params_svjd.yaml": "f586704dae86eabb2f77ef3aa6d3286587a4031e6bfdfa9dec22169abb3d505b",
+      "variance_svjd.csv": "689e7d47ed5fcf305a3062985d6e762e723dc852f189f8543a2d7a6f74d2607f",
+      "weekly_BTC_futures.csv": "b8288b15afbf86e047a327d85838cdf9775e67ed17471dd2c02bacf71b5c7fab"
+    },
+    "last_endpoint": "2026-12-02 00:00:00",
+    "n_weeks": 105,
+    "nodes": 192,
+    "predictor_timing": "contemporaneous_unverified",
+    "repetitions": 500,
+    "seed": 20261204,
+    "source_sha256": {
+      "cuda_estimate.py": "779e2a972f45c8aa06201a37348ab56a1670f27bc9292918b9418dd4f499fde0",
+      "cuda_returns_density.py": "d988700a8ee9ffa99e38ec005f4559fa4490b138faa2c3a5038246b151f45a69",
+      "cuda_table6.py": "17eb8fe689f5711d581cd1eeb4e0a7a3850b7e1635cfa36fdb767c3debf41b8d",
+      "pricing.py": "77ba27ea1b1538de3c5349520ffdce5228a2261d33360310cfa0c75379808936",
+      "returns_test.py": "a405cb957bfd0a675a372b640a9a28448fea4dcc22282c40e8f4589de5ff6e63"
+    }
+  },
+  "observed_check": {
+    "all_models_successful": true,
+    "loglik_tolerance": 0.05,
+    "max_loglik_abs_change": 5.562981186812976e-10,
+    "nodes": 192,
+    "refined_nodes": 384
+  },
+  "predictor_timing": {
+    "forecast_interpretation": false,
+    "interpretation": "contemporaneous",
+    "opening_futures_trade_window_utc": "Wednesday 14:00\u201314:05",
+    "option_variance_window_utc": "Wednesday 14:00\u201317:00"
+  },
+  "r12": {
+    "bootstrap_failed_draw_indices": [
+      119,
+      452
+    ],
+    "bootstrap_p": null,
+    "bootstrap_successful_draws": 498,
+    "first_confirmed_failed_draw": 119,
+    "observed_lr": 3.348686247647038,
+    "reason": "Registered stock Table 6 requires all 500 finite replicate LRs",
+    "status": "bootstrap_failed"
+  },
+  "r13": {
+    "observed_lr": 0.0,
+    "reference_distribution": "0.5 chi-square(0) + 0.5 chi-square(1)",
+    "reference_p": 1.0,
+    "reference_tail_includes_point_mass_at_zero": true,
+    "status": "reference_available",
+    "unrestricted_cv1": 0.0
+  },
+  "replay_check": {
+    "stock_reference_draws_bitwise_identical": 3
+  },
+  "revision": "0077559a8161b4fd0c7c6df59b67a94ed20f3e41",
+  "sha256": {
+    "draw_failures_first_observed.json": "bd4958d25bc109fcb717f9b1d488664c5beac1fe5977fda8ae48ad7b43f0b99c",
+    "observed_cpu.json": "43b8f2ca81c99b4c83981c1d896388a4f8f827ca5dd55883620ddf203d58d71b",
+    "table6_cpu_reference_replay.json": "bc3c8e829153810d05ed18c4563b05ac5a89d875868b1178dd3113694d87486c",
+    "table6_fp64_validation.json": "c3858ff1c220cccd27cf641215558ef50d7bbcd81303be50be044e6bd4da7190",
+    "table6_stock_completion.json": "a22e37018205a211c976bf7608a5edcade4634db16df414bb4b2134de7a84a0b",
+    "table6_tests.csv": "f613968b4dbd429a22e8353142d4f59b6f1a5d4908eb0e497d34592dd20640ca"
+  }
+}

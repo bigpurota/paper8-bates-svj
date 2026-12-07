@@ -1,0 +1,5 @@
+spec,currency,window,forward,trades,wednesdays,scheduled_wednesdays,first_date,last_date,options_in_window,sigma_atm,sigma_atm_calibration_trades,panel_sha256,native_exact_status,native_exact_matches,native_exact_total
+btc_robustness_window,BTC,robustness,window_median_future_to_index_same_expiry,25475,104,104,2024-12-04,2026-11-25,194165,0.4543396282527881,2690,07e740879ee23ef9760e707867bc199248bd091ae2f28befd49d31b81f995770,pass,782,811
+eth_primary_window,ETH,primary,window_median_future_to_index_same_expiry,18769,104,104,2024-12-04,2026-11-25,139025,0.6881589361702128,940,afbc2e4f310f6fbbaf1bc356ccd7f1e016ef453f9a73f1204d428c328cbcaba4,pass,481,522
+eth_robustness_window,ETH,robustness,window_median_future_to_index_same_expiry,11064,104,104,2024-12-04,2026-11-25,110096,0.6881589361702128,940,580e9c9c7b123ee3f4bad3ddc0b030ea8d547d0ee46bff1bb7590d7c1369c1e4,pass,441,482
+btc_primary_window,BTC,primary,window_median_future_to_index_same_expiry,45684,104,104,2024-12-04,2026-11-25,284778,0.4543396282527881,2690,5041cb72e90bf22838ba743246b0c3c53854d313f0ee4eab332d2b97b64b958b,pass,905,964

@@ -1,0 +1,36 @@
+{
+  "all_registered_draws_accounted_for": true,
+  "all_successful_checkpoints_match_registered_rng_replay": true,
+  "backend": "stock_cpu_parallel",
+  "checkpoints_directory": "/workspace/paper8/wp3-table6-fp64/results/cpu-btc-table6-stock-20261204/.checkpoints",
+  "draw_119_diagnostic_matches_registered_rng_replay": true,
+  "failed_draw_indices": [
+    119,
+    452
+  ],
+  "failed_draws": 2,
+  "output_sha256": {
+    "table6_bootstrap_lrs_incomplete.csv": "5c304cf65cac2a39fb622ab6decebf6e7919f70809229c27dbb2a59f96e8e362",
+    "table6_draw_119_diagnostic.json": "8137bcc77b954a92a5dd299af1461cbd780954e460cd4c719bc4b88d7cfb42b2",
+    "table6_draw_failures.json": "1fe13a923dceff05ca62bd84e3167140d1c41892780a6fbc6613b39ac4a71445"
+  },
+  "process_failure_confirmed_in_log": true,
+  "provenance_sha256": {
+    "cpu_runner_sha256": "e507cb469dbbb16597499f67d7617e18bd723798b9e473c3a6cdc851c3c2413c",
+    "observed_cpu_sha256": "43b8f2ca81c99b4c83981c1d896388a4f8f827ca5dd55883620ddf203d58d71b",
+    "validation_sha256": "c3858ff1c220cccd27cf641215558ef50d7bbcd81303be50be044e6bd4da7190"
+  },
+  "r12_p_bootstrap": null,
+  "reason": "Registered stock Table 6 requires valid likelihood-ratio statistics for every draw.",
+  "registered_draw_stream_sha256": "4cb8f303eb4f469ddab02cf34722464dae0799f4afe4a90ee3e34b44078ba10b",
+  "registered_draws": 500,
+  "status": "stock_bootstrap_failed",
+  "successful_draws": 498,
+  "timing_verification": {
+    "interpretation": "contemporaneous",
+    "matched_weeks": 105,
+    "opening_trade_in_14_00_to_14_05_utc_wednesday": 105,
+    "option_variance_window_utc": "Wednesday 14:00\u201317:00",
+    "variance_available_at_column_present": false
+  }
+}

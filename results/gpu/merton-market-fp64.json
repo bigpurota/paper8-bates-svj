@@ -1,0 +1,234 @@
+{
+  "passed": true,
+  "device": {
+    "device": "NVIDIA A100-SXM4-40GB",
+    "compute_capability": "8.0",
+    "cupy": "14.2.0",
+    "cuda_driver": 12080,
+    "cuda_runtime": 12090
+  },
+  "case_comparisons": {
+    "typical": {
+      "params": {
+        "alpha": 0.36,
+        "beta": 1.15,
+        "sigma_v": 0.0,
+        "rho": 0.0,
+        "lam": 0.55,
+        "kbar": -0.08,
+        "delta": 0.38
+      },
+      "integrated_variance": 0.4,
+      "max_abs_price": 4.163336342344337e-16,
+      "max_abs_dvar": 1.6653345369377348e-16,
+      "cpu_seconds": 0.036649268004111946,
+      "cuda_warm_seconds": 0.0004578629741445184
+    },
+    "negative_jump_bound": {
+      "params": {
+        "alpha": 0.36,
+        "beta": 1.15,
+        "sigma_v": 0.0,
+        "rho": 0.0,
+        "lam": 60.0,
+        "kbar": -0.85,
+        "delta": 0.003
+      },
+      "integrated_variance": 0.0001,
+      "max_abs_price": 9.992007221626409e-15,
+      "max_abs_dvar": 4.440892098500626e-16,
+      "cpu_seconds": 0.19672427896875888,
+      "cuda_warm_seconds": 0.0006568440003320575
+    },
+    "positive_jump_bound": {
+      "params": {
+        "alpha": 0.36,
+        "beta": 1.15,
+        "sigma_v": 0.0,
+        "rho": 0.0,
+        "lam": 60.0,
+        "kbar": 1.0,
+        "delta": 1.4
+      },
+      "integrated_variance": 16.0,
+      "max_abs_price": 2.19824158875781e-14,
+      "max_abs_dvar": 2.168404344971009e-18,
+      "cpu_seconds": 0.31698690401390195,
+      "cuda_warm_seconds": 0.0007176439976319671
+    },
+    "rare_jump_bound": {
+      "params": {
+        "alpha": 0.36,
+        "beta": 1.15,
+        "sigma_v": 0.0,
+        "rho": 0.0,
+        "lam": 0.0001,
+        "kbar": -0.85,
+        "delta": 0.003
+      },
+      "integrated_variance": 0.0001,
+      "max_abs_price": 2.220446049250313e-16,
+      "max_abs_dvar": 3.552713678800501e-15,
+      "cpu_seconds": 0.019054933974985033,
+      "cuda_warm_seconds": 0.0004595219506882131
+    }
+  },
+  "nquotes": 50593,
+  "ndays": 117,
+  "npoints": 44736,
+  "first_day": "2019-05-01",
+  "last_day": "2026-12-02",
+  "premium_source": "provided market premiums",
+  "premium_sha256": "80328a3be1733b8387491cbdeb63c1cb1ddbd75938b03095f3ff661dec68bde3",
+  "seed": null,
+  "max_nfev": 150,
+  "cuda_min_work": 100000,
+  "cold_start": true,
+  "truth": null,
+  "start": null,
+  "cuda_first_mixture_seconds_including_setup": 0.2025985440122895,
+  "fits": {
+    "cpu": [
+      {
+        "success": true,
+        "nfev": 32,
+        "message": "`ftol` termination condition is satisfied.",
+        "at_bounds": [],
+        "sse": 0.31304302326469957,
+        "loglik": 231592.1410221234,
+        "params": {
+          "alpha": 0.13407446788268954,
+          "beta": 0.5869689339998663,
+          "sigma_v": 0.0,
+          "rho": 0.0,
+          "lam": 0.12543931999290975,
+          "kbar": -0.2887658342105492,
+          "delta": 0.9521543991276528
+        },
+        "seconds": 17.153409264981747,
+        "mixture_calls": 607,
+        "mixture_seconds": 16.521006435679737,
+        "dispatch": {}
+      },
+      {
+        "success": true,
+        "nfev": 32,
+        "message": "`ftol` termination condition is satisfied.",
+        "at_bounds": [],
+        "sse": 0.31304302326469957,
+        "loglik": 231592.1410221234,
+        "params": {
+          "alpha": 0.13407446788268954,
+          "beta": 0.5869689339998663,
+          "sigma_v": 0.0,
+          "rho": 0.0,
+          "lam": 0.12543931999290975,
+          "kbar": -0.2887658342105492,
+          "delta": 0.9521543991276528
+        },
+        "seconds": 17.088651783997193,
+        "mixture_calls": 607,
+        "mixture_seconds": 16.47277377662249,
+        "dispatch": {}
+      }
+    ],
+    "cuda": [
+      {
+        "success": true,
+        "nfev": 32,
+        "message": "`ftol` termination condition is satisfied.",
+        "at_bounds": [],
+        "sse": 0.3130430232646991,
+        "loglik": 231592.14102212345,
+        "params": {
+          "alpha": 0.13407446785094979,
+          "beta": 0.5869689338194737,
+          "sigma_v": 0.0,
+          "rho": 0.0,
+          "lam": 0.1254393199989596,
+          "kbar": -0.288765834196464,
+          "delta": 0.9521543990971418
+        },
+        "seconds": 0.8457002870272845,
+        "mixture_calls": 607,
+        "mixture_seconds": 0.2718768707709387,
+        "dispatch": {
+          "cuda_calls": 607,
+          "conditional_terms": 263718720
+        }
+      },
+      {
+        "success": true,
+        "nfev": 32,
+        "message": "`ftol` termination condition is satisfied.",
+        "at_bounds": [],
+        "sse": 0.3130430232646991,
+        "loglik": 231592.14102212345,
+        "params": {
+          "alpha": 0.13407446785094979,
+          "beta": 0.5869689338194737,
+          "sigma_v": 0.0,
+          "rho": 0.0,
+          "lam": 0.1254393199989596,
+          "kbar": -0.288765834196464,
+          "delta": 0.9521543990971418
+        },
+        "seconds": 0.8781551599968225,
+        "mixture_calls": 607,
+        "mixture_seconds": 0.27663196821231395,
+        "dispatch": {
+          "cuda_calls": 607,
+          "conditional_terms": 263718720
+        }
+      }
+    ]
+  },
+  "fit_differences": [
+    {
+      "max_abs_fitted_price": 8.94104235094062e-13,
+      "max_abs_daily_variance": 2.457389847165814e-11,
+      "abs_loglik": 5.820766091346741e-11,
+      "abs_param": {
+        "alpha": 3.1739749717374366e-11,
+        "beta": 1.8039258975477424e-10,
+        "sigma_v": 0.0,
+        "rho": 0.0,
+        "lam": 6.049855061363019e-12,
+        "kbar": 1.4085177468814436e-11,
+        "delta": 3.051092711814363e-11
+      }
+    },
+    {
+      "max_abs_fitted_price": 8.94104235094062e-13,
+      "max_abs_daily_variance": 2.457389847165814e-11,
+      "abs_loglik": 5.820766091346741e-11,
+      "abs_param": {
+        "alpha": 3.1739749717374366e-11,
+        "beta": 1.8039258975477424e-10,
+        "sigma_v": 0.0,
+        "rho": 0.0,
+        "lam": 6.049855061363019e-12,
+        "kbar": 1.4085177468814436e-11,
+        "delta": 3.051092711814363e-11
+      }
+    }
+  ],
+  "summary": {
+    "cpu": {
+      "median_seconds": 17.12103052448947,
+      "median_mixture_fraction": 0.9635461764967641
+    },
+    "cuda": {
+      "median_seconds": 0.8619277235120535,
+      "median_mixture_fraction": 0.318248130200806
+    }
+  },
+  "fit_speedup": 19.86364988322602,
+  "input_file_sha256": "05099cba8e5926bb03fbf524120f57ffd5cbc2e594ae0302bf2c77694a0f6b06",
+  "source_sha256": {
+    "cuda_merton_benchmark.py": "596fbc81d721bc0713d380403eca059ddd2266a7f3518836292861e20d1f1059",
+    "cuda_merton.py": "8a3f7415bbf4960b3c2819354262879102f7e09263ae47cdfd9e1ff9d2976487",
+    "estimate.py": "5d9d657b66911d98ad645e3889fb42e7952e6c18614ea67c56607e0a665cb07f",
+    "pricing.py": "77ba27ea1b1538de3c5349520ffdce5228a2261d33360310cfa0c75379808936"
+  }
+}

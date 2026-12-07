@@ -1,4 +1,4 @@
-# Raw history is excluded. The processed cache is part of the reproducibility package.
+# Raw history and the processed trade cache are excluded; the cache is distributed as a separate archive.
 
 data/raw/
 .venv/
@@ -18,3 +18,13 @@ slides/build/
 slides/gen/
 slides/SPEECH.md
 dist/
+
+# Row-level market data and run bookkeeping stay local.
+data/cache/*
+!data/cache/dm_spot.parquet
+results/**/*.parquet
+results/**/.checkpoints/
+results/**/*.lock
+results/**/.empirical.*
+results/**/.history-defense-*/
+data/cache_partial_backup/

@@ -1,0 +1,33 @@
+{
+  "run_id": "wp5-u1-shape",
+  "wp4_run_id": "cuda-btc-historical-20261204",
+  "stage": "WP5-U1",
+  "seed": 20261204,
+  "posthoc_sensitivity": "Project call slopes within observed strike interval after inspecting raw shape checks",
+  "inputs": {
+    "config_historical.yaml": "03c3c5f8c0786f2b2170fc2b81da3261b097e905516ff265e1d75904ac8570d8",
+    "deribit_trades.parquet": "1c717944a46da4b7027350c516d3328d736d39c559abba41f91883971234ef1a",
+    "fred.parquet": "bf5be32b2952a54d30ef140f9a462347346ad5aece8d3535c43162f63f1a0dc2",
+    "paper_vs_us.csv": "cc1055eb084ae104f895af49b109beae85d4f9446c0a8be3e2f7f8a4271bd2a8",
+    "table2.csv": "a6c07e07e387b3ed4d92cce013c299269850cf85084550868e3cfd99fd9aa523",
+    "variance_paths.csv": "7c31466a04b7cd92f0e030a60c6f95fc30d7f910466ce703be5f552651267b30",
+    "analysis_manifest.json": "9fcb3470b3e6dc90d3f05a99bd64fe6d896b034eead70ce0adffcb222392f388",
+    "wp5_u1.yaml": "66078c0a238580d8ca4269ebe04728bd81a61ab9ced1e5124be3f28e2f94b4ef"
+  },
+  "sources": {
+    "moments.py": "1622eac2c7121388a1902481c02428d4abc795e62ab611eaa155d15b3ab26e4e",
+    "pricing.py": "77ba27ea1b1538de3c5349520ffdce5228a2261d33360310cfa0c75379808936",
+    "panel.py": "1286405a4c1491ccbf79b5e349c4a7cd5e97469473520309c8b522230bdccf39",
+    "analysis_panel.py": "e76ecdb921c67d68b8477d9a04514a447ac03eb3beae8a3fd680fe23bd862d25"
+  },
+  "outputs": {
+    "expiry_coverage.csv": "03aa094f96f4ce2944dee9875693fc64ef7b81ab14546af8abc7efd6398c369a",
+    "maturity_coverage.csv": "2d7cf38ae7fb8364f0a5f8342e1f8112b7701c4715695bc0f6e6779df131b5fd",
+    "expiry_moments.csv": "e24ecbd29f13b3a05e2ee0502412241793831e6ad62637847cd06be9c3b863ea",
+    "maturity_profile.csv": "e4de12fc4816624c803fe13b51c8ee1fdfc0c4adc36fefc14fac9bc27f95fe26",
+    "maturity_excess_kurtosis.png": "0f956f51486820e49dbea94c6ac6aadbdbbeb73243939fafe4027a6dc52f31d0",
+    "maturity_excess_kurtosis.pdf": "4a3c3e4af513060789744d38b566477c40287c365c70bfed65f16661655b3fd1"
+  },
+  "elapsed_seconds": 22.527005342999473,
+  "completed_at_utc": "2026-12-04T18:38:11.958367+00:00"
+}

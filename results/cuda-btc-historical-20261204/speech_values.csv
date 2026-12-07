@@ -1,0 +1,14 @@
+key,value,raw
+us.n_trades,"50,593",50593
+us.n_wednesdays,117,117
+us.period,2019-05-01 to 2026-12-02,
+us.table1.maxdiff,0.0004957,0.0004956796078023906
+us.sims.J.reject_svc,100.0%,1.0
+us.sims.SV.size,0.0%,0.0
+us.sims.SV.false_jump,5.0%,0.05
+us.lnL.ranking_text,BS < DV < SV < DVJD < SVJD,
+us.lnL.ranking_match,differs from,
+us.sv.sigma_v_options,1.374,1.3743530171366214
+us.sv.sigma_v_series,0.4308,0.4307703722174352
+us.sv.ratio,3.19,3.190453907175641
+us.t5.sv.ratio,3.19,3.190453907175641

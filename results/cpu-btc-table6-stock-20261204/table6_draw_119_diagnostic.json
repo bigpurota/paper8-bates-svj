@@ -1,0 +1,167 @@
+{
+  "index": 119,
+  "input_draw_sha256": "80ca34e60cc08936d500a89119dfc0194dd8686e432ec98a35445a9f56752e4d",
+  "method": "Repeat the failed draw with the stock fitter and capture the unchanged SciPy results",
+  "outcome": {
+    "elapsed_seconds": 66.42749069200363,
+    "error": "ArithmeticError: Table 6 optimization failed for unbiased",
+    "success": false
+  },
+  "stock_optimization_trace": [
+    {
+      "fixed": {
+        "lam": 0.0
+      },
+      "multistart": true,
+      "starts": [
+        {
+          "iterations": 49,
+          "message": "CONVERGENCE: RELATIVE REDUCTION OF F <= FACTR*EPSMCH",
+          "objective": -156.8346096788985,
+          "status": 0,
+          "success": true
+        },
+        {
+          "iterations": 41,
+          "message": "CONVERGENCE: RELATIVE REDUCTION OF F <= FACTR*EPSMCH",
+          "objective": -156.83460966942582,
+          "status": 0,
+          "success": true
+        }
+      ],
+      "stock_loglik": 156.8346096788985,
+      "stock_success": true
+    },
+    {
+      "fixed": {},
+      "multistart": true,
+      "starts": [
+        {
+          "iterations": 82,
+          "message": "CONVERGENCE: RELATIVE REDUCTION OF F <= FACTR*EPSMCH",
+          "objective": -158.12541835634838,
+          "status": 0,
+          "success": true
+        },
+        {
+          "iterations": 69,
+          "message": "CONVERGENCE: RELATIVE REDUCTION OF F <= FACTR*EPSMCH",
+          "objective": -158.1254183557627,
+          "status": 0,
+          "success": true
+        },
+        {
+          "iterations": 81,
+          "message": "CONVERGENCE: RELATIVE REDUCTION OF F <= FACTR*EPSMCH",
+          "objective": -158.12541835640326,
+          "status": 0,
+          "success": true
+        },
+        {
+          "iterations": 14,
+          "message": "CONVERGENCE: RELATIVE REDUCTION OF F <= FACTR*EPSMCH",
+          "objective": -156.83460966479595,
+          "status": 0,
+          "success": true
+        }
+      ],
+      "stock_loglik": 158.12541835640326,
+      "stock_success": true
+    },
+    {
+      "fixed": {
+        "delta": 0.06671488720292866,
+        "kbar": -0.02236607720296562
+      },
+      "multistart": false,
+      "starts": [
+        {
+          "iterations": 48,
+          "message": "CONVERGENCE: RELATIVE REDUCTION OF F <= FACTR*EPSMCH",
+          "objective": -156.83460966723797,
+          "status": 0,
+          "success": true
+        }
+      ],
+      "stock_loglik": 156.83460966723797,
+      "stock_success": true
+    },
+    {
+      "fixed": {
+        "delta": 0.06671488720292866
+      },
+      "multistart": true,
+      "starts": [
+        {
+          "iterations": 58,
+          "message": "CONVERGENCE: RELATIVE REDUCTION OF F <= FACTR*EPSMCH",
+          "objective": -156.83460964532634,
+          "status": 0,
+          "success": true
+        },
+        {
+          "iterations": 51,
+          "message": "CONVERGENCE: RELATIVE REDUCTION OF F <= FACTR*EPSMCH",
+          "objective": -156.83460966741092,
+          "status": 0,
+          "success": true
+        },
+        {
+          "iterations": 53,
+          "message": "CONVERGENCE: RELATIVE REDUCTION OF F <= FACTR*EPSMCH",
+          "objective": -156.8346096446372,
+          "status": 0,
+          "success": true
+        },
+        {
+          "iterations": 43,
+          "message": "CONVERGENCE: RELATIVE REDUCTION OF F <= FACTR*EPSMCH",
+          "objective": -156.83460964264296,
+          "status": 0,
+          "success": true
+        }
+      ],
+      "stock_loglik": 156.83460966741092,
+      "stock_success": true
+    },
+    {
+      "fixed": {
+        "cv0": 0.0,
+        "cv1": 1.0
+      },
+      "multistart": true,
+      "starts": [
+        {
+          "iterations": 52,
+          "message": "ABNORMAL: ",
+          "objective": -154.57085666931982,
+          "status": 2,
+          "success": false
+        },
+        {
+          "iterations": 45,
+          "message": "CONVERGENCE: RELATIVE REDUCTION OF F <= FACTR*EPSMCH",
+          "objective": -146.99783666423775,
+          "status": 0,
+          "success": true
+        },
+        {
+          "iterations": 12,
+          "message": "CONVERGENCE: NORM OF PROJECTED GRADIENT <= PGTOL",
+          "objective": -131.46928222101573,
+          "status": 0,
+          "success": true
+        },
+        {
+          "iterations": 14,
+          "message": "CONVERGENCE: NORM OF PROJECTED GRADIENT <= PGTOL",
+          "objective": -131.46928222103995,
+          "status": 0,
+          "success": true
+        }
+      ],
+      "stock_loglik": 154.57085666931982,
+      "stock_success": false
+    }
+  ]
+}

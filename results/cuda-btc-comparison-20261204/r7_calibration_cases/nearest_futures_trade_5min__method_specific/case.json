@@ -1,0 +1,8 @@
+{
+  "method": "nearest_futures_trade_5min",
+  "n_cells": 40169,
+  "n_trades": 45536,
+  "n_wednesdays": 104,
+  "panel_sha256": "43f673ff3fc88a8179f040935069d32a72f8a81114bf428365352b67a7bdd4a9",
+  "support": "method_specific"
+}

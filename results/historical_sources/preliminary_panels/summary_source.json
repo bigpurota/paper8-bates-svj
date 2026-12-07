@@ -1,0 +1,15 @@
+{
+  "status": "preliminary",
+  "config_sha256": "03c3c5f8c0786f2b2170fc2b81da3261b097e905516ff265e1d75904ac8570d8",
+  "deribit_coverage_sha256": "1cdb32b54a58024d38346111bf29da94c2cad8f0a717f0f31b45027450572714",
+  "counts": {
+    "archived_empty_windows": 0,
+    "archived_windows": 620,
+    "archived_windows_with_sequence_gaps": 0,
+    "documented_partial_windows_with_rows": 0,
+    "documented_unavailable_windows": 0,
+    "expected_windows": 4184,
+    "scheduled_wednesdays": 523,
+    "unverified_windows": 3564
+  }
+}

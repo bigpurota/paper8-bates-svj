@@ -1,0 +1,8 @@
+{
+  "method": "crossfit_iv_implied",
+  "n_cells": 2123,
+  "n_trades": 2289,
+  "n_wednesdays": 64,
+  "panel_sha256": "5769cb0c7cd59d765e0574405e6435a42544be743eb92d77bf093a51e59874c0",
+  "support": "common"
+}

@@ -1,0 +1,32 @@
+{
+  "run_id": "wp5-u1-historical",
+  "wp4_run_id": "cuda-btc-historical-20261204",
+  "stage": "WP5-U1",
+  "seed": 20261204,
+  "inputs": {
+    "config_historical.yaml": "03c3c5f8c0786f2b2170fc2b81da3261b097e905516ff265e1d75904ac8570d8",
+    "deribit_trades.parquet": "1c717944a46da4b7027350c516d3328d736d39c559abba41f91883971234ef1a",
+    "fred.parquet": "bf5be32b2952a54d30ef140f9a462347346ad5aece8d3535c43162f63f1a0dc2",
+    "paper_vs_us.csv": "cc1055eb084ae104f895af49b109beae85d4f9446c0a8be3e2f7f8a4271bd2a8",
+    "table2.csv": "a6c07e07e387b3ed4d92cce013c299269850cf85084550868e3cfd99fd9aa523",
+    "variance_paths.csv": "7c31466a04b7cd92f0e030a60c6f95fc30d7f910466ce703be5f552651267b30",
+    "analysis_manifest.json": "9fcb3470b3e6dc90d3f05a99bd64fe6d896b034eead70ce0adffcb222392f388",
+    "wp5_u1.yaml": "66078c0a238580d8ca4269ebe04728bd81a61ab9ced1e5124be3f28e2f94b4ef"
+  },
+  "sources": {
+    "moments.py": "7feeceb1f9683c1091fc53c9c596bad6cc7d7ee434219086ba3afcf0ff312eca",
+    "pricing.py": "77ba27ea1b1538de3c5349520ffdce5228a2261d33360310cfa0c75379808936",
+    "panel.py": "1286405a4c1491ccbf79b5e349c4a7cd5e97469473520309c8b522230bdccf39",
+    "analysis_panel.py": "e76ecdb921c67d68b8477d9a04514a447ac03eb3beae8a3fd680fe23bd862d25"
+  },
+  "outputs": {
+    "expiry_coverage.csv": "55acf22fda79916789529e7d3f884e7f8c07ca93ae8392c15278e270bd8bebc9",
+    "maturity_coverage.csv": "2d7cf38ae7fb8364f0a5f8342e1f8112b7701c4715695bc0f6e6779df131b5fd",
+    "expiry_moments.csv": "89acd43e44106d941ef1b594495f69c33eff8d30511c7d3157744ed15dc3abdf",
+    "maturity_profile.csv": "9b8dd832bc3da24ed15059475e891fc4b5c46080cd3062971396402e54c1cb58",
+    "maturity_excess_kurtosis.png": "0f956f51486820e49dbea94c6ac6aadbdbbeb73243939fafe4027a6dc52f31d0",
+    "maturity_excess_kurtosis.pdf": "c5062fe08b93af25df5f147609f0887d0bf5b4e9989f579d5c3ca3633066a994"
+  },
+  "elapsed_seconds": 25.54378988299868,
+  "completed_at_utc": "2026-12-04T18:33:44.337574+00:00"
+}

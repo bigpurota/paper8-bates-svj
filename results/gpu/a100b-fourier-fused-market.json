@@ -1,0 +1,157 @@
+{
+  "passed": true,
+  "precision": "float64",
+  "device": {
+    "device": "NVIDIA A100-SXM4-40GB",
+    "compute_capability": "8.0",
+    "cupy": "14.2.0",
+    "cuda_driver": 12080,
+    "cuda_runtime": 12090,
+    "pci_bus_id": "0000:01:00.0",
+    "nvml_name": "NVIDIA A100-PCIE-40GB",
+    "gpu_uuid": "GPU-955b7ab1-01f2-d7b6-78eb-9b7998794116"
+  },
+  "nquotes": 50593,
+  "ndays": 117,
+  "npoints": 44736,
+  "first_day": "2019-05-01",
+  "last_day": "2026-12-02",
+  "premium_source": "provided market premiums",
+  "reference": "projection_cuda",
+  "backends": {
+    "projection_cuda": {
+      "fits": {
+        "SV": {
+          "seconds": 3.5329277649871074,
+          "nfev": 6,
+          "success": true,
+          "loglik": 230732.52473511276,
+          "params": {
+            "alpha": 0.4345442344598142,
+            "beta": 0.41502023454002984,
+            "sigma_v": 1.3743530171366214,
+            "rho": -0.16511911141777003,
+            "lam": 0.0,
+            "kbar": 0.0,
+            "delta": 0.0
+          }
+        },
+        "SVJD": {
+          "seconds": 64.46840685303323,
+          "nfev": 53,
+          "success": true,
+          "loglik": 233652.47728377872,
+          "params": {
+            "alpha": 0.28408591605322325,
+            "beta": 0.0010000000000009782,
+            "sigma_v": 2.1458948238826063,
+            "rho": -0.09084223376519995,
+            "lam": 20.281574670614948,
+            "kbar": -0.02236607720296562,
+            "delta": 0.06671488720292866
+          }
+        }
+      },
+      "dispatch": {
+        "project_cuda": 29528,
+        "project_cpu": 1222,
+        "adjoint_cuda": 15,
+        "adjoint_cpu": 10
+      },
+      "fixed_cpu_comparison": {
+        "price_max_abs": 5.551115123125783e-17,
+        "vega_max_abs": 2.636779683484747e-16,
+        "weighted_correction_max_abs": 1.1368683772161603e-13,
+        "fits": {},
+        "agrees": true
+      }
+    },
+    "surface_cuda": {
+      "fits": {
+        "SV": {
+          "seconds": 3.6130932419910096,
+          "nfev": 6,
+          "success": true,
+          "loglik": 230732.52473511276,
+          "params": {
+            "alpha": 0.43454423421483,
+            "beta": 0.41502023336368643,
+            "sigma_v": 1.3743530169932712,
+            "rho": -0.16511911142983737,
+            "lam": 0.0,
+            "kbar": 0.0,
+            "delta": 0.0
+          }
+        },
+        "SVJD": {
+          "seconds": 62.656429732975084,
+          "nfev": 53,
+          "success": true,
+          "loglik": 233652.4772837787,
+          "params": {
+            "alpha": 0.2840859160449305,
+            "beta": 0.0010000000000009782,
+            "sigma_v": 2.145894823715788,
+            "rho": -0.09084223375349443,
+            "lam": 20.281574665941864,
+            "kbar": -0.022366077205509857,
+            "delta": 0.0667148872085596
+          }
+        }
+      },
+      "dispatch": {
+        "affine_cpu": 28223,
+        "project_cuda": 29528,
+        "affine_cuda": 2527,
+        "project_cpu": 1222,
+        "adjoint_cuda": 15,
+        "adjoint_cpu": 10
+      },
+      "fixed_cpu_comparison": {
+        "price_max_abs": 5.551115123125783e-17,
+        "vega_max_abs": 2.636779683484747e-16,
+        "weighted_correction_max_abs": 1.1368683772161603e-13,
+        "fits": {},
+        "agrees": true
+      }
+    }
+  },
+  "fit_comparisons": {
+    "surface_cuda": {
+      "price_max_abs": 4.5102810375396984e-17,
+      "vega_max_abs": 8.326672684688674e-17,
+      "weighted_correction_max_abs": 0.0,
+      "fits": {
+        "SV": {
+          "price_max_abs": 5.983685769095359e-12,
+          "variance_max_abs": 1.6754564402532424e-10,
+          "loglik_abs": 0.0,
+          "params_max_abs": 1.1763434115685811e-09,
+          "agrees": true
+        },
+        "SVJD": {
+          "price_max_abs": 8.379963389870682e-13,
+          "variance_max_abs": 8.437067884614624e-12,
+          "loglik_abs": 2.9103830456733704e-11,
+          "params_max_abs": 4.673083253692312e-09,
+          "agrees": true
+        }
+      },
+      "agrees": true
+    }
+  },
+  "fit_speedup": {
+    "surface_cuda": {
+      "SV": 0.9778125081101625,
+      "SVJD": 1.0289192526254736
+    }
+  },
+  "input_file_sha256": "05099cba8e5926bb03fbf524120f57ffd5cbc2e594ae0302bf2c77694a0f6b06",
+  "source_sha256": {
+    "cuda_fourier_surface_benchmark.py": "55ec0623fed38513a25065d9462abf6c7eeaa79b3c737adc7080a66c290c9e07",
+    "cuda_fourier_surface.py": "745033d996d0d05cbe92ed5030aa231311e2f5906961312e84b3cd2604e80f7d",
+    "cuda_estimate.py": "779e2a972f45c8aa06201a37348ab56a1670f27bc9292918b9418dd4f499fde0",
+    "estimate.py": "5d9d657b66911d98ad645e3889fb42e7952e6c18614ea67c56607e0a665cb07f",
+    "pricing.py": "77ba27ea1b1538de3c5349520ffdce5228a2261d33360310cfa0c75379808936"
+  }
+}

@@ -1,0 +1,86 @@
+{
+  "archive_coverage": {
+    "archived_empty_windows": 0,
+    "archived_windows": 1243,
+    "archived_windows_with_sequence_gaps": 0,
+    "documented_partial_windows_with_rows": 0,
+    "documented_unavailable_windows": 2941,
+    "expected_windows": 4184,
+    "scheduled_wednesdays": 523,
+    "unverified_windows": 0
+  },
+  "archive_rows": 12662669,
+  "archived_windows": 1243,
+  "checks": {
+    "call_put": "fail",
+    "crossfit": "fail",
+    "native_exact": "pass",
+    "synchronous_mark": "fail"
+  },
+  "code_sha256": {
+    "forward_audit.py": "e27102933f070bdb87fc6138ac0fe5bbcb8e4f13fc8ccdc967b6cfd264e7f2f0",
+    "historical_design.py": "e62339abf2d928389c618fa1df5f5c85123987d761e836d844f668656fb1b208",
+    "panel.py": "1286405a4c1491ccbf79b5e349c4a7cd5e97469473520309c8b522230bdccf39"
+  },
+  "decision": "supported",
+  "decision_basis": "native_exact",
+  "expected_windows": 4184,
+  "input_sha256": {
+    "config.yaml": "03c3c5f8c0786f2b2170fc2b81da3261b097e905516ff265e1d75904ac8570d8",
+    "deribit_coverage.json": "3e6bb8c8f510e51e12e38338daa6c4320cca5dd010f9de6fd68778c86dcb84ac",
+    "deribit_native_tape_2025-10-01.parquet": "db34518da7aa9f91f05a3d380f59887b7d4a39e6cd1f3ebb5536ef4eda08f672",
+    "deribit_native_tape_2026-04-01.parquet": "c0199fa76931cdac03b73f6e42bdce50746f842cf1ebc61e0a3b48a71f0b166d",
+    "deribit_native_tape_2026-07-01.parquet": "e5bc96b482cc50d52ac921cd71dad94bd63744be4939209fd90e98a9a7d3dd27",
+    "deribit_native_ticker_2025-01-01.parquet": "84c5adabb69375367563041fd6ab99130bc3e1ef7733b569258bb74f5dd89571",
+    "deribit_native_ticker_2025-01-01_coverage.json": "05bb0b479224dcc385496bf0b7476dc1ae0df275574430b1d7d8b5bceba6dbae",
+    "deribit_native_ticker_2025-10-01.parquet": "fd1e0011915d54ce26581c709a6897253127abddd727cf68b2319ff86ed9ccbc",
+    "deribit_native_ticker_2025-10-01_coverage.json": "62d9693e835ec3f141b2d83b651f3afd9d2cba102b6640b4f13c99b729ef7055",
+    "deribit_native_ticker_2026-04-01.parquet": "1423020240bcf06e7168a468c82c01c0c30195c1e522d643f9cc4bc665e60d9c",
+    "deribit_native_ticker_2026-04-01_coverage.json": "b990642b2a6f3a2ce0484cbd1bec2396923db7cc005a9d27ac6f60f5e5d9737c",
+    "deribit_native_ticker_2026-07-01.parquet": "dfb4c9255002947c6c9135c42a16ffaef156f095c44722cae84483ac62fdf1be",
+    "deribit_native_ticker_2026-07-01_coverage.json": "1092aa972f37bd75614b5e0ab12f76e3d8c56f9234e48086992068c634d95d94",
+    "deribit_trades.parquet": "1c717944a46da4b7027350c516d3328d736d39c559abba41f91883971234ef1a",
+    "forward_amendment.yaml": "5932a0842fca58684d37958cdfa241e1870666cf5c43751e6bfba343ecece676",
+    "fred.parquet": "bf5be32b2952a54d30ef140f9a462347346ad5aece8d3535c43162f63f1a0dc2",
+    "fred_coverage.json": "69b60809308c6f93a3be924c932bd846158117c3a15b7d85c260f896a18647f9",
+    "historical_availability.json": "fa86a3449ac58a6046ff310f325ef85339beff3f892a64a3c73f342f743d513e",
+    "native_evidence.yaml": "4a4fc9eec8d078068c90cd4027b7776da1a0c0153aa999e743ba44dd79b58b3b"
+  },
+  "native_required_dates": [
+    "2025-01-01",
+    "2025-10-01",
+    "2026-04-01",
+    "2026-07-01"
+  ],
+  "native_ticker_days": [
+    "2025-01-01",
+    "2025-10-01",
+    "2026-04-01",
+    "2026-07-01"
+  ],
+  "output_sha256": {
+    "archive_windows.csv": "679161338ac01e3801e0b0bcc5bde41cbba96024c4785840543e3079f3d472ae",
+    "checks.csv": "297404778705bacbbb50c2b628387b6d04cc0a73305515cce582ab2e6fd22615",
+    "checks_by_date.csv": "6d9117269e0a9c00e283a39f265f8f1faa0adf4fe247426ab6d4c2e4b4b86732",
+    "checks_by_stratum.csv": "9a9c8cba1431a9cba36460e09c446be6cd519be082f09e48b271198e663ce0ea",
+    "data_audit.csv": "dd9ec70db09ac919a8e0aa4b504c7a088e1258f8152884ef20c891aab3394a95",
+    "historical_fields_by_year.csv": "dadb9983c2d8ca392bb7ff9a860ab2c4a086c38fd38096a02c4967f0d52dd225",
+    "minute_forwards.parquet": "938639225ce3b6ac2120412b24df22456ad20d798baaec0fbab5041800a53f0d",
+    "trade_forwards.parquet": "fba2c79a83cf3833c2c5b825f9857b7a629838f6fe18f05e7af62204d9d494ce"
+  },
+  "run_id": "d2d8836eadd8d2479c03e10d8f3b07ee49b75328f1ef7953a0e8edf9717be24e",
+  "run_status": "historical_documented_gaps",
+  "sample_decision": "supported",
+  "sample_design": "historical_post_request",
+  "schema_version": 1,
+  "units": {
+    "forward": "USD",
+    "iv": "annualized percent",
+    "iv_error": "percentage points",
+    "maturity": "ACT/365",
+    "price": "coin",
+    "relative_forward_error": "basis points",
+    "strike": "USD",
+    "timestamp": "Unix UTC milliseconds"
+  }
+}

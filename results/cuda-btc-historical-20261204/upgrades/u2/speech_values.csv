@@ -1,0 +1,6 @@
+key,value
+us.u2.best_price_model,SVJD
+us.u2.best_hedge_model,BS
+us.u2.rmse_best,39.80
+us.u2.rmse_bs,44.17
+us.u2.same_or_not_sentence,The two comparisons favor different models.

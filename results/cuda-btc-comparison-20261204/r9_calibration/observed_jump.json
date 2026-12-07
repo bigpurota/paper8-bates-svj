@@ -1,0 +1,58 @@
+{
+  "checkpoint_sha256": "6db10eb21a01ad96b71454afcccaf939744618b060a10bb19ceff0b2192f4d10",
+  "cpu_seconds": 12872.879641336,
+  "identity_sha256": "7391b2817029913339d84d83f537b85ff77ee501b154ddc2d43db9c8fd0c16d7",
+  "option": {
+    "at_bounds": [
+      "variance"
+    ],
+    "loglik": 212453.6764466634,
+    "model": "SVJD",
+    "nfev": 37,
+    "params": {
+      "alpha": 0.27822409979729196,
+      "beta": 0.09931961853100678,
+      "delta": 0.0676466954838108,
+      "kbar": -0.02369290794340497,
+      "lam": 20.46449871795263,
+      "rho": -0.06826872901501091,
+      "sigma_v": 2.1869849051352572
+    },
+    "success": true
+  },
+  "published_svjd_check": true,
+  "published_svjd_lnl": 212453.67644666345,
+  "seconds": {
+    "svjd_option": 2350.9567703129724,
+    "svjdc": 10523.137995500118,
+    "total": 12874.09476975305
+  },
+  "statistic_r9": 5046.690601277223,
+  "svjdc": {
+    "alpha": 0.2782957801528277,
+    "at_bounds": [
+      "variance"
+    ],
+    "beta": 2.9675239207942554,
+    "cir_loglik": -128.25280987901743,
+    "iterations": 8,
+    "joint_loglik": 212325.27032135968,
+    "jump_share": 0.037011625486625455,
+    "message": "CONVERGENCE: RELATIVE REDUCTION OF F <= FACTR*EPSMCH",
+    "model": "SVJDC",
+    "option_loglik": 212453.5231312387,
+    "params": {
+      "alpha": 0.2782957801528277,
+      "beta": 0.09931979393113646,
+      "delta": 0.06762932509287202,
+      "kbar": -0.023701373503691312,
+      "lam": 20.45830373834446,
+      "rho": -0.06828337476476554,
+      "sigma_v": 2.1820201475885526
+    },
+    "sigma_v": 2.1820201475885526,
+    "sqrt_vjump": 0.32816628678777676,
+    "success": true
+  },
+  "warm_start_used": true
+}

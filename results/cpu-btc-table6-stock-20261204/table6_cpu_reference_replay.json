@@ -1,0 +1,53 @@
+{
+  "bitwise_identical_lrs": true,
+  "cpu_runner_sha256": "e507cb469dbbb16597499f67d7617e18bd723798b9e473c3a6cdc851c3c2413c",
+  "design": {
+    "first_origin": "2024-11-27 00:00:00",
+    "fixed_beta": false,
+    "input_sha256": {
+      "config_historical.yaml": "03c3c5f8c0786f2b2170fc2b81da3261b097e905516ff265e1d75904ac8570d8",
+      "option_params_svjd.yaml": "f586704dae86eabb2f77ef3aa6d3286587a4031e6bfdfa9dec22169abb3d505b",
+      "variance_svjd.csv": "689e7d47ed5fcf305a3062985d6e762e723dc852f189f8543a2d7a6f74d2607f",
+      "weekly_BTC_futures.csv": "b8288b15afbf86e047a327d85838cdf9775e67ed17471dd2c02bacf71b5c7fab"
+    },
+    "last_endpoint": "2026-12-02 00:00:00",
+    "n_weeks": 105,
+    "nodes": 192,
+    "predictor_timing": "contemporaneous_unverified",
+    "repetitions": 500,
+    "seed": 20261204,
+    "source_sha256": {
+      "cuda_estimate.py": "779e2a972f45c8aa06201a37348ab56a1670f27bc9292918b9418dd4f499fde0",
+      "cuda_returns_density.py": "d988700a8ee9ffa99e38ec005f4559fa4490b138faa2c3a5038246b151f45a69",
+      "cuda_table6.py": "17eb8fe689f5711d581cd1eeb4e0a7a3850b7e1635cfa36fdb767c3debf41b8d",
+      "pricing.py": "77ba27ea1b1538de3c5349520ffdce5228a2261d33360310cfa0c75379808936",
+      "returns_test.py": "a405cb957bfd0a675a372b640a9a28448fea4dcc22282c40e8f4589de5ff6e63"
+    }
+  },
+  "n_reference_draws": 3,
+  "observed_cpu_sha256": "43b8f2ca81c99b4c83981c1d896388a4f8f827ca5dd55883620ddf203d58d71b",
+  "reference_lrs": [
+    {
+      "delta_equals_options": 2.447010651983362,
+      "no_information": 1.7873626089710797,
+      "no_jumps_free_marks": 4.373370937207142,
+      "no_jumps_option_marks": 1.9128738825664868,
+      "unbiased": 2.56568195563392
+    },
+    {
+      "delta_equals_options": 0.09845323652092475,
+      "no_information": 0.0,
+      "no_jumps_free_marks": 0.09845323632015379,
+      "no_jumps_option_marks": 0.0,
+      "unbiased": 15.471618457799195
+    },
+    {
+      "delta_equals_options": 0.014283806366222507,
+      "no_information": 0.0,
+      "no_jumps_free_marks": 0.014283806531807386,
+      "no_jumps_option_marks": 1.3136514098732732e-10,
+      "unbiased": 9.704421958759383
+    }
+  ],
+  "validation_sha256": "c3858ff1c220cccd27cf641215558ef50d7bbcd81303be50be044e6bd4da7190"
+}

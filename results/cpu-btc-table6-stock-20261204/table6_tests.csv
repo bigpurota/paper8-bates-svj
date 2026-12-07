@@ -1,0 +1,3 @@
+series,n,predictor_timing,timing_interpretation,hypothesis,lr,p_reference,p_bootstrap,repetitions,reference,status,failure
+BTC,105,contemporaneous_unverified,contemporaneous,no_jumps_free_marks,3.348686247647038,,,500,unidentified_marks,bootstrap_failed,Registered draws 119 and 452: Table 6 optimization failed for unbiased (498/500 valid)
+BTC,105,contemporaneous_unverified,contemporaneous,no_information,0.0,1.0,,0,chi_bar_0_1,reference_available,

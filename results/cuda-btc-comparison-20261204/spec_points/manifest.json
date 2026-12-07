@@ -1,0 +1,233 @@
+{
+  "analysis_run_id": "cuda-btc-comparison-20261204",
+  "cases": {
+    "btc_primary_window": {
+      "case_sha256": "3be07f5cb416fe994ca4807493d262bee968d73cd768cb5237f916e57ba50bde",
+      "fit_seconds": {
+        "BS": 0.4657608577981591,
+        "DV": 1.4255472109653056,
+        "DVJD": 254.29979683225974,
+        "SV": 193.37218614807352,
+        "SVJD": 1897.3595607262105
+      },
+      "fit_sha256": {
+        "BS": "6731b0e76b16d0a670f085c9b93b047af7857e7073ba4bfdad613e2d61242080",
+        "DV": "00cc2e2600169be543cb6fc9d89132303f347e711f065c09ccfc02fc5d03ed05",
+        "DVJD": "f1bed7a9189bc919437d369c6eaf4bd889032e74b1efd29f6249034224442e72",
+        "SV": "c4cf8833b8f9cb8d0355981c0ca90281542a0c9c0793c5014727fad993622ba7",
+        "SVJD": "c33f7c668040a135c665c695369284f97973b17078172384891c354dd740fe9f"
+      }
+    },
+    "btc_robustness_window": {
+      "case_sha256": "7ecf8f730fcbeb95aa4884b646a8ca9b371ad82eb39684192ef86224053629e3",
+      "fit_seconds": {
+        "BS": 0.23404979379847646,
+        "DV": 0.5949828182347119,
+        "DVJD": 96.73048649681732,
+        "SV": 116.70008290279657,
+        "SVJD": 861.0597964371555
+      },
+      "fit_sha256": {
+        "BS": "7e1d64fb6677e84666db0d36b93544100bc363c925925036be01f50eca841335",
+        "DV": "8d4969a9eb9cf024e17cf541725e2beb76661db43d4ccaa125cdd9f82a515632",
+        "DVJD": "db1f589f82a4f097413681c818752b3e3dd418e98a9854cc42ac353faa2fe1a7",
+        "SV": "98c62bf7ddf941beca1fc14a2987f0736b9fae2f6353b281e42dec1d974b31fd",
+        "SVJD": "bd6e8638ec752d4fb93af8fbbd941667576d89e843e80fc42180b8012614372c"
+      }
+    },
+    "eth_primary_window": {
+      "case_sha256": "2ba26f7f668c1ea14a90ccd64b91539c573337048664549f6a6d930a7ad51dd0",
+      "fit_seconds": {
+        "BS": 0.15864437306299806,
+        "DV": 0.40023836120963097,
+        "DVJD": 76.89049517177045,
+        "SV": 77.18955285707489,
+        "SVJD": 801.9050964429043
+      },
+      "fit_sha256": {
+        "BS": "9aa805b54c5c79b769b35cb1e8212508d9800a0559ccfebe104160f4ee3f3aae",
+        "DV": "5130bfaf08645c81ddf0807777803cc88e950a4b71555191a282689a1a4f2a80",
+        "DVJD": "3ef9ab381c2ce31c750e4b4912b3061233a4e11c420af3540e90cc303c16a3ac",
+        "SV": "000538d8f06847b8248261ee80ba3aa4ad30c5a6c23f04b685d0501ee238dec1",
+        "SVJD": "dd4e74be66baeeed74eb2cbfc7f0a50f19cd25de6bfb1d95b99a8ad2359c379b"
+      }
+    },
+    "eth_robustness_window": {
+      "case_sha256": "0a6d5ac32b357c6d74ab2782bb38ad53deb5693c2c7de1a9ff3e4a66491948e2",
+      "fit_seconds": {
+        "BS": 0.08953426405787468,
+        "DV": 0.19726749416440725,
+        "DVJD": 60.84859738685191,
+        "SV": 89.15728326328099,
+        "SVJD": 1315.5134584908374
+      },
+      "fit_sha256": {
+        "BS": "beedd2d5aa24b33875aea45f1b2053cb08076c4dfe65f0dc6476595662d13d25",
+        "DV": "73000cd9a3f490f4cba4e4606b5131e29c2b1f7ea54fc4681d50f09e8ff6fa38",
+        "DVJD": "2d429a8a4f0e83398236f94de81ec2878cc84fb05f230c57ce2c1998ee996470",
+        "SV": "4050e2605fda6893e971517731338b607581a9343e4c6ed3d6f4eff03677844e",
+        "SVJD": "1f9f936be91ece7fdaa1255fc962f1394b8ee8282f4970a640cb0a8ce8612f4d"
+      }
+    }
+  },
+  "completed_at_utc": "2026-12-07T16:54:39.005790+00:00",
+  "design": "two-year control",
+  "elapsed_seconds_by_stage": {
+    "estimates": 1904.6545043247752,
+    "panels": 135.99424926005304,
+    "verify": 10.403105264063925
+  },
+  "environment": {
+    "numpy": "2.5.5",
+    "pandas": "3.1.2",
+    "python": "3.12.16",
+    "scipy": "1.18.1"
+  },
+  "estimator": {
+    "cir": "forward_sensitivity.fit_cir via run_analysis.try_cir, compute_se=False",
+    "evaluate": "forward_sensitivity._evaluate",
+    "fit": "forward_sensitivity.fit(option_panel(frame), model, compute_se=False)",
+    "joint_tests": "not computed"
+  },
+  "input_sha256": {
+    "config.yaml": "b11454a68adb1fa69f6dae161b64fe9acf3812b027388394805312f361f242bd",
+    "data/cache/deribit_coverage.json": "6abe5f278d0339eb98999c31786d446a6397964f571ffe3b3ffde120c57417bb",
+    "data/cache/deribit_dvol.parquet": "9491c9a381cff6e981cffb7099e4731afedb18afd8c3a01a793e07f8b3b5737f",
+    "data/cache/deribit_native_tape_2025-10-01.parquet": "db34518da7aa9f91f05a3d380f59887b7d4a39e6cd1f3ebb5536ef4eda08f672",
+    "data/cache/deribit_native_tape_2026-04-01.parquet": "c0199fa76931cdac03b73f6e42bdce50746f842cf1ebc61e0a3b48a71f0b166d",
+    "data/cache/deribit_native_tape_2026-07-01.parquet": "e5bc96b482cc50d52ac921cd71dad94bd63744be4939209fd90e98a9a7d3dd27",
+    "data/cache/deribit_native_ticker_2025-01-01.parquet": "84c5adabb69375367563041fd6ab99130bc3e1ef7733b569258bb74f5dd89571",
+    "data/cache/deribit_native_ticker_2025-01-01_coverage.json": "05bb0b479224dcc385496bf0b7476dc1ae0df275574430b1d7d8b5bceba6dbae",
+    "data/cache/deribit_native_ticker_2025-10-01.parquet": "fd1e0011915d54ce26581c709a6897253127abddd727cf68b2319ff86ed9ccbc",
+    "data/cache/deribit_native_ticker_2025-10-01_coverage.json": "62d9693e835ec3f141b2d83b651f3afd9d2cba102b6640b4f13c99b729ef7055",
+    "data/cache/deribit_native_ticker_2026-04-01.parquet": "1423020240bcf06e7168a468c82c01c0c30195c1e522d643f9cc4bc665e60d9c",
+    "data/cache/deribit_native_ticker_2026-04-01_coverage.json": "b990642b2a6f3a2ce0484cbd1bec2396923db7cc005a9d27ac6f60f5e5d9737c",
+    "data/cache/deribit_native_ticker_2026-07-01.parquet": "dfb4c9255002947c6c9135c42a16ffaef156f095c44722cae84483ac62fdf1be",
+    "data/cache/deribit_native_ticker_2026-07-01_coverage.json": "1092aa972f37bd75614b5e0ab12f76e3d8c56f9234e48086992068c634d95d94",
+    "data/cache/deribit_trades.parquet": "a8cb812ccc2505f8501c64ee7e87d39b57c6c89d2a057217291c6d88a64ce881",
+    "data/cache/fred.parquet": "bf5be32b2952a54d30ef140f9a462347346ad5aece8d3535c43162f63f1a0dc2",
+    "data/cache/fred_coverage.json": "69b60809308c6f93a3be924c932bd846158117c3a15b7d85c260f896a18647f9",
+    "docs/preregistration/config.sha256": "aba5a1615184cf872e869bebd817f7e0f0a505ccd8f0774e71ad688bfb73fb59",
+    "docs/preregistration/config.yaml": "65596f72bffbd724329e994d017a83c5ffb35239381be8fda7058d6e99b2c4dd",
+    "docs/preregistration/config_pre_btc.sha256": "9ecd760b13198693c8dd83d0996808a41aa502d6dabe903c6227739ef8122359",
+    "docs/preregistration/config_pre_btc.yaml": "b11454a68adb1fa69f6dae161b64fe9acf3812b027388394805312f361f242bd",
+    "docs/preregistration/forward_amendment.yaml": "5932a0842fca58684d37958cdfa241e1870666cf5c43751e6bfba343ecece676",
+    "docs/preregistration/native_evidence.yaml": "4a4fc9eec8d078068c90cd4027b7776da1a0c0153aa999e743ba44dd79b58b3b",
+    "results/cuda-btc-comparison-20261204/analysis_manifest.json": "75127b09b1ab320a5b6f5860e3c052d3bd3116e6845ab78d951309529e939c3d",
+    "results/cuda-btc-comparison-20261204/forward_audit/checks.csv": "653eaa960ab3757a21fa7c3f9f2101dae879743b4f6e141cd3fb72dd3c13a064",
+    "results/cuda-btc-comparison-20261204/forward_audit/data_audit.csv": "e215e0f486ed814d7e210741853fe7dd0f0e0d4c8678f9e8b0e8d5f4f8e5a959",
+    "results/cuda-btc-comparison-20261204/forward_audit/manifest.json": "2b2307ba7ee0dd690e1e4f72cd57d19863c177cd4b44ec15f064e857bb7f6874",
+    "results/cuda-btc-comparison-20261204/panel_calibration.csv": "1e2c9449e61050038dad70506d0168a888da2211981b159584a43735ec29be6a",
+    "results/cuda-btc-comparison-20261204/table2.csv": "7f8fe721e2bfa9e34944a253ead713d7507410705427f939a2a334e7237d07eb",
+    "src/analysis_panel.py": "e76ecdb921c67d68b8477d9a04514a447ac03eb3beae8a3fd680fe23bd862d25",
+    "src/analysis_tables.py": "8ae29b35e98c33183cca3c065960674fa8df920b55a7716b8203301ff3d60ddd",
+    "src/data_deribit.py": "c801e39bd2e9071b92198cb6787537f38422097686f691ebbd3f4ddde88cfd2b",
+    "src/estimate.py": "5d9d657b66911d98ad645e3889fb42e7952e6c18614ea67c56607e0a665cb07f",
+    "src/fit_progress.py": "3c9d8d220f0bc021d833136ea7e46f54dace0afda6a02baf55f0459764588926",
+    "src/forward_audit.py": "e27102933f070bdb87fc6138ac0fe5bbcb8e4f13fc8ccdc967b6cfd264e7f2f0",
+    "src/forward_sensitivity.py": "d432ed4233c6f657c8513ef07d17879c8239df6a9fd83b809bde3961bfd87383",
+    "src/historical_design.py": "e62339abf2d928389c618fa1df5f5c85123987d761e836d844f668656fb1b208",
+    "src/panel.py": "1286405a4c1491ccbf79b5e349c4a7cd5e97469473520309c8b522230bdccf39",
+    "src/pricing.py": "77ba27ea1b1538de3c5349520ffdce5228a2261d33360310cfa0c75379808936",
+    "src/run_analysis.py": "38edd7ea43b2107d7440e0d8cba26bc4a0ab5c778dae3dd68dd87e0b39de4f06",
+    "src/spec_points.py": "12b35564651e5cf5058611a15a1a18908ae3b38796f8acd16e6953a7eac3ffc2",
+    "src/vol_timeseries.py": "6c2e05aba315bf78ca455f49fd6e6574e81ddb38fc54c880f21364dfb96e9af4"
+  },
+  "jobs": 10,
+  "output_sha256": {
+    "model_fits.csv": "9959276326a3017a987807010060b7f402f94a65a03719c1a85464eed8152dab",
+    "panel_audit.csv": "93b0facac119b2d4f6cdffbfdc9c1f68ec09f46484cc220df198ed9b0fca5b3c",
+    "panels.csv": "e4de748846512052f6b9bebc8c6f4f3c3560bb740bf4b71addb7621789c4f376",
+    "r3_r6.csv": "adb05af7030a7414da44904f3cabccdb5b789a8adbe0011dded818decf8f82ed"
+  },
+  "panels": {
+    "btc_primary_window": {
+      "currency": "BTC",
+      "first_date": "2024-12-04",
+      "forward": "window_median_future_to_index_same_expiry",
+      "last_date": "2026-11-25",
+      "native_exact_matches": 905,
+      "native_exact_status": "pass",
+      "native_exact_total": 964,
+      "options_in_window": 284778,
+      "panel_sha256": "5041cb72e90bf22838ba743246b0c3c53854d313f0ee4eab332d2b97b64b958b",
+      "scheduled_wednesdays": 104,
+      "sigma_atm": 0.4543396282527881,
+      "sigma_atm_calibration_trades": 2690,
+      "spec": "btc_primary_window",
+      "trades": 45684,
+      "wednesdays": 104,
+      "window": "primary"
+    },
+    "btc_robustness_window": {
+      "currency": "BTC",
+      "first_date": "2024-12-04",
+      "forward": "window_median_future_to_index_same_expiry",
+      "last_date": "2026-11-25",
+      "native_exact_matches": 782,
+      "native_exact_status": "pass",
+      "native_exact_total": 811,
+      "options_in_window": 194165,
+      "panel_sha256": "07e740879ee23ef9760e707867bc199248bd091ae2f28befd49d31b81f995770",
+      "scheduled_wednesdays": 104,
+      "sigma_atm": 0.4543396282527881,
+      "sigma_atm_calibration_trades": 2690,
+      "spec": "btc_robustness_window",
+      "trades": 25475,
+      "wednesdays": 104,
+      "window": "robustness"
+    },
+    "eth_primary_window": {
+      "currency": "ETH",
+      "first_date": "2024-12-04",
+      "forward": "window_median_future_to_index_same_expiry",
+      "last_date": "2026-11-25",
+      "native_exact_matches": 481,
+      "native_exact_status": "pass",
+      "native_exact_total": 522,
+      "options_in_window": 139025,
+      "panel_sha256": "afbc2e4f310f6fbbaf1bc356ccd7f1e016ef453f9a73f1204d428c328cbcaba4",
+      "scheduled_wednesdays": 104,
+      "sigma_atm": 0.6881589361702128,
+      "sigma_atm_calibration_trades": 940,
+      "spec": "eth_primary_window",
+      "trades": 18769,
+      "wednesdays": 104,
+      "window": "primary"
+    },
+    "eth_robustness_window": {
+      "currency": "ETH",
+      "first_date": "2024-12-04",
+      "forward": "window_median_future_to_index_same_expiry",
+      "last_date": "2026-11-25",
+      "native_exact_matches": 441,
+      "native_exact_status": "pass",
+      "native_exact_total": 482,
+      "options_in_window": 110096,
+      "panel_sha256": "580e9c9c7b123ee3f4bad3ddc0b030ea8d547d0ee46bff1bb7590d7c1369c1e4",
+      "scheduled_wednesdays": 104,
+      "sigma_atm": 0.6881589361702128,
+      "sigma_atm_calibration_trades": 940,
+      "spec": "eth_robustness_window",
+      "trades": 11064,
+      "wednesdays": 104,
+      "window": "robustness"
+    }
+  },
+  "published_analysis_estimator_sources_match": {
+    "analysis_panel.py": true,
+    "analysis_tables.py": true,
+    "estimate.py": true,
+    "pricing.py": true,
+    "run_analysis.py": true,
+    "vol_timeseries.py": true
+  },
+  "scope": "point estimates R3\u2013R6 for registered robustness specifications",
+  "specs": [
+    "btc_robustness_window",
+    "eth_primary_window",
+    "eth_robustness_window",
+    "btc_primary_window"
+  ],
+  "status": "complete"
+}

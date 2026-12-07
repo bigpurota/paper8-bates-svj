@@ -1,0 +1,9 @@
+{
+  "checkpoint_sha256": "d68307feb76e0cf49f91980122de91b39fbdaac25004bf1b2377002b0d2a0f6e",
+  "draw": 10,
+  "free_success": true,
+  "identity_sha256": "252f1480356affe5d6af2f052ee71d4b91b6788caeb290e6deea6f1cc42959ce",
+  "lr": 0.8338069375604391,
+  "null_success": true,
+  "seconds": 166.76326537499972
+}

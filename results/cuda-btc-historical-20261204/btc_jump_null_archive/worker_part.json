@@ -1,0 +1,10 @@
+{
+  "checkpoint_sha256": "aeeb343d9e2dc404089b58d8baffec34838f0f1ae11db6288deb023285354428",
+  "elapsed_seconds": 5406.995290503837,
+  "generation": "fa0e718580b91dcc22c4258e82812f8e9c7d895c2b41bff4276963dccc45bbcd",
+  "max_nfev": 150,
+  "origin": "worker",
+  "point_sha256": "a58818f36855e465db0c547900cb2673e8cb8f7d39148b78023d6a66a1fefd90",
+  "repetitions": 200,
+  "sha256": "3727bfb47c4cf32a9363318ff3e006c36d6141b82a08ccdaa6bd65f3e07c2231"
+}

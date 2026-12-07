@@ -1,0 +1,20 @@
+check,status,detail
+fit_BS,ok,daily Black variance profile
+fit_DV,ok,`ftol` termination condition is satisfied.
+fit_DVJD,ok,`ftol` termination condition is satisfied.
+fit_SV,ok,`ftol` termination condition is satisfied.
+fit_SVJD,ok,`ftol` termination condition is satisfied.
+CIR_SV,ok,Exact transition likelihood using observed date gaps
+CIR_SVJD,ok,Exact transition likelihood using observed date gaps
+stability_SV,unavailable,estimate_at_bound
+stability_SVJD,unavailable,estimate_at_bound
+R7,unavailable,Joint constrained option fits (U3)
+R8,unavailable,Joint constrained option fits (U3)
+R9,unavailable,Joint constrained option fits (U3)
+R12,unavailable,Verified BTC return results (WP3)
+R13,unavailable,Verified BTC return results (WP3)
+R14,unavailable,Verified BTC return results (WP3)
+paired_bootstrap_SV,ok,200/200 paired estimates available; Table 5 Wald is a diagnostic
+paired_bootstrap_SVJD,ok,200/200 paired estimates available; Table 5 Wald is a diagnostic
+figure3_btc,ok,Requires a converged SV fit with positive gamma parameters
+figure3_paper,ok,Side-by-side requires the digitized scan values
