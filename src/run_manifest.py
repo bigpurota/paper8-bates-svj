@@ -1,6 +1,7 @@
 """Record and verify the inputs, timings and outputs of each pipeline stage."""
 
 import argparse
+from collections.abc import Sequence
 import fcntl
 import hashlib
 import json
@@ -180,7 +181,21 @@ def record_outputs(directory, stage, details, stages, before, inputs):
     details["output_sha256"] = {name: actual[name] for name in owned if name in actual}
 
 
-def record_stage(run_id, stage, command):
+def record_stage(run_id: str, stage: str, command: Sequence[str]) -> int:
+    """Run a stage and record its owned outputs even when the command fails or is interrupted.
+
+    Args:
+        run_id: Identifier of the reproduction run to create or resume.
+        stage: Registered pipeline stage name.
+        command: Executable and arguments to run from the project root.
+
+    Returns:
+        The exit status, or 130 if the command is interrupted by Ctrl-C.
+
+    Raises:
+        ValueError: The stage or run ID is invalid, prerequisites are incomplete, or verification fails.
+        OSError: The command cannot start or a required file cannot be read or written.
+    """
     if stage not in STAGE_DEPENDENCIES:
         raise ValueError(f"Unknown pipeline stage {stage!r}")
     directory = run_dir(run_id)
@@ -215,7 +230,10 @@ def record_stage(run_id, stage, command):
         write_manifest(path, record)
         status_code = 1
         try:
-            status_code = subprocess.run(command, cwd=ROOT, check=False).returncode
+            try:
+                status_code = subprocess.run(command, cwd=ROOT, check=False).returncode
+            except KeyboardInterrupt:
+                status_code = 130
             record_outputs(directory, stage, details, stages, before, inputs)
         except Exception as error:
             status_code = 1

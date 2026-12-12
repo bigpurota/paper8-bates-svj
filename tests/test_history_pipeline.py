@@ -72,6 +72,20 @@ def test_stage_stops_child_when_work_budget_ends(tmp_path, monkeypatch):
     assert Path(record["log"]).read_text() == "started\n"
 
 
+def test_stage_records_failed_status_if_child_cannot_start(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    (tmp_path / "logs").mkdir()
+    monkeypatch.setattr(launcher.sys, "executable", str(tmp_path / "missing-python"))
+    pipeline = launcher.Pipeline(tmp_path, launcher.now() + timedelta(minutes=2), reserve_minutes=1)
+
+    with pytest.raises(FileNotFoundError):
+        pipeline.stage("dummy", "dummy")
+
+    record, = json.loads((tmp_path / "history_pipeline.json").read_text())["stages"]
+    assert record["status"] == "failed"
+    assert "missing-python" in record["error"]
+    assert "ended_at_utc" in record
+
+
 def test_cuda_marker_accepts_audit_and_launcher_and_reports_dispatch(tmp_path):
     (tmp_path / "logs").mkdir()
     (tmp_path / "forward_audit").mkdir()

@@ -1,6 +1,7 @@
 """Run the frozen historical stages within a server time budget."""
 
 import argparse
+from collections.abc import Mapping
 import fcntl
 import hashlib
 import json
@@ -137,7 +138,21 @@ class Pipeline:
                 print(f"Waiting for archive inputs: {details}", flush=True)
             sleep(min(20, max(0, (self.cutoff - now()).total_seconds())))
 
-    def stage(self, name, module, *arguments, environment=None):
+    def stage(self, name: str, module: str, *arguments: object, environment: Mapping[str, str] | None = None) -> None:
+        """Run a module before the cutoff and record its terminal status and log path.
+
+        Args:
+            name: Stage label for the run record and log filename.
+            module: Module name relative to the src package.
+            *arguments: Command-line arguments, converted to strings.
+            environment: Child environment. Defaults to inheriting the launcher's environment.
+
+        Raises:
+            TimeoutError: The shutdown reserve begins before the module finishes.
+            ValueError: The module exits with a nonzero status.
+            OSError: The log or subprocess cannot be opened, or the record cannot be saved.
+            KeyboardInterrupt: The run is interrupted and its child process is stopped.
+        """
         if now() >= self.cutoff:
             raise TimeoutError("The stop reserve has begun")
         log = self.out / "logs" / f"{name}-{self.started:%Y%m%dT%H%M%S%f}Z.log"
@@ -162,6 +177,10 @@ class Pipeline:
             record.update(status="completed" if code == 0 else "failed", returncode=code)
             if code:
                 raise ValueError(f"{name} exited with code {code}. See {log}")
+        except OSError as error:
+            if record["status"] == "running":
+                record.update(status="failed", error=str(error))
+            raise
         finally:
             record["ended_at_utc"] = now().isoformat()
             self.save()
