@@ -13,9 +13,9 @@ RECORD := $(PYTHON) -m src.run_manifest stage "$(RUN_ID)"
 VERIFY := $(PYTHON) -m src.run_manifest verify "$(RUN_ID)"
 DERIBIT_ARGS := --start 2024-11-20 --end 2026-12-02 --dvol-end 2026-12-03 --count 10000
 
-.PHONY: all venv data fetch forward-audit tests pricing sims constrained-recovery timeseries run btc-jump-inference btc-returns sensitivity upgrades docs slides verify zip
+.PHONY: all check-upgrades venv data fetch forward-audit tests pricing sims constrained-recovery timeseries run btc-jump-inference btc-returns sensitivity upgrades docs slides verify zip
 
-all: venv data forward-audit tests pricing timeseries sims constrained-recovery run btc-jump-inference btc-returns sensitivity upgrades docs slides verify
+all: check-upgrades venv data forward-audit tests pricing timeseries sims constrained-recovery run btc-jump-inference btc-returns sensitivity upgrades docs slides verify
 
 venv: $(VENV_STAMP)
 
@@ -70,8 +70,10 @@ sensitivity: venv
 	@test -f src/forward_sensitivity.py || { printf '%s\n' 'Forward sensitivity runner is pending.' >&2; exit 1; }
 	$(RECORD) sensitivity -- $(PYTHON) -m src.forward_sensitivity --config config.yaml --analysis-dir "$(RESULTS)" --out-dir "$(RESULTS)/forward_sensitivity" --jobs "$(SIM_JOBS)"
 
-upgrades: venv
-	@test -f src/upgrades.py || { printf '%s\n' 'Combined upgrades runner is pending.' >&2; exit 1; }
+check-upgrades:
+	@test -f src/upgrades.py || { printf '%s\n' 'The legacy build requires src/upgrades.py, which is absent. See README.md for available targets.' >&2; exit 1; }
+
+upgrades: check-upgrades venv
 	$(RECORD) upgrades -- $(PYTHON) -m src.upgrades --config config.yaml --out-dir "$(RESULTS)/upgrades"
 
 docs: venv

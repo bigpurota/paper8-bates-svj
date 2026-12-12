@@ -6,6 +6,7 @@ from decimal import Decimal
 from pathlib import Path
 import subprocess
 import sys
+from typing import Never
 
 import pytest
 
@@ -71,6 +72,26 @@ def test_stage_cannot_overwrite_another_stages_output(project):
         run_command("audit", write_result("report.csv", "overwritten"))
     with pytest.raises(ValueError, match="Outputs for data changed"):
         run_manifest.verify("fixture")
+
+
+def test_interrupted_stage_can_retry_after_rewriting_an_owned_output(project: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    report = project / "results/fixture/report.csv"
+    assert run_command("data", write_result(report.name, "initial")) == 0
+
+    def interrupt(*args: object, **kwargs: object) -> Never:
+        """Simulate a Ctrl-C after the child has written a partial output."""
+        report.write_text("partial")
+        raise KeyboardInterrupt
+
+    with monkeypatch.context() as patch:
+        patch.setattr(run_manifest.subprocess, "run", interrupt)
+        assert run_command("data") == 130
+
+    record = run_manifest.verify("fixture")
+    assert record["stages"]["data"]["status"] == "failed"
+    assert record["output_sha256"] == {}
+    assert run_command("data", write_result(report.name, "complete")) == 0
+    assert run_manifest.verify("fixture", ["data"])["stages"]["data"]["status"] == "success"
 
 
 def test_original_and_active_preregistrations_are_checked_independently(project):

@@ -2,8 +2,8 @@
 
 import argparse
 from pathlib import Path
-import zipfile
 
+from src.release_zip import verified_zip
 from src.run_manifest import ARCHIVED_SIMULATIONS, DOCUMENT_OUTPUTS, MANIFEST, RELEASE_STAGES, ROOT, SLIDE_OUTPUT, run_dir, verify
 
 
@@ -55,19 +55,22 @@ def archive_files(run_id, record):
         yield path, name
 
 
-def build_zip(run_id, destination):
+def build_zip(run_id: str, destination: Path) -> None:
+    """Verify the run and publish a submission ZIP containing its allowed files.
+
+    Args:
+        run_id: Identifier of the completed reproduction run.
+        destination: Path to replace with the verified ZIP.
+
+    Raises:
+        ValueError: A stage is incomplete, a checksum differs, or the archive scope is invalid.
+        OSError: A required file cannot be read or the archive cannot be written.
+    """
     record = verify(run_id, RELEASE_STAGES)
     files = list(archive_files(run_id, record))
-    destination.parent.mkdir(parents=True, exist_ok=True)
-    temporary = destination.with_suffix(".tmp.zip")
-    with zipfile.ZipFile(temporary, "w", compression=zipfile.ZIP_DEFLATED, compresslevel=6) as archive:
+    with verified_zip(destination, compresslevel=6) as archive:
         for path, name in files:
             archive.write(path, f"paper8-bates-svj/{name}")
-    with zipfile.ZipFile(temporary) as archive:
-        bad_member = archive.testzip()
-        if bad_member:
-            raise ValueError(f"ZIP integrity check failed for {bad_member}")
-    temporary.replace(destination)
     print(f"Created {destination} with {len(files)} verified files")
 
 

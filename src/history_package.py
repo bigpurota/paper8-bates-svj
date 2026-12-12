@@ -4,8 +4,11 @@ import argparse
 import hashlib
 import json
 from pathlib import Path
-from tempfile import NamedTemporaryFile
-from zipfile import ZIP_DEFLATED, ZipFile
+
+if __package__:
+    from .release_zip import verified_zip
+else:
+    from release_zip import verified_zip
 
 ROOT = Path(__file__).resolve().parents[1]
 SCOPE = ("src/*.py", "src/*.yaml", "tests/*.py", "docs/preregistration/*", "docs/presentation/*.md",
@@ -34,7 +37,16 @@ SCOPE = ("src/*.py", "src/*.yaml", "tests/*.py", "docs/preregistration/*", "docs
 OUTPUT_SUFFIXES = {".csv", ".json", ".png", ".pdf", ".yaml", ".md"}
 
 
-def build(out):
+def build(out: Path) -> None:
+    """Package the historical source registry and aggregate results with their checksums.
+
+    Args:
+        out: Path to replace with the verified historical ZIP.
+
+    Raises:
+        ValueError: The registry is missing, a source is symlinked, or ZIP verification fails.
+        OSError: A file cannot be read or the archive cannot be written.
+    """
     results = ROOT / "results"
     if not (results / "historical_sources/download_requests.jsonl.gz").is_file():
         raise ValueError("The historical download registry is missing.")
@@ -53,27 +65,17 @@ def build(out):
         if report.exists():
             stages[folder.name] = json.loads(report.read_bytes()).get("status")
     hashes = {}
-    out.parent.mkdir(parents=True, exist_ok=True)
-    with NamedTemporaryFile(dir=out.parent, suffix=".zip", delete=False) as scratch:
-        temporary = Path(scratch.name)
-    try:
-        with ZipFile(temporary, "w", ZIP_DEFLATED) as archive:
-            for path in sorted(files):
-                if path.resolve() != path:
-                    raise ValueError(f"Unexpected symlink in research output: {path}")
-                name = path.relative_to(ROOT).as_posix()
-                content = path.read_bytes()
-                hashes[name] = hashlib.sha256(content).hexdigest()
-                archive.writestr(name, content)
-            summary = dict(purpose="Historical research results and redownload registry",
-                           server_stage_status=stages, sha256=hashes)
-            archive.writestr("CONTENTS.json", json.dumps(summary, indent=2, sort_keys=True))
-        with ZipFile(temporary) as archive:
-            if archive.testzip() is not None:
-                raise ValueError("ZIP integrity check failed")
-        temporary.replace(out)
-    finally:
-        temporary.unlink(missing_ok=True)
+    with verified_zip(out) as archive:
+        for path in sorted(files):
+            if path.resolve() != path:
+                raise ValueError(f"Unexpected symlink in research output: {path}")
+            name = path.relative_to(ROOT).as_posix()
+            content = path.read_bytes()
+            hashes[name] = hashlib.sha256(content).hexdigest()
+            archive.writestr(name, content)
+        summary = dict(purpose="Historical research results and redownload registry",
+                       server_stage_status=stages, sha256=hashes)
+        archive.writestr("CONTENTS.json", json.dumps(summary, indent=2, sort_keys=True))
 
 
 if __name__ == "__main__":
